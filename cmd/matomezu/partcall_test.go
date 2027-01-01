@@ -189,7 +189,7 @@ func TestPartLinesHaveTheCurrentLines(t *testing.T) {
 			if argv[len(argv)-1] == "--session" {
 				argv = append(argv, "<id>")
 			}
-			if slices.Contains(argv, "open-choice") {
+			if slices.Contains(argv, "open-choice") || slices.Contains(argv, "refresh-failed") {
 				argv = append(argv, "--session=<id>")
 			}
 			if argv[len(argv)-2] == "--done" {
@@ -281,6 +281,13 @@ func TestNewerOpencodePart(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv(opencodeprogram.PluginRootEnv, root)
+	t.Setenv("XDG_CONFIG_HOME", root)
+	if err := os.MkdirAll(filepath.Join(root, "opencode"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "opencode", "opencode.json"), []byte(`{"plugins":["matomezu-opencode@1.2.0","matomezu-opencode"]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	call := partCall{program: "opencode", hook: true}
 	for _, c := range []struct {
 		self  string
@@ -288,7 +295,7 @@ func TestNewerOpencodePart(t *testing.T) {
 	}{{"1.1.0", true}, {"1.2.0", false}, {devVersion, false}} {
 		version = c.self
 		m := call.newerPart()
-		if (m != nil) != c.newer || m != nil && (m.PartVersion != "1.2.0" || !strings.Contains(m.Text(), "opencode plugin remove")) {
+		if (m != nil) != c.newer || m != nil && (m.PartVersion != "1.2.0" || !strings.Contains(m.Text(), "(`opencode plugin remove matomezu-opencode@1.2.0` and `opencode plugin remove matomezu-opencode`)")) {
 			t.Errorf("matomezu %s: %+v", c.self, m)
 		}
 	}

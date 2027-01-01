@@ -218,24 +218,27 @@ func (o Options) serveAsset(w http.ResponseWriter, r *http.Request) {
 
 // dropUnusedAssets は、どのページ（ゴミ箱・読めない物のフォルダ・バックヤードの中も）からも、どの利用者の設定の値・レコード・アノテーションからも指されないアセットと、どのレコードからも指されない運搬ファイルを消す（指される運搬ファイルの中の物が指すアセットは残す。起動したときに 1 度。h.mu を持って呼ぶ）。
 // 数えきれないとき（読めない物のフォルダに物が在る・今の定義と違う版で書いて使わないレコードが在る・書庫を整えられていない・答えられないページか値かレコードかアノテーションが在る・エンジンが答えない）は消さない
-func (h *Hub) dropUnusedAssets() {
+func (h *Hub) dropUnusedAssets() error {
 	if h.unreadableWarning != (engine.Warning{}) || h.settleWarning != (engine.Warning{}) || len(h.hiddenRecords) > 0 {
-		return
+		return nil
 	}
 	all := func(string) bool { return true }
-	used, err := h.assetsInUse(h.pointingBodies(all, all, all, allAnnotations), h.settings)
+	used, err := h.assetsInUse(h.pointingBodies(all, all, func(string, string) bool { return true }, allAnnotations), h.settings)
+	if errors.Is(err, engine.ErrTimedOut) {
+		return err
+	}
 	if err != nil || !used.Sure {
-		return
+		return nil
 	}
 	ids, err := h.store.AssetIDs()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "the assets cannot be read:", err)
-		return
+		return nil
 	}
 	files, err := h.store.CarryFileAssets()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "the carry files cannot be read:", err)
-		return
+		return nil
 	}
 	kept := map[string]bool{}
 	for _, id := range used.IDs {
@@ -253,15 +256,16 @@ func (h *Hub) dropUnusedAssets() {
 	}
 	if err := h.store.RemoveCarryFiles(unusedFiles); err != nil {
 		fmt.Fprintln(os.Stderr, "the unused carry files cannot be removed:", err)
-		return
+		return nil
 	}
 	unused := slices.DeleteFunc(ids, func(id string) bool { return kept[id] })
 	if len(unused) == 0 {
-		return
+		return nil
 	}
 	if err := h.store.RemoveAssets(unused); err != nil {
 		fmt.Fprintln(os.Stderr, "the unused assets cannot be removed:", err)
 	}
+	return nil
 }
 
 // pointing は、アセットを指す物: ページの本文・レコード（種類の id → id → 本文）・アノテーションの並び（ページかレコードかブックごと）。engine.AssetsInUse に渡す
@@ -274,9 +278,9 @@ type pointing struct {
 // allAnnotations は、アノテーションの並びをそのまま通す（pointingBodies の notesOf）
 func allAnnotations(list json.RawMessage) (json.RawMessage, bool) { return list, true }
 
-// pointingBodies は、pageIn が通すページの本文と、kindIn が通す種類のレコードと、それらのページ・レコードと bookIn が通すブック・ブックの外のバインダのアノテーションの並びを notesOf で絞った物
+// pointingBodies は、pageIn が通すページの本文と、recordIn が通すレコードと、それらのページ・レコードと bookIn が通すブック・ブックの外のバインダのアノテーションの並びを notesOf で絞った物
 // （notesOf が ok を false で返した並びは入れない）。アセットを指す物を数えるのに渡す（engine.AssetsInUse。h.mu を持って呼ぶ）
-func (h *Hub) pointingBodies(pageIn, bookIn func(id string) bool, kindIn func(subject string) bool, notesOf func(list json.RawMessage) (json.RawMessage, bool)) pointing {
+func (h *Hub) pointingBodies(pageIn, bookIn func(id string) bool, recordIn func(subject, id string) bool, notesOf func(list json.RawMessage) (json.RawMessage, bool)) pointing {
 	out := pointing{pages: make([]json.RawMessage, 0, len(h.pages)), records: map[string]map[string]json.RawMessage{}}
 	for id, p := range h.pages {
 		if pageIn(id) {
@@ -284,11 +288,13 @@ func (h *Hub) pointingBodies(pageIn, bookIn func(id string) bool, kindIn func(su
 		}
 	}
 	for subject, table := range h.recordTables {
-		if !kindIn(subject) {
-			continue
-		}
-		out.records[subject] = make(map[string]json.RawMessage, len(table))
 		for id, r := range table {
+			if !recordIn(subject, id) {
+				continue
+			}
+			if out.records[subject] == nil {
+				out.records[subject] = make(map[string]json.RawMessage, len(table))
+			}
 			out.records[subject][id] = r.body
 		}
 	}
@@ -301,7 +307,7 @@ func (h *Hub) pointingBodies(pageIn, bookIn func(id string) bool, kindIn func(su
 		}
 	}
 	for key, list := range h.recordAnnotations {
-		if !kindIn(key.Subject) {
+		if !recordIn(key.Subject, key.Record) {
 			continue
 		}
 		if shown, ok := notesOf(list); ok {

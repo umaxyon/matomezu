@@ -6,7 +6,7 @@
 // 実行ファイルは、画面（web/dist）を埋め込む（ビルドタグ embed）。
 // 作る物: <out>/matomezu（本体。bin/matomezu.js と、Claude Code のプラグイン plugin/ と Codex のプラグイン codex-plugin/ と Antigravity のプラグイン antigravity-plugin/ と Grok Build のプラグイン grok-plugin/ と Muse Code のプラグイン muse-plugin/）と <out>/cli-<os>-<cpu>（OS ごとの実行ファイル）と <out>/opencode（opencode のプラグイン matomezu-opencode）と
 // <out>/plugin-sdk（開発者プロジェクトに配る @matomezu/plugin-sdk。scripts/plugin-sdk.ts）。
-import { chmodSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, cpSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { goBuild } from "./go-build"
 import { bundledPackages, writeLicenses } from "./npm-pack/licenses"
@@ -23,7 +23,7 @@ import {
   platformPackageJson,
   platformPackageName,
   publishTags,
-  TARGETS,
+  selectTargets,
   withPluginVersion,
 } from "./npm-pack/manifest"
 import { isPublished, npmAt, publishedSdk } from "./npm-pack/registry"
@@ -35,7 +35,7 @@ const arg = (name: string) => {
   const at = process.argv.indexOf(name)
   return at < 0 ? undefined : process.argv[at + 1]
 }
-const args = (name: string) => process.argv.flatMap((a, i) => (a === name ? [process.argv[i + 1]] : []))
+const args = (name: string) => process.argv.flatMap((a, i) => (a === name ? [process.argv[i + 1] ?? ""] : []))
 
 const out = arg("--out")
 if (!out) {
@@ -51,11 +51,12 @@ const version = arg("--version") ?? labVersion(now)
 // 開発者プロジェクトに配るパッケージの版: 版を決めて出す回は API の版、試しの回は時刻入り
 const sdkVersion = arg("--version") ? pluginApiVersion() : labPluginSdkVersion(pluginApiVersion(), now)
 const npmrc = arg("--publish")
-const only = args("--target")
-const targets = only.length === 0 ? TARGETS : TARGETS.filter(t => only.includes(`${t.os}-${t.cpu}`))
+const targets = selectTargets(args("--target"))
 
+// stdin も渡す: npm は、stdin が端末でないと二段階認証を聞かずに失敗する
 const run = async (cmd: string[], env: Record<string, string> = {}) => {
-  const code = await Bun.spawn(cmd, { stdout: "inherit", stderr: "inherit", env: { ...process.env, ...env } }).exited
+  const code = await Bun.spawn(cmd, { stdio: ["inherit", "inherit", "inherit"], env: { ...process.env, ...env } })
+    .exited
   if (code !== 0) process.exit(code)
 }
 const writeJson = (path: string, value: unknown) => writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`)
@@ -92,7 +93,7 @@ if (!process.argv.includes("--built")) {
     })
     if (built !== 0) process.exit(built)
     writeLicenses(dir, packages, t)
-    writeJson(join(dir, "package.json"), platformPackageJson(t, version))
+    writeJson(join(dir, "package.json"), platformPackageJson(t, version, statSync(join(dir, "bin", exeName(t))).size))
   }
   mkdirSync(join(main, "bin"), { recursive: true })
   writeFileSync(join(main, "bin", "matomezu.js"), binEntry)

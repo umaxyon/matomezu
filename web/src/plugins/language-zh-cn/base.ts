@@ -355,6 +355,7 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Down only": "仅向下",
   "@matomezu/base:All ways": "所有方向",
   "@matomezu/base:The shapes do not fit on the paper": "图形无法放入纸张",
+  "@matomezu/base:The lines do not fit on the paper": "线条无法放入纸张",
   "@matomezu/base:Page list": "页面列表",
   "@matomezu/base:Lock book": "锁定册",
   "@matomezu/base:Unlock book": "解锁册",
@@ -923,6 +924,10 @@ export const ZH_CN_BASE = {
   "@matomezu/base:⚠ Not working: its dependency {plugin} is off": "⚠ 无法运行：其依赖项 {plugin} 已关闭",
   "@matomezu/base:⚠ Not working: its dependency {plugin} is v{version}, which does not fit {range}":
     "⚠ 无法运行：其依赖项 {plugin} 的版本 v{version} 不符合 {range}",
+  "@matomezu/base:⚠ Turned off because it did not finish loading. Tell its maker":
+    "⚠ 因加载未能完成，已停用。请告知其作者",
+  "@matomezu/base:⚠ Turned off because checking your data with it did not finish. Tell its maker":
+    "⚠ 因数据检查未能完成，已停用。请告知其作者",
   "@matomezu/base:⚠ It could not be turned on. Tell its maker. Ask the AI for the reason":
     "⚠ 无法启用。请告知其作者。请向 AI 询问原因",
   "@matomezu/base:⚠ Not working: its dependencies form a loop": "⚠ 无法运行：其依赖项形成了循环",
@@ -1251,6 +1256,12 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Show the log": "显示日志",
   "@matomezu/base:Could not read the log": "无法读取日志",
   "@matomezu/base:The log is empty": "日志为空",
+  "@matomezu/base:{name} is not running matomezu's hooks": "{name} 没有运行 matomezu 的钩子",
+  "@matomezu/base:See how to fix it in Updates in the settings": "解决方法见设置中的“更新”",
+  "@matomezu/base:Type this in a terminal to trust them, then reopen the open {name} conversations":
+    "在终端中输入以下内容以信任它们，然后重新打开已打开的 {name} 对话",
+  "@matomezu/base:In the desktop app, trust them in Plugins → matomezu → Hooks of Codex":
+    "在桌面版中，请在 Codex 的 Plugins → matomezu → Hooks 中信任它们",
   "@matomezu/base:Type this in a terminal to update": "在终端中输入以下内容进行更新",
   "@matomezu/base:Database": "数据库",
   "@matomezu/base:See database.json. SQLite and PostgreSQL can be used":

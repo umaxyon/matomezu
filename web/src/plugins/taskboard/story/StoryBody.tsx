@@ -1,7 +1,7 @@
 // ストーリーの本文（ストーリーの地図の右の枠）: 下に線を引いた小見出しの下に、ふだんは Markdown として見出しを小さく抑えて描いたラベルと鉛筆のボタンで、鉛筆を押すと原文の入力Form になる。
-// 入力Form を離れると、使う側が片付け（onBlur）、ラベルに戻る。直せないときは鉛筆を出さない。
+// 入力Form を離れると、使う側が片付け（onBlur）、ラベルに戻す（入力Form を出すかは、使う側が writing で決める）。直せないときは鉛筆を出さない。
 // 見出しの右に、プロンプトのボタン（StoryPromptButton。登録したストーリーで、使う側が prompt に渡したときだけ）を置く
-import { type ReactNode, type Ref, useState } from "react"
+import type { ReactNode, Ref } from "react"
 import { PROBE_ARG, useActions, useAllowedOn, useMessages } from "../../../plugin-api/ui"
 import { CompactMarkdown, controlClass, HelpButton, IconButton, TextArea } from "../../base/ui"
 import { PencilIcon } from "../icons"
@@ -16,7 +16,8 @@ export function StoryBody({
   of,
   value,
   canEdit,
-  onFocus,
+  writing,
+  onWrite,
   onBlur,
   onChange,
   prompt,
@@ -24,16 +25,16 @@ export function StoryBody({
   of: string // 読んだ物を預ける先の名前（ストーリーの id など）
   value: string
   canEdit: boolean
-  onFocus: () => void
+  writing: boolean // 原文の入力Form を出しているか
+  onWrite: () => void // 鉛筆を押した
   onBlur: () => void
   onChange: (body: string) => void
   prompt?: ReactNode // 見出しの右に置くプロンプトのボタン（登録したストーリーだけ）
 }) {
   const t = useMessages(kit)
-  const [writing, setWriting] = useState(false)
   const pencil =
     canEdit && !writing ? (
-      <IconButton small label={t("Edit the body")} onClick={() => setWriting(true)}>
+      <IconButton small label={t("Edit the body")} onClick={onWrite}>
         <PencilIcon />
       </IconButton>
     ) : null
@@ -55,11 +56,7 @@ export function StoryBody({
           className={`${controlClass} ${styles.sideBody}`}
           autoFocus
           value={value}
-          onFocus={onFocus}
-          onBlur={() => {
-            onBlur()
-            setWriting(false)
-          }}
+          onBlur={onBlur}
           onChange={e => onChange(e.target.value)}
         />
       ) : value ? (

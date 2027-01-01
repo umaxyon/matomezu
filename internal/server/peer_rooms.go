@@ -211,7 +211,7 @@ func (h *Hub) followRooms(e *hostEntrance) {
 type roomList struct {
 	states    map[string]roomState
 	uis       map[string]string
-	nextLapse time.Time
+	nextLapse time.Time // 次に作り直す時点（いちばん早く参加の有効時間が過ぎるか、分からなかった作業の様子をまた計算する。無ければ零の時刻）
 }
 
 // roomsNow は、時点 at の自分の一覧
@@ -234,10 +234,12 @@ func (h *Hub) roomsNow(at time.Time) (roomList, error) {
 			ids = append(ids, r.ID)
 		}
 	}
-	activity, err := h.engine.WorkroomActivities(ids, hubSource{h})
-	if err != nil {
-		return roomList{}, err
-	}
+	// 作業の様子が分からなくても、一覧と、生きているかは答える（様子は unknown。あとで作り直す）
+	var activity map[string]string
+	unread := h.unlessResting(restWork, func() (err error) {
+		activity, err = h.engine.WorkroomActivities(ids, hubSource{h})
+		return err
+	})
 	aiUiOf := map[string]string{}
 	for _, p := range records {
 		if p.AiUi != "" {
@@ -245,6 +247,9 @@ func (h *Hub) roomsNow(at time.Time) (roomList, error) {
 		}
 	}
 	out := roomList{states: map[string]roomState{}, uis: map[string]string{}}
+	if unread != nil {
+		out.nextLapse = h.restUntil(restWork, at)
+	}
 	for _, r := range rooms {
 		p := occupant[r.ID]
 		if p == "" {
@@ -255,7 +260,7 @@ func (h *Hub) roomsNow(at time.Time) (roomList, error) {
 		if err != nil {
 			return roomList{}, err
 		}
-		st := roomState{activity[r.ID], roomLapsed}
+		st := roomState{activityOf(activity[r.ID]), roomLapsed}
 		if alive {
 			st.alive = roomAlive
 			if wake == engine.WakeNone { // 時刻で生きているときだけ、切れ目を待つ

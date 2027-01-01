@@ -57,6 +57,8 @@ type aiClient struct {
 	reloadsItself bool
 	// asksHookTrust は、部品を入れたあとの初めの会話で、フックの承認を利用者に聞くか（画面の「AI を参加させる」が書き添える）
 	asksHookTrust bool
+	// trustTip は、更新で止まったフックを承認する、端末のほかの所の名前（画面が、名前ごとの文を出す。無ければ空）
+	trustTip string
 	// tips は、部品を入れる利用者に知らせておく事の名前（画面の「AI を参加させる」が、名前ごとの文を Tips に出す。server.AIProgram の Tips）
 	tips []string
 	// opensInRun は、参加する会話を利用者に matomezu run で開いてもらうか（画面の「AI を参加させる」と短い使い方が、開くコマンドを書く）
@@ -66,6 +68,14 @@ type aiClient struct {
 // command は、AI のプログラムのコマンドの名前（プラグインを外すコマンドの最初の語）
 func (c aiClient) command() string { return c.remove[0][0] }
 
+// removeCommands は、いま入っているプラグインを外すコマンド（並びは打つ順）
+func (c aiClient) removeCommands() [][]string {
+	if c.parts != nil {
+		return c.parts.remove()
+	}
+	return c.remove
+}
+
 // isProcess は、名前 name のプロセス pid が、この AI のプログラムか
 func (c aiClient) isProcess(pid int, name string) bool {
 	if c.process != nil {
@@ -74,10 +84,13 @@ func (c aiClient) isProcess(pid int, name string) bool {
 	return procName(name) == c.command()
 }
 
-// configParts は、AI のプログラムの設定に書いて入れる部品: 入っているか（installed）と、版 version（空なら最新）の部品を入れるコマンド（add。最初の語が AI のプログラムのコマンド）
+// configParts は、AI のプログラムの設定に書いて入れる部品: 入っているか（installed）、部品の行がある（か、読めずに確かめられない）設定のファイル（files）、版 version（空なら最新）の部品を入れるコマンド（add）、
+// 設定の行に合わせて部品を外すコマンド（remove）。コマンドの最初の語は AI のプログラムのコマンド
 type configParts struct {
 	installed func() bool
+	files     func() []string
 	add       func(version string) []string
+	remove    func() [][]string
 }
 
 // desktopCLI は、デスクトップアプリが置いた CLI: アプリの利用者に見せる名前（appTitle）、置き場（roots）、置き場から一番新しい物を探す（find）、プラグインを入れたあと利用者に伝える文（restart）
@@ -106,11 +119,11 @@ var aiClients = []aiClient{
 		},
 	},
 	{
-		name: "codex", typed: "codex", title: "Codex", remove: codexprogram.Remove, run: codexRun, asksHookTrust: true, opensInRun: true,
+		name: codexprogram.Name, typed: "codex", title: "Codex", remove: codexprogram.Remove, run: codexRun, asksHookTrust: true, trustTip: codexprogram.TrustTip, opensInRun: true,
 		packageFolder: codexprogram.PackageFolder, pluginRootEnvs: codexprogram.PluginRootEnvs, partManifest: filepath.Join(codexprogram.ManifestDir, "plugin.json"), partVersionByContents: true,
 		plugin: func() aiPlugin {
 			return aiPlugin{
-				name: "codex", program: "codex", manifest: codexprogram.ManifestDir,
+				name: codexprogram.Name, program: "codex", manifest: codexprogram.ManifestDir,
 				list: codexprogram.ListPlugins, listMarketplaces: codexprogram.ListMarketplaces,
 				install: codexprogram.InstallPlugin, update: codexprogram.InstallPlugin,
 				status: codexprogram.PluginStatus, marketplacePath: codexprogram.MarketplacePath,
@@ -120,13 +133,16 @@ var aiClients = []aiClient{
 				afterUpdate: func(executable, bundle string) string {
 					return codexTrustUpdatedHooks(codexSettingsRequest(executable), askYes, bundle)
 				},
+				hooksStopped: func(executable string) (stopped, known bool) {
+					return codexHooksChanged(codexSettingsRequest(executable))
+				},
 				installNote: func(executable string) string { return codexAllowTools(codexSettingsRequest(executable), askYes) },
 			}
 		},
 	},
 	{name: "opencode", title: "opencode", remove: opencodeprogram.Remove, splitAnswer: true,
 		pluginRootEnvs: []string{opencodeprogram.PluginRootEnv}, partManifest: "package.json", tips: []string{opencodeprogram.TipPersonalInstructions},
-		parts: &configParts{installed: opencodeprogram.Installed, add: opencodeprogram.Add}},
+		parts: &configParts{installed: opencodeprogram.Installed, files: opencodeprogram.Files, add: opencodeprogram.Add, remove: opencodeprogram.RemoveListed}},
 	{
 		name: "antigravity", aliases: []string{"agy"}, typed: "antigravity", title: "Antigravity", remove: agyprogram.Remove, afterRemove: antigravityAfterRemove, hookFailed: antigravityPartFailed, run: antigravityRun,
 		packageFolder: agyprogram.PackageFolder, pluginRootEnvs: agyprogram.PluginRootEnvs, partManifest: filepath.Join(agyprogram.ManifestDir, "plugin.json"),

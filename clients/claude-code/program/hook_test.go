@@ -300,3 +300,21 @@ func TestWoken(t *testing.T) {
 		t.Error("a user's prompt should not be woken")
 	}
 }
+
+// モデルの無い開き直しでも、端末の親会話だけは本体と会話を先に知らせる。
+func TestModelOnResume(t *testing.T) {
+	h, s := fakeHooks(t, nil)
+	h.SessionEndsWithProgram = func() bool { return true }
+	hook := aHook(`{"session_id":"S","hook_event_name":"SessionStart","source":"resume"}`)
+	h.Model(io.Discard, hook)
+	s.check(t, "opened", "context-use")
+	if b := s.bodies["opened"]; b["host"] != "42" || b["hostSpace"] != agenthook.HostSpace("42") || b["endWithHost"] != true || fmt.Sprint(b["sessions"]) != "[S]" {
+		t.Fatalf("opened: %v", b)
+	}
+	hook.AgentID = "sub"
+	h.Model(io.Discard, hook)
+	hook.AgentID = ""
+	h.SessionEndsWithProgram = func() bool { return false }
+	h.Model(io.Discard, hook)
+	s.check(t, "opened", "context-use", "context-use")
+}

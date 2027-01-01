@@ -43,10 +43,15 @@ type Gate struct {
 	Screen  Screen   // 利用者の端末に出ている画面から見た、CLIプロンプトの様子
 	// KeepOpen は、会話を替えないコマンドを送ったあと、画面が CLIプロンプトに戻るまで（選ぶキーはそのコマンドが開いた画面に効くと見る）
 	KeepOpen bool
-	Draft    Draft     // 利用者のキー入力から見た下書き
-	LastKey  time.Time // 利用者が最後にキーを押した時
-	Away     bool      // 利用者の端末からフォーカスが外れている（端末がフォーカスの知らせを送ったときだけ分かる）
-	Turns    int       // 話しかけのフック（EventTurn）が知らせた数（打った文でターンが始まったかを、増えたかで見る）
+	// closing は、KeepOpen の間に閉じるキー（Esc・Ctrl+C）を押してから、画面が CLIプロンプトに戻るか、次のキーを押すまで
+	closing bool
+	Draft   Draft     // 利用者のキー入力から見た下書き
+	LastKey time.Time // 利用者が最後にキーを押した時
+	Away    bool      // 利用者の端末からフォーカスが外れている（端末がフォーカスの知らせを送ったときだけ分かる）
+	Turns   int       // 話しかけのフック（EventTurn）が知らせた数（打った文でターンが始まったかを、増えたかで見る）
+	// Works は、ターンが動いていると分かるフック（許可の問い・ツール・会話の id を添えた、ほかの出来事）が知らせた数（打った文が届いていたかを、増えたかで見る。
+	// 会話の id の無い EventOther は、Codex・Muse の MCP の起動でも来るので数えない）
+	Works int
 	// heard は、フックが知らせたターンの id（新しい物が後ろ。heardMost まで。サブエージェントのターンも混ざるので、最後の 1 つでは足りない）
 	heard []string
 	// unnamed は、ターンの id を添えない話しかけのフックがあった（ターンの id を知らない古い本体のフックなど。どのターンを聞いたかを言えない）
@@ -59,6 +64,10 @@ type Gate struct {
 	ManyConversations bool
 	// sessions は、ManyConversations のとき、フックが知らせた会話のセッション id（2 つ以上なら、前に出ていない会話のフックも来る）
 	sessions map[string]bool
+	// Compacting は、頼まれて会話のコンパクトのコマンドを打ってから、済むのを待ち終えるまで（利用者が会話を替えたあとに済むことがある）
+	Compacting bool
+	// left は、ManyConversations のとき、会話を替えるか分からない文を送る前に、前に出て入力を待っていた会話のセッション id（Session が空の間だけ入る。ほかのキーで会話が分からなくなれば空）
+	left string
 	// interrupted は、InterruptIdles のとき、ターンが動いている間に割り込むキー（Esc・Ctrl+C）を押した（そのときの会話のセッション id。押していなければ nil）
 	interrupted *string
 }
@@ -91,11 +100,17 @@ func (g *Gate) Note(event Event, session string) {
 		g.Phase = PhaseIdle // 前の会話のターンが裏で続いていても、前に出た会話は入力を待っている
 	}
 	if session != "" {
-		g.Session, g.Fresh = session, false
+		g.Session, g.Fresh, g.left = session, false, ""
 	}
 	switch event {
 	case EventTurn:
 		g.Turns++
+	case EventAsk, EventTool:
+		g.Works++
+	case EventOther:
+		if session != "" {
+			g.Works++
+		}
 	case EventCompacted:
 		g.Compactions++
 	}
@@ -114,7 +129,8 @@ func (g *Gate) Note(event Event, session string) {
 }
 
 // behind は、ManyConversations のとき、出来事 event のフックを出した会話 session が、前に出ていると言えないか。
-// 前に出たと分かるのは、セッションの始まりと、利用者の入力（打った文も）で始まったターンだけ。知らせた会話がまだ 1 つなら、それが前に出ている
+// 前に出たと分かるのは、セッションの始まりと、利用者の入力（打った文も）で始まったターンだけ。知らせた会話がまだ 1 つなら、それが前に出ている。
+// 入力を待っていた会話のコンパクトは、利用者が送った文で始まる（途中まで打って候補から選んだときなど）ので、left の会話のコンパクトが済んだら、それが前に出ている
 func (g *Gate) behind(event Event, session string) bool {
 	if !g.ManyConversations || session == "" {
 		return false
@@ -123,6 +139,9 @@ func (g *Gate) behind(event Event, session string) bool {
 		g.sessions = map[string]bool{}
 	}
 	g.sessions[session] = true
+	if event == EventCompacted && session == g.left {
+		return false
+	}
 	return event != EventSession && event != EventTurn && session != g.Session && len(g.sessions) > 1
 }
 
@@ -166,7 +185,7 @@ func (g *Gate) Noticed(event Event) bool {
 }
 
 // Shown は、利用者の端末に出ている画面から見た CLIプロンプトの様子 screen を覚える。
-// 空の CLIプロンプトに戻ったら、会話を替えないコマンドが開いた画面は閉じた
+// 空の CLIプロンプトに戻ったら、会話を替えないコマンドが開いた画面は閉じた（その画面に打ったキーは、下書きに残っていない）
 // InterruptIdles のとき、割り込むキーのあとで空の CLIプロンプトに戻ったら、ターンは終わった（割り込む前の会話のまま）
 func (g *Gate) Shown(screen Screen) {
 	g.Screen = screen
@@ -177,8 +196,11 @@ func (g *Gate) Shown(screen Screen) {
 		}
 		g.interrupted = nil
 	}
+	if screen == ScreenPrompt && g.closing {
+		g.Draft.Emptied()
+	}
 	if screen != ScreenOther {
-		g.KeepOpen = false
+		g.KeepOpen, g.closing = false, false
 	}
 }
 
@@ -207,16 +229,19 @@ func (g *Gate) Keys(b []byte, now time.Time) (answered bool) {
 	}
 	opened := g.KeepOpen
 	if g.Draft.Closed() {
+		g.closing = (g.closing || opened) && (b[len(b)-1] == 0x1b || b[len(b)-1] == 0x03)
 		g.KeepOpen = false
 		if g.InterruptIdles && g.Phase == PhaseBusy {
 			session := g.Session
 			g.interrupted = &session
 		}
+	} else if g.Draft.Keyed() {
+		g.closing = false // 画面が書き直される前に、次の文を打ち始めた
 	}
 	if g.Draft.Switched() || (g.Draft.Picked() && !opened) {
 		// 会話を替える・画面を開くかもしれないキー。次のフックが知らせるまで、どの会話かを分からないと見る
 		// （会話を替えないコマンドが開いた画面の中で選ぶ・閉じるキーは除く）
-		g.Session = ""
+		g.Session, g.left = "", ""
 		g.KeepOpen = false
 	}
 	if !g.Draft.Sent() {
@@ -234,10 +259,14 @@ func (g *Gate) Keys(b []byte, now time.Time) (answered bool) {
 	default:
 		// 送った物が会話を新しくするコマンドだと、フックは次の発言まで来ない。次のフックが知らせるまで、どの会話かを分からないと見る
 		// （ふつうの発言なら、すぐ話しかけのフックが戻す）。会話を空にするコマンドと分かれば、新しい会話に打ってよい
+		g.left = ""
+		if g.Phase == PhaseIdle && !g.KeepOpen && !g.Compacting { // KeepOpen なら、送ってあったコンパクトがまだ続いているかもしれない
+			g.left = g.Session
+		}
 		g.Session = ""
 		g.KeepOpen = false
 		if slices.Contains(g.Clears, sent) {
-			g.Fresh = true
+			g.Fresh, g.left = true, ""
 		}
 	}
 	return
@@ -259,7 +288,7 @@ func (g *Gate) Check(session string, now time.Time) Verdict {
 
 // Cleared は、会話を空にするコマンドを打ったと覚える（新しい会話のセッション id は、次に打った文でフックが知らせる）
 func (g *Gate) Cleared() {
-	g.Session, g.Fresh = "", true
+	g.Session, g.Fresh, g.left = "", true, ""
 }
 
 // free は、時刻 now に、入力を待っていて、CLIプロンプトが空で、利用者のキーが止んでいるか。

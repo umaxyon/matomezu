@@ -41,7 +41,7 @@ import { NO_FREE_SPOT } from "./crowd"
 import type { Came } from "./drag"
 import { nearestMove, stretchedBy } from "./items"
 import { placeTarget, placingShape } from "./place-target"
-import { leastPushReparent, nearestReparent } from "./reparent"
+import { leastPushReparent, nearestReparent, prepareReparent } from "./reparent"
 import { figureStretched } from "./shown"
 
 // 貼ったファイルを置く所: ステージの上の点 pointer が、ステージ stage の描く広さ（伸びるページなら印刷区画を並べた広さ）の紙の上なら pointer、外なら NO_PAPER（最初の空きに置く）
@@ -277,36 +277,43 @@ export const PAPER_REPARENT = kit.defineCommand({
   performs: [ITEM_REPARENT.id, ITEM_MOVE.id],
   permissionScope: "opened-page",
   title: "Reparent item",
-  run: (ctx, a, args: { item: string; parent: ShapeParent; by: Point }) => {
+  run: (ctx, a, args: ({ item: string } | { items: readonly string[] }) & { parent: ShapeParent; by: Point }) => {
     if (!hasOpenedPage(ctx)) return
     const page = ctx.page
-    const found = findShape(page, args.item)
+    const items = "item" in args ? [args.item] : [...args.items]
+    const item = items[0]
+    if (!item) return
+    const found = findShape(page, item)
     if (found === NO_ITEM) return
     const by = toPaperDelta(ctx.stage, args.by)
     const on = { page: page.id }
     if (found.parent === args.parent) {
-      const near = nearestMove(ctx.catalog, page, [args.item], by)
-      a.perform(ITEM_MOVE.id, { items: [args.item], by: near || by, crowd: "push" }, on)
+      const near = nearestMove(ctx.catalog, page, items, by)
+      a.perform(ITEM_MOVE.id, { items, by: near || by, crowd: "push" }, on)
       return
     }
-    const asked = { x: found.at.x + by.x, y: found.at.y + by.y }
+    const selection = items.length === 1 ? item : prepareReparent(ctx.catalog, page, items, args.parent)
+    if (!selection) return
+    const origin = typeof selection === "string" ? found.at : selection.origin
+    const asked = { x: origin.x + by.x, y: origin.y + by.y }
     const at =
-      leastPushReparent(ctx.catalog, page, args.item, args.parent, asked) ||
-      nearestReparent(ctx.catalog, page, args.item, args.parent, asked) ||
-      asked
-    const parent = args.parent === PAGE_ITSELF ? null : args.parent // アクションの引数では、ページそのものは null
-    a.perform(ITEM_REPARENT.id, { item: args.item, parent, at, crowd: "push" }, on)
+      leastPushReparent(ctx.catalog, page, selection, args.parent, asked) ||
+      nearestReparent(ctx.catalog, page, selection, args.parent, asked)
+    const parent = args.parent === PAGE_ITSELF ? null : args.parent
+    if (items.length === 1) a.perform(ITEM_REPARENT.id, { item, parent, at: at || asked, crowd: "push" }, on)
+    else if (at)
+      a.perform(ITEM_MOVE.id, { items, parent, by: { x: at.x - origin.x, y: at.y - origin.y }, crowd: "push" }, on)
   },
   when: hasOpenedPage,
 })
 
-// アイテムの辺（角なら 2 つの辺）をつかんで、画面の上で動いた量だけ大きさを変える（base の place/size.ts の resizedBy）
+// アイテムの辺（角なら 2 つの辺）をつかんで、画面の上で動いた量だけ大きさを変える（ratio なら、角で幅と高さの比を保つ。base の place/size.ts の resizedBy）
 export const PAPER_RESIZE = kit.defineCommand({
   id: "paper-resize",
   performs: [ITEM_RESIZE.id],
   permissionScope: "opened-page",
   title: "Resize item",
-  run: (ctx, a, args: { item: string; edges: Edges; by: Point }) => {
+  run: (ctx, a, args: { item: string; edges: Edges; by: Point; ratio?: boolean }) => {
     const paper = areaOf(ctx.stage)
     if (!hasOpenedPage(ctx) || paper === NO_PAPER) return
     const page = ctx.page
@@ -315,7 +322,7 @@ export const PAPER_RESIZE = kit.defineCommand({
     const placed = found.shape
     // ピクトの角は、ピクトの大きさを変える（枠の真ん中と、上かピクトの下の辺を保つ）
     if (args.edges.figure) {
-      const next = figureStretched(ctx.catalog, placed, args.edges, toPaperDelta(ctx.stage, args.by))
+      const next = figureStretched(ctx.catalog, placed, args.edges, toPaperDelta(ctx.stage, args.by), args.ratio)
       const fig = shapeFigureOf(ctx.catalog, next)
       if (next !== placed && fig !== NO_FIGURE)
         a.perform(
@@ -325,7 +332,7 @@ export const PAPER_RESIZE = kit.defineCommand({
         )
       return
     }
-    const to = stretchedBy(ctx.catalog, placed, args.edges, toPaperDelta(ctx.stage, args.by), paper)
+    const to = stretchedBy(ctx.catalog, placed, args.edges, toPaperDelta(ctx.stage, args.by), paper, args.ratio)
     if (to !== CANNOT_RESIZE) a.perform(ITEM_RESIZE.id, { item: placed.id, ...to }, { page: page.id })
   },
   when: hasOpenedPage,

@@ -1,0 +1,45 @@
+// デスクトップ版に共通の打ち方: 道具だけの画面（tool/xvfb.ts）に開いたアプリの窓に打つ。違う所は Window に書く
+import { join } from "node:path"
+import type { Screen } from "../tool/xvfb"
+import type { Hands, Place } from "./program"
+
+export interface Window {
+  // 起動してから文を打てるまでの操作。again は、開き直した窓か
+  opened(screen: Screen, place: Place, again: boolean): Promise<void>
+  // 窓を閉じる知らせのあとに出る問いに答える
+  closing?(screen: Screen): Promise<void>
+  compact?: string[] // Hands の compact
+}
+
+export function handsIn(screen: Screen, w: Window): Hands {
+  let ready = false
+  let again = false
+  let shots = 0
+  return {
+    type: async (place, text) => {
+      if (!ready) await w.opened(screen, place, again)
+      ready = true
+      await screen.settled()
+      await screen.type(text)
+      await screen.key("enter")
+    },
+    // 窓の字は読めないので、返事が出て落ち着いた所の写しを残す（人があとで見る）
+    shows: async place => {
+      await screen.settled()
+      screen.save(join(place.dir, "window.png"))
+    },
+    quit: async () => {
+      await screen.settled()
+      await screen.close()
+      await w.closing?.(screen)
+      ready = false
+      again = true
+    },
+    ...(w.compact ? { compact: w.compact } : {}),
+    screen: async place => {
+      const file = join(place.dir, `window-${++shots}.png`)
+      screen.save(file)
+      return `画面の写し: ${file}\n`
+    },
+  }
+}

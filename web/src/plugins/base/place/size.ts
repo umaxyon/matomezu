@@ -69,6 +69,9 @@ export const writesSize = (catalog: CoreCatalog, item: string): boolean => {
   return def !== NO_SHAPE_DEF && def.resizedTo !== undefined
 }
 
+// 幅と高さの割合のうち、大きく変わった方
+const furtherOf = (fw: number, fh: number): number => (Math.abs(fw - 1) >= Math.abs(fh - 1) ? fw : fh)
+
 // 辺をつかんで、紙の上で by だけ動かしたときの左上と大きさ。つかんでいない辺はそのまま。
 // 一番小さい大きさより小さくせず（子を持つ形は、子がみな入る大きさより小さくしない）、紙の外へは広げない（変えられないアイテムは CANNOT_RESIZE）。
 // ratio なら、つかめるのは角だけで（辺なら CANNOT_RESIZE）、向かいの角を止めて幅と高さの比を保つ（幅と高さのうち、大きく変わった方の割合に合わせる）。
@@ -98,7 +101,7 @@ export function resizedBy(
     // 幅と高さのうち、大きく変わった方の割合に合わせる（横だけ・縦だけに引いても変わる）
     const fw = (size.w + (right ? by.x : -by.x)) / size.w
     const fh = (size.h + (bottom ? by.y : -by.y)) / size.h
-    const grown = Math.abs(fw - 1) >= Math.abs(fh - 1) ? fw : fh
+    const grown = furtherOf(fw, fh)
     const f = Math.min(Math.max(grown, min.w / size.w, min.h / size.h), room.w / size.w, room.h / size.h)
     const wanted = { w: size.w * f, h: size.h * f }
     const next = writesSize(catalog, item.item) ? written(wanted) : wanted
@@ -250,18 +253,33 @@ function keptSideOf(align: Align, grabbed: Edges): number {
 }
 
 // ピクトを持つ形の、ピクトの角 corner をつかんで紙の上で by だけ動かしたときのピクトの大きさ（寄せが真ん中ならピクトは真ん中を保つので、幅は両側へ 2 倍変わる）。
+// ratio なら、幅と高さの比を保つ（resizedBy と同じく、大きく変わった方の割合に合わせる。どちらも一番小さいピクトを割らない所で止める）。
 // ピクトの大きさを変えられない形・角でなければ CANNOT_RESIZE
 export function figureStretchedBy(
   catalog: CoreCatalog,
   item: PlacedShape,
   corner: Edges,
   by: Point,
+  ratio = false,
 ): Size | typeof CANNOT_RESIZE {
   const figure = shapeFigureOf(catalog, item)
   if (!figureResizable(catalog, item) || figure === NO_FIGURE || !corner.x || !corner.y) return CANNOT_RESIZE
   const fig = figure.rect
-  return {
+  const pulled = {
     w: fig.w + (figure.align === "center" ? 2 : 1) * (corner.x === "right" ? by.x : -by.x),
     h: fig.h + (corner.y === "bottom" ? by.y : -by.y),
   }
+  if (!ratio) return pulled
+  const least = leastFigure(catalog, item)
+  const grown = furtherOf(pulled.w / fig.w, pulled.h / fig.h)
+  const f = Math.max(grown, least.w / fig.w, least.h / fig.h)
+  return { w: fig.w * f, h: fig.h * f }
+}
+
+// 一番小さいピクトの大きさ（定義の resizedFigure が止める大きさ）
+function leastFigure(catalog: CoreCatalog, item: PlacedShape): Size {
+  const def = shapeDefOf(catalog, item.item)
+  if (def === NO_SHAPE_DEF || !def.resizedFigure) return { w: 0, h: 0 }
+  const least = shapeFigureOf(catalog, def.resizedFigure(item as ShapeData, { w: 0, h: 0 }) as PlacedShape)
+  return least === NO_FIGURE ? { w: 0, h: 0 } : least.rect
 }

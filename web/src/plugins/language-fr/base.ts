@@ -374,6 +374,7 @@ export const FR_BASE = {
   "@matomezu/base:Down only": "Bas",
   "@matomezu/base:All ways": "Tout",
   "@matomezu/base:The shapes do not fit on the paper": "Les formes ne tiennent pas sur le papier",
+  "@matomezu/base:The lines do not fit on the paper": "Les lignes ne tiennent pas sur le papier",
   "@matomezu/base:Page list": "Liste des pages",
   "@matomezu/base:Lock book": "Verrouiller le livre",
   "@matomezu/base:Unlock book": "Déverrouiller le livre",
@@ -961,6 +962,10 @@ export const FR_BASE = {
     "⚠ Ne fonctionne pas : sa dépendance {plugin} est désactivée",
   "@matomezu/base:⚠ Not working: its dependency {plugin} is v{version}, which does not fit {range}":
     "⚠ Ne fonctionne pas : sa dépendance {plugin} est en v{version}, ce qui ne convient pas à {range}",
+  "@matomezu/base:⚠ Turned off because it did not finish loading. Tell its maker":
+    "⚠ Désactivé, car son chargement ne se terminait pas. Prévenez son auteur",
+  "@matomezu/base:⚠ Turned off because checking your data with it did not finish. Tell its maker":
+    "⚠ Désactivé, car la vérification de vos données avec lui ne se terminait pas. Prévenez son auteur",
   "@matomezu/base:⚠ It could not be turned on. Tell its maker. Ask the AI for the reason":
     "⚠ Il n'a pas pu être activé. Prévenez son auteur. Demandez la raison à l'IA",
   "@matomezu/base:⚠ Not working: its dependencies form a loop":
@@ -1307,6 +1312,13 @@ export const FR_BASE = {
   "@matomezu/base:Show the log": "Afficher le journal",
   "@matomezu/base:Could not read the log": "Impossible de lire le journal",
   "@matomezu/base:The log is empty": "Le journal est vide",
+  "@matomezu/base:{name} is not running matomezu's hooks": "{name} n'exécute pas les hooks de matomezu",
+  "@matomezu/base:See how to fix it in Updates in the settings":
+    "Voyez comment y remédier dans « Mises à jour », dans les réglages",
+  "@matomezu/base:Type this in a terminal to trust them, then reopen the open {name} conversations":
+    "Saisissez ceci dans un terminal pour les approuver, puis rouvrez les conversations {name} ouvertes",
+  "@matomezu/base:In the desktop app, trust them in Plugins → matomezu → Hooks of Codex":
+    "Dans l'application de bureau, approuvez-les dans Plugins → matomezu → Hooks de Codex",
   "@matomezu/base:Type this in a terminal to update": "Saisissez ceci dans un terminal pour mettre à jour",
   "@matomezu/base:Database": "Base de données",
   "@matomezu/base:See database.json. SQLite and PostgreSQL can be used":

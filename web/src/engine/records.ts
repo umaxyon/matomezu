@@ -12,6 +12,7 @@ import { type SubjectDef, shownToAI } from "../core/def/subject"
 import { aiBackyardBooksOf } from "../core/entries"
 import { rowsLibraryOf } from "../core/folders-tree"
 import { contentsRead, libraryReadOf } from "../core/library-read"
+import { boundEntryKeyOf } from "../core/mediator"
 import { readsOnlyNames, type World } from "../core/perform-world"
 import {
   type RecordAnnotationsChange,
@@ -228,6 +229,8 @@ export function kindsOf(of: Assembled): string {
         ai: shownToAI(s),
         // ビジターの窓に見せる種類か（shownToVisitors を書いた種類）
         visitor: s.shownToVisitors === true,
+        // 書庫のエントリに結び付く種類の、そのエントリの id を値に持つ索引キー（結び付かない種類には無い。常駐が、ビジターの窓に見せないエントリに結び付くレコードを、ビジターの窓に渡さない）
+        entryKey: boundEntryKeyOf(of.catalog.core, s.id),
         // 後読みフィールドの宣言（heldLater を書いた種類。常駐が、窓が中身を持たないレコードから抜く）
         ...(s.heldLater ? { heldLater: s.heldLater } : {}),
         // ページの写しを持つ種類か（pageCopies を書いた種類。常駐が種類を伝えたあとに、写しの版を合わせる）

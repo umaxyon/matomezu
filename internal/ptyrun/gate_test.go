@@ -2,6 +2,7 @@ package ptyrun
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 )
@@ -186,6 +187,25 @@ func TestGateFresh(t *testing.T) {
 	}
 }
 
+// 会話を替えないコマンドが開いた画面を閉じて空の CLIプロンプトに戻ったら、次に送るコマンドも読める（続けて別の画面を開いて閉じても、会話を忘れない）
+func TestGateKeepsAfterAClosedScreen(t *testing.T) {
+	now := time.Unix(1000, 0)
+	for _, closing := range []string{"\x1b", "\x1b[B\x1b", "ab\x1b\x1b", "\x03"} {
+		g := &Gate{Keeps: []string{"/model", "/pwd"}, Clears: []string{"/new"}, Screen: ScreenPrompt}
+		g.Note(EventSession, "s1")
+		g.Note(EventIdle, "s1")
+		for _, sent := range []string{"/model\r", "/pwd\r"} {
+			g.Keys([]byte(sent), now.Add(-time.Minute))
+			g.Shown(ScreenOther)
+			g.Keys([]byte(closing), now.Add(-time.Minute))
+			g.Shown(ScreenPrompt)
+			if got := g.Check("s1", now); got != VerdictType {
+				t.Errorf("%q closed by %q: %s, want type", sent, closing, got)
+			}
+		}
+	}
+}
+
 // 画面を写しているときの、会話を替えないコマンド・画面を開くキー・Vim mode
 func TestGateScreen(t *testing.T) {
 	now := time.Unix(1000, 0)
@@ -220,6 +240,9 @@ func TestGateScreen(t *testing.T) {
 		want Verdict
 	}{
 		{"idle", idle, VerdictType},
+		{"shift+tab", pressed(press{"\x1b[Z", ScreenPrompt}), VerdictType},
+		{"kitty shift+tab", pressed(press{"\x1b[9;2u", ScreenPrompt}), VerdictType},
+		{"shift+tab while a screen is open", pressed(press{"\x1b[Z", ScreenOther}), VerdictWait},
 		{"a screen is open", func() *Gate { g := idle(); g.Shown(ScreenOther); return g }, VerdictWait},
 		// 会話を替えないコマンドの画面で選び、閉じたあと
 		{"picked a model", pressed(press{"/model\r", ScreenOther}, press{"\x1b[B", ScreenOther}, press{"\r", ScreenOther}, press{"\r", ScreenPrompt}), VerdictType},
@@ -368,15 +391,25 @@ func TestGateManyConversations(t *testing.T) {
 		{"a new one in front of a running turn takes input", true, []note{{EventSession, "A"}, {EventTurn, "A"}, {EventSession, "B"}}, "", nil, map[string]Verdict{"A": VerdictGiveUp, "B": VerdictType}},
 		{"unknown front stays unknown", true, []note{{EventSession, "A"}, {EventSession, "B"}, {EventIdle, "B"}}, "/resume\r", []note{{EventIdle, "A"}}, map[string]Verdict{"A": VerdictWait, "B": VerdictWait}},
 		{"a turn brings the one behind to the front", true, []note{{EventSession, "A"}, {EventSession, "B"}, {EventIdle, "B"}}, "/resume\r", []note{{EventTurn, "A"}, {EventIdle, "A"}}, map[string]Verdict{"A": VerdictType, "B": VerdictGiveUp}},
+		{"a kept command keeps the front", true, []note{{EventSession, "A"}, {EventSession, "B"}, {EventTurn, "B"}, {EventIdle, "B"}}, "/compact\r", []note{{EventCompacted, "B"}}, map[string]Verdict{"A": VerdictGiveUp, "B": VerdictType}},
+		{"the one behind compacts after a kept command", true, []note{{EventSession, "A"}, {EventSession, "B"}, {EventIdle, "B"}}, "/compact\r", []note{{EventCompacted, "A"}}, map[string]Verdict{"A": VerdictGiveUp, "B": VerdictType}},
+		{"a command picked from the list compacted the front", true, []note{{EventSession, "A"}, {EventSession, "B"}, {EventIdle, "B"}}, "/comp\r", []note{{EventCompacted, "B"}}, map[string]Verdict{"A": VerdictGiveUp, "B": VerdictType}},
+		{"another conversation compacts after an unknown command", true, []note{{EventSession, "A"}, {EventSession, "B"}, {EventIdle, "B"}}, "/resume\r", []note{{EventCompacted, "A"}}, map[string]Verdict{"A": VerdictWait, "B": VerdictWait}},
+		{"the front was left while it compacts", true, []note{{EventSession, "A"}, {EventSession, "B"}, {EventIdle, "B"}}, "/compact\r/resume\r", []note{{EventCompacted, "B"}}, map[string]Verdict{"A": VerdictWait, "B": VerdictWait}},
+		{"the front was left while a picked command compacts it", true, []note{{EventSession, "A"}, {EventSession, "B"}, {EventIdle, "B"}}, "/comp\r/resume\r", []note{{EventCompacted, "B"}}, map[string]Verdict{"A": VerdictWait, "B": VerdictWait}},
+		{"a running turn compacts by itself", true, []note{{EventSession, "A"}, {EventSession, "B"}, {EventTurn, "B"}}, "/resume\r", []note{{EventCompacted, "B"}, {EventIdle, "B"}}, map[string]Verdict{"A": VerdictWait, "B": VerdictWait}},
+		{"other programs find the conversation by its compaction", false, []note{{EventSession, "A"}, {EventSession, "B"}, {EventIdle, "B"}}, "/other\r", []note{{EventCompacted, "B"}}, map[string]Verdict{"A": VerdictAbsent, "B": VerdictType}},
 		{"other programs follow every hook", false, []note{{EventSession, "A"}, {EventSession, "B"}, {EventIdle, "A"}}, "", nil, map[string]Verdict{"A": VerdictType, "B": VerdictAbsent}},
 	}
 	for _, c := range cases {
-		g := &Gate{ManyConversations: c.many}
+		g := &Gate{ManyConversations: c.many, Keeps: []string{"/compact"}}
 		for _, n := range c.notes {
 			g.Note(n.event, n.session)
 		}
 		if c.sent != "" {
-			g.Keys([]byte(c.sent), now.Add(-2*Quiet))
+			for line := range strings.SplitAfterSeq(c.sent, "\r") { // 端末は、Enter ごとに分けて渡す
+				g.Keys([]byte(line), now.Add(-2*Quiet))
+			}
 		}
 		for _, n := range c.after {
 			g.Note(n.event, n.session)
@@ -386,6 +419,40 @@ func TestGateManyConversations(t *testing.T) {
 				t.Errorf("%s: %s is %s, want %s", c.name, session, got, want)
 			}
 		}
+	}
+}
+
+// 開いた画面を閉じるキーのあと、画面が書き直される前に打った字は忘れない（会話を替えるコマンドを見落とすと、前の会話あての文を、別の会話に打つ）
+func TestGateTypedBeforeTheClosedScreenIsDrawn(t *testing.T) {
+	now := time.Unix(1000, 0)
+	for _, keys := range [][]string{{"\x1b", "/resume"}, {"\x1b", "/res", "ume"}, {"\x1b\x1b[B/resume"}} {
+		g := &Gate{Keeps: []string{"/model"}, Screen: ScreenPrompt}
+		g.Note(EventSession, "s1")
+		g.Note(EventIdle, "s1")
+		g.Keys([]byte("/model\r"), now.Add(-time.Minute))
+		g.Shown(ScreenOther)
+		for _, k := range keys {
+			g.Keys([]byte(k), now.Add(-time.Minute))
+		}
+		g.Shown(ScreenPrompt)
+		g.Keys([]byte("\r"), now.Add(-time.Minute))
+		g.Shown(ScreenPrompt)
+		if got := g.Check("s1", now); got != VerdictWait {
+			t.Errorf("%q: %s, want wait", keys, got)
+		}
+	}
+}
+
+// 頼まれて打ったコンパクトの間に利用者が会話を替えたら、済んでも前の会話には打たない
+func TestGateLeftWhileCompacting(t *testing.T) {
+	now := time.Now()
+	g := &Gate{ManyConversations: true, Compacting: true}
+	g.Note(EventSession, "A")
+	g.Note(EventSession, "B")
+	g.Keys([]byte("/resume\r"), now.Add(-2*Quiet))
+	g.Note(EventCompacted, "B")
+	if got := g.Check("B", now); got != VerdictWait {
+		t.Errorf("%s, want wait", got)
 	}
 }
 

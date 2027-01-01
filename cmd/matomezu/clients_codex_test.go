@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -61,12 +62,40 @@ func TestCodexWatchReopened(t *testing.T) {
 	}
 }
 
-// 共有の app-server でない Codex の会話は伝えない
-func TestCodexWatchNotDaemon(t *testing.T) {
-	t.Setenv("CODEX_HOME", t.TempDir())
-	bare := codexWatchCmd{Host: "12"}.watch()
-	if got := bare.Opened.sessions(); got != nil || bare.Opened.endWithHost {
-		t.Fatalf("not the daemon: %v %v", got, bare.Opened.endWithHost)
+// アプリの app-server が開いているロックだけを伝える。同じファイルを端末で開いても伝えない。
+func TestCodexWatchApp(t *testing.T) {
+	app := slices.Contains(os.Args, "app-server")
+	if !app {
+		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestCodexWatchApp$", "app-server")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+	}
+	home := t.TempDir()
+	t.Setenv("CODEX_HOME", home)
+	dir := filepath.Join(home, "thread-writer-locks")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	const id = "01a29e03-9ab0-7273-ae5d-8ebc4fb675d3"
+	f, err := os.Create(filepath.Join(dir, id+".lock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	look := codexWatchCmd{Host: strconv.Itoa(os.Getpid())}.watch().Opened
+	var want []string
+	if app {
+		want = []string{id}
+	}
+	if got := look.sessions(); !slices.Equal(got, want) || look.endWithHost {
+		t.Fatalf("app %v: %v %v", app, got, look.endWithHost)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if got := look.sessions(); len(got) != 0 {
+		t.Fatalf("closed: %v", got)
 	}
 }
 
@@ -258,6 +287,62 @@ func TestCodexJoinOutsideConversation(t *testing.T) {
 					t.Errorf("%s: missing %q in %s", c.launcher, want, out.String())
 				}
 			}
+		}
+	}
+}
+
+// 会話のツールの前のフックを常駐が聞いていなければ、聞こえなくなるたびに 1 度だけ、Codex がフックを止めているかを訊く。
+// 常駐が答えないときと、サブエージェントの呼び出しでは訊かない
+func TestCodexStoppedInCall(t *testing.T) {
+	var asked int
+	var is, known bool
+	stopped := ""
+	look := codexStoppedInCall(func(session string) (bool, bool) {
+		if session != "S" {
+			t.Errorf("session = %q", session)
+		}
+		return is, known
+	}, func(string) string { asked++; return stopped })
+	const own, subagent = `{"sessionId":"S","threadId":"S"}`, `{"sessionId":"S","threadId":"T"}`
+	for _, c := range []struct {
+		name, meta, stopped string
+		is, known           bool
+		want                string
+		asked               int
+	}{
+		{"an older server", own, "fix", false, false, "", 0},
+		{"a subagent", subagent, "fix", false, true, "", 0},
+		{"the hooks run", own, "fix", true, true, "", 0},
+		{"not heard, but not stopped", own, "", false, true, "", 1},
+		{"asked already", own, "fix", false, true, "", 1},
+		{"heard again", own, "fix", true, true, "", 1},
+		{"stopped", own, "fix", false, true, "fix", 2},
+	} {
+		is, known, stopped = c.is, c.known, c.stopped
+		if got := look("S", json.RawMessage(c.meta)); got != c.want || asked != c.asked {
+			t.Errorf("%s: %q, asked %d times", c.name, got, asked)
+		}
+	}
+}
+
+func TestCodexHooksChanged(t *testing.T) {
+	list := func(status string) string {
+		return `{"data":[{"hooks":[{"key":"k","pluginId":"` + codexprogram.PluginID + `","trustStatus":"` + status + `"},{"key":"o","pluginId":"other@other","trustStatus":"modified"}]}]}`
+	}
+	for _, c := range []struct {
+		list           string
+		err            error
+		stopped, known bool
+	}{
+		{list("modified"), nil, true, true},
+		{list("trusted"), nil, false, true},
+		{list("untrusted"), nil, false, true}, // 入れたばかり: Codex が起動のときに訊く
+		{"{", nil, false, false},
+		{list("modified"), errors.New("no"), false, false},
+	} {
+		stopped, known := codexHooksChanged(func(string, any) ([]byte, error) { return []byte(c.list), c.err })
+		if stopped != c.stopped || known != c.known {
+			t.Errorf("%s %v: %v %v", c.list, c.err, stopped, known)
 		}
 	}
 }

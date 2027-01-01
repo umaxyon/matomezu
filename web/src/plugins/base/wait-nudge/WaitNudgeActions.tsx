@@ -16,6 +16,7 @@ import type { MailActionsProps } from "../mail/slots"
 import { mailboxOf } from "../mail/subject"
 import { TOOL_DENIED_DIALOG } from "../participant/dialogs"
 import { useParticipants } from "../participant/hooks"
+import { aiProgramOf } from "../participant/program"
 import { type UserWait, userWaitReadsOf, userWaitsIn } from "../stall/stall"
 import { OneLineText } from "../text/OneLineText"
 import { useOpenDialogInRecentStage } from "../utils/open-dialog-in-recent-stage"
@@ -43,7 +44,8 @@ function WaitRow({ wait, workroom, settled }: { wait: UserWait; workroom: string
   const yard = [...catalog.backyards.values()].find(
     b =>
       b.permissionGuide &&
-      participant?.ai.toLowerCase() === b.permissionGuide.ai &&
+      participant &&
+      aiProgramOf(participant.ai) === aiProgramOf(b.permissionGuide.ai) &&
       participant.aiUi === b.permissionGuide.aiUi,
   )
   const guide = yard?.permissionGuide

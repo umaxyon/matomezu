@@ -219,6 +219,9 @@ test("表のファイルを、テストが流すコードが読まない", () =>
       // 使い方の置き場を、コメントで指すだけ
       "eval/follow/bare/run.ts README.md",
       // 使い方と結果の置き場と、試しで読ませない指示のファイルを、コメントで指すだけ
+      "eval/environments/programs/claude.ts CLAUDE.md",
+      // 試しのホームに作る .claude（リポジトリの物は読まない）
+      "eval/environments/programs/claude.ts folder",
       "eval/environments/programs/opencode.ts CLAUDE.md",
       "eval/environments/run.ts README.md",
       "eval/environments/tool/steps.ts README.md",

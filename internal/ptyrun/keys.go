@@ -184,6 +184,11 @@ func (d *Draft) send() {
 func (d *Draft) submit() {
 	d.keyed = true
 	d.answered = true
+	d.Emptied()
+}
+
+// Emptied は、CLIプロンプトが空だと分かったと覚える（途中で切れたエスケープの列と、最後の Feed で読んだキーの覚えは残す）
+func (d *Draft) Emptied() {
 	d.n = 0
 	d.unknown = false
 	d.typed = d.typed[:0]
@@ -304,6 +309,9 @@ func (d *Draft) csi(b []byte) (int, bool) {
 	case 'I', 'O': // フォーカスの知らせ
 		d.focus = final
 	case 'R': // カーソルの位置の返事
+	case 'Z': // Shift+Tab は Tab と同じく、会話を替えない
+		d.keyed = true
+		d.lost = true
 	case 'u':
 		d.kitty(params)
 	case '~':

@@ -3,7 +3,7 @@
 
 import { expect, test } from "bun:test"
 import { pagesOf } from "../../../../web/src/core/book"
-import { shapesOf } from "../../../../web/src/core/placed"
+import { type PlacedShape, shapesOf } from "../../../../web/src/core/placed"
 import type { Book } from "../../../../web/src/core/schema/book"
 import { placedSize, starGap } from "../../../../web/src/plugins/base"
 import { ART_LOOK } from "../../../../web/src/plugins/base/art/size"
@@ -16,6 +16,7 @@ import {
   withMax,
   withStep,
 } from "../../../../web/src/plugins/items/rating/rating"
+import { figureStretched } from "../../../../web/src/plugins/paper/placing/shown"
 import { CORE_CATALOG, sizedStore } from "../../../support"
 
 const ready = () => sizedStore()
@@ -88,6 +89,14 @@ test("ピクトの四隅のつまみ（figureH）は星の大きさを変え、�
   const shown = pictSize({ max: 5, starSize: 30, step: "whole", valueShown: "shown" })
   expect(hidden).toEqual({ w: 5 * 30 + 4 * starGap(30), h: 30 })
   expect(shown.w).toBeGreaterThan(hidden.w)
+})
+
+test("比を保ってピクトの角を引くと、星の数はそのままで、引いた分だけ星が大きくなる", () => {
+  const store = ready()
+  place(store, { value: 2 })
+  const was = at(store, "n1") as PlacedShape & { props: { starSize: number } }
+  const pulled = figureStretched(CORE_CATALOG, was, { x: "right", y: "bottom", figure: true }, { x: 0, y: 10 }, true)
+  expect(pulled.props).toMatchObject({ starSize: was.props.starSize + 10, max: 5, value: 2 })
 })
 
 test("色を書くとその色で塗り、null で消すとテーマの色に戻る", () => {

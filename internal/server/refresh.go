@@ -88,7 +88,16 @@ func (h *Hub) TakeRefresh(session string) (refreshDue, error) {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return h.lendRefreshLocked(id, session, "")
+	due, err := h.lendRefreshLocked(id, session, "")
+	if due.Mode == aiwire.RefreshClear {
+		// フックで受け取る部品でも、今の会話につながっている間は旧会話への知らせを待たせる
+		for l := range h.wakeLines {
+			if h.lendsTo(l, h.participantNotes[id]) && !h.wakeAbsent[id][l.id] {
+				h.waitForClearLocked(id, l)
+			}
+		}
+	}
+	return due, err
 }
 
 // lendRefreshLocked は、参加者 id の RefreshDue を RefreshLent へ移して置き場所に書く（h.mu を持って呼ぶ）。
@@ -111,6 +120,7 @@ func (h *Hub) lendRefreshLocked(id, session, clearIn string) (refreshDue, error)
 		return refreshDue{}, err
 	}
 	delete(h.refreshReady, id)
+	delete(h.clearing, id)
 	delete(h.clearedInPlace, id)
 	if due.Mode == aiwire.RefreshClear {
 		h.rememberLent(due.Text)
@@ -218,21 +228,33 @@ const watchCompactFailedText = noticeHead + compactFailedText
 // watchCompactShortenedText は、頼んだ会話のコンパクトで、AI のプログラムが会話を要約できずに短く切り詰めたとき、会話へ 1 度だけ送る知らせの文
 const watchCompactShortenedText = noticeHead + "You asked for your conversation to be compacted, but your AI program could not summarize it and cut it short instead. Tell the user, in the user's language: the conversation could not be summarized, so the AI program cut it short, and some details may be missing. Read again what you need for your work before you go on."
 
-// clearingInPlace は、同じ会話のまま空にする頼みを流した watch の通り道 line と、その結果を待つ間のターンの様子
-type clearingInPlace struct {
-	line   *wakeLine
+// pendingClear は、クリアを頼んだときの通り道と、その結果を待つ間のターンの様子
+type pendingClear struct {
+	lines  []*wakeLine
 	ended  bool // 結果が来る前に、ほかの文のターンが終わった（次のターンが始まるまで）
 	waited bool // ターンの終わりに、結果が来るのを 1 度待った
 }
 
+// waitForClearLocked は、クリアの間、通り道が切れるまで通常の知らせを待たせる（h.mu を持って呼ぶ）
+func (h *Hub) waitForClearLocked(id string, l *wakeLine) {
+	if h.clearing == nil {
+		h.clearing = map[string]*pendingClear{}
+	}
+	if h.clearing[id] == nil {
+		h.clearing[id] = &pendingClear{}
+	}
+	c := h.clearing[id]
+	c.lines = append(c.lines, l)
+}
+
 // clearingInPlaceLocked は、参加者 id の会話を同じ会話のまま空にする頼みを、つながっている watch 側に流して結果を待っているなら、その様子（なければ nil。h.mu を持って呼ぶ）
-func (h *Hub) clearingInPlaceLocked(id string) *clearingInPlace {
+func (h *Hub) clearingInPlaceLocked(id string) *pendingClear {
 	c := h.clearing[id]
 	if c == nil {
 		return nil
 	}
 	lent := h.participantNotes[id].RefreshLent
-	if _, live := h.wakeLines[c.line]; !live || lent.Mode != aiwire.RefreshClear || lent.ClearIn != aiwire.ClearInSame {
+	if lent.Mode != aiwire.RefreshClear || lent.ClearIn != aiwire.ClearInSame {
 		return nil
 	}
 	return c
@@ -256,7 +278,7 @@ func (h *Hub) refreshingOnWatchLocked(id string) bool {
 	if h.refreshReady[id] && n.RefreshDue.Mode != "" || h.compactingOnWatchLocked(id) {
 		return true
 	}
-	return n.RefreshLent.Mode == aiwire.RefreshClear && n.RefreshLent.Session != "" && n.RefreshLent.Session == n.SessionID
+	return h.clearing[id] != nil && n.RefreshLent.Mode == aiwire.RefreshClear && n.RefreshLent.Session != "" && n.RefreshLent.Session == n.SessionID
 }
 
 // MarkRefreshReady は、セッション session のターンが正常終了し、watch 側のリフレッシュを実行してよいと覚える。
@@ -346,13 +368,9 @@ func (h *Hub) nextWatchRefresh(l *wakeLine) (aiwire.WatchRefresh, bool) {
 			fmt.Fprintf(os.Stderr, "%s could not take watch refresh of %s: %v\n", stamp(), id, err)
 			return aiwire.WatchRefresh{}, false
 		}
-		if due.Mode == aiwire.RefreshClear && l.limits.ClearIn == aiwire.ClearInSame {
-			if h.clearing == nil {
-				h.clearing = map[string]*clearingInPlace{}
-			}
-			h.clearing[id] = &clearingInPlace{line: l}
-		}
-		if due.Mode != aiwire.RefreshClear {
+		if due.Mode == aiwire.RefreshClear {
+			h.waitForClearLocked(id, l)
+		} else {
 			if h.compacting == nil {
 				h.compacting = map[string]*wakeLine{}
 			}
@@ -505,19 +523,15 @@ func (h *Hub) TurnEndDue(session string) (string, error) {
 		}
 		h.signalWakes(id)
 	} else if room := h.actorOfParticipantHeld(id).Workroom; room != "" && slices.Contains(modes, aiwire.RefreshClear) && h.deniedLocked(id) == nil {
-		due, _, err := h.engine.HandoffDue(room, hubSource{h})
+		due, _, err := h.readHandoffHeld(room)
 		if err != nil {
-			return "", err
+			return "", nil // 会話を空にするはずの AI に続けるよう言うかもしれないので、続行催促もしない（どれも次のターンの終わりに）
 		}
 		if due.Text != "" {
 			return pluginHostLine(due.Plugin, due.Text), nil
 		}
 	}
-	start, err := h.goOnNudgeLocked(id)
-	if err != nil {
-		return failed, err
-	}
-	return strings.TrimSpace(failed + "\n" + start), nil
+	return strings.TrimSpace(failed + "\n" + h.goOnNudgeLocked(id)), nil
 }
 
 // handoffAheadHeld は、参加者 id に、前の作業の事とノートを書いて会話のクリアを頼む文を今渡すなら、その頼み（h.mu を持って呼ぶ）。
@@ -526,25 +540,40 @@ func (h *Hub) handoffAheadHeld(id string) (engine.Handoff, bool) {
 	if !slices.Contains(h.refreshModesLocked(id), aiwire.RefreshClear) {
 		return engine.Handoff{}, false
 	}
-	return h.handoffDueHeld(id)
+	due, ok, err := h.handoffDueHeld(id)
+	return due, ok && err == nil
 }
 
-// handoffDueHeld は、参加者 id が会話のクリアをできるなら渡す頼み（リフレッシュリクエストを受けていない間の、ワークルームの引継ぎ対象チケットへの頼み。h.mu を持って呼ぶ）
-func (h *Hub) handoffDueHeld(id string) (engine.Handoff, bool) {
+// handoffDueHeld は、参加者 id が会話のクリアをできるなら渡す頼み（リフレッシュリクエストを受けていない間の、ワークルームの引継ぎ対象チケットへの頼み。h.mu を持って呼ぶ）。
+// 頼みが有るかを読めなければ err（無いとは限らない）
+func (h *Hub) handoffDueHeld(id string) (engine.Handoff, bool, error) {
 	n := h.participantNotes[id]
 	if n.RefreshDue.Mode != "" || n.RefreshLent.lent() {
-		return engine.Handoff{}, false
+		return engine.Handoff{}, false, nil
 	}
 	room := h.actorOfParticipantHeld(id).Workroom
 	if room == "" {
-		return engine.Handoff{}, false
+		return engine.Handoff{}, false, nil
 	}
-	due, ok, err := h.engine.HandoffDue(room, hubSource{h})
+	due, ok, err := h.readHandoffHeld(room)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "%s could not read the handoff of %s: %v\n", stamp(), id, err)
-		return engine.Handoff{}, false
+		if h.handoffUnread == nil {
+			h.handoffUnread = map[string]bool{}
+		}
+		h.handoffUnread[id] = true
+		return engine.Handoff{}, false, err
 	}
-	return due, ok
+	delete(h.handoffUnread, id)
+	return due, ok, nil
+}
+
+// readHandoffHeld は、ワークルーム room の会話を空にする頼みを読む（休みの間は読まずに err。h.mu を持って呼ぶ）
+func (h *Hub) readHandoffHeld(room string) (due engine.Handoff, ok bool, err error) {
+	err = h.unlessResting(restWork, func() (err error) {
+		due, ok, err = h.engine.HandoffDue(room, hubSource{h})
+		return err
+	})
+	return due, ok, err
 }
 
 // handoffGone は、キューの会話を空にする頼み it が、もう要らないか（空にする頼みを受けた・前の作業が替わった・無くなった・自動判定の断りで止まった。h.mu を持って呼ぶ）。
@@ -553,13 +582,16 @@ func (h *Hub) handoffGone(it wakeItem) bool {
 	if !slices.Contains(h.refreshModesLocked(it.participant), aiwire.RefreshClear) && !h.clearUntoldLocked(it.participant) {
 		return true
 	}
-	due, ok := h.handoffDueHeld(it.participant)
+	due, ok, err := h.handoffDueHeld(it.participant)
+	if err != nil {
+		return h.deniedLocked(it.participant) != nil // 要らなくなったとは言えないので残す（渡しもしない。handoffWaits）
+	}
 	return !ok || due.Target != it.handoff || h.deniedLocked(it.participant) != nil
 }
 
-// handoffWaits は、キューの会話を空にする頼み it が、今は会話を空にできないので、できると伝えられるまで待つか（clearUntoldLocked。後ろの知らせは待たせない。h.mu を持って呼ぶ）
+// handoffWaits は、キューの会話を空にする頼み it が、今は会話を空にできないので、できると伝えられるまで待つか（clearUntoldLocked）か、頼みがまだ要るかを読めるまで待つか（この問いの前に handoffGone で訊く。後ろの知らせは待たせない。h.mu を持って呼ぶ）
 func (h *Hub) handoffWaits(it wakeItem) bool {
-	return it.kind == wakeHandoff && !slices.Contains(h.refreshModesLocked(it.participant), aiwire.RefreshClear)
+	return it.kind == wakeHandoff && (h.handoffUnread[it.participant] || !slices.Contains(h.refreshModesLocked(it.participant), aiwire.RefreshClear))
 }
 
 // askHandoffAheadHeld は、このバルクで常駐メッセージを受けた参加者に、前の作業の事とノートを書いて会話を空にする頼みを先に渡す（同じ前の作業には 1 度。h.mu を持って呼ぶ）。

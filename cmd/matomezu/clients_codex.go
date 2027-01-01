@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
- "github.com/umaxyon/matomezu/clients/agentio"
+	"github.com/umaxyon/matomezu/clients/agentio"
 	codexdeliver "github.com/umaxyon/matomezu/clients/codex/deliver"
 	codexprogram "github.com/umaxyon/matomezu/clients/codex/program"
 	codexsessionend "github.com/umaxyon/matomezu/clients/codex/sessionend"
@@ -45,7 +45,7 @@ type codexMCPCmd struct{}
 // codexMCP は、Codex の MCP のコマンド: matomezu run の中で、matomezu run が watch を持つか（inRun）、プラグインを入れた元のフォルダ devDir。
 // どちらでも呼び出しの会話の id を添える（CallSession）: 会話を resume で開き直すと MCP が立て直され、join で受けた参加の id を失うため
 func codexMCP(inRun bool, devDir string) mcpCmd {
-	c := mcpCmd{panel: &mcp.PanelOptions{ResourceMeta:codexprogram.PanelResourceMeta(),FromModel:codexprogram.PanelFromModel,Unguarded:codexprogram.PanelUnguarded}, SessionEndsWith: codexSessionEndsWith(codexsessionend.Watch()), CallSession: true, Experimental: codexprogram.Experimental, MetaModel: codexprogram.MetaModel, metaOwn: codexprogram.MetaOwnSession, DevDir: devDir, WorkDir: func(session string) string { return codexprogram.WorkDir(codexprogram.Home(), session) }, WatchArgs: codexprogram.WatchArgs, AdeWorkspace: adeWorkspaceName, JoinedMax: codexprogram.JoinedMax, StoppedFix: codexHooksStoppedFix}
+	c := mcpCmd{panel: &mcp.PanelOptions{ResourceMeta: codexprogram.PanelResourceMeta(), FromModel: codexprogram.PanelFromModel, Unguarded: codexprogram.PanelUnguarded}, SessionEndsWith: codexSessionEndsWith(codexsessionend.Watch()), CallSession: true, Experimental: codexprogram.Experimental, MetaModel: codexprogram.MetaModel, metaOwn: codexprogram.MetaOwnSession, DevDir: devDir, WorkDir: func(session string) string { return codexprogram.WorkDir(codexprogram.Home(), session) }, WatchArgs: codexprogram.WatchArgs, AdeWorkspace: adeWorkspaceName, JoinedMax: codexprogram.JoinedMax, StoppedFix: codexHooksStoppedFix}
 	if inRun {
 		c.SessionEndsWith, c.WatchArgs = codexSessionEndsWith(codexsessionend.WatchInRun()), nil
 	}
@@ -221,6 +221,61 @@ func codexStoppedInTurn(run runPlace) func(session string, meta json.RawMessage)
 	}
 }
 
+// codexStoppedInCall は、matomezu run の外の Codex（デスクトップ版など）が matomezu のフックを止めていると分かったときの、利用者が直す操作を返す関数（分からなければ空）。
+// 呼び出した会話のツールの前のフックを常駐が聞いていれば（heard）、動いている。聞いていなければ、フックの様子を fix で Codex に訊く。
+// 訊くのには app-server を立てるので、聞こえなくなるたびに 1 度だけにする（フックを使わないと決めた利用者の呼び出しを、毎回待たせない）
+func codexStoppedInCall(heard func(session string) (is, known bool), fix func(session string) string) func(session string, meta json.RawMessage) string {
+	asked := map[string]bool{}
+	return func(_ string, meta json.RawMessage) string {
+		session := codexprogram.CallingSession(meta)
+		if session == "" {
+			return ""
+		}
+		is, known := heard(session)
+		if !known {
+			return ""
+		}
+		if is {
+			delete(asked, session)
+			return ""
+		}
+		if asked[session] {
+			return ""
+		}
+		asked[session] = true
+		return fix(session)
+	}
+}
+
+// paneToolHeard は、会話 session が今動かしているツールの始まりのフックを、常駐が聞いているか（known は、常駐が答えたか。口を知らない古い常駐なら偽）
+func paneToolHeard(session string) (is, known bool) {
+	s, _, err := livePaneServer()
+	if err != nil || s == nil {
+		return false, false
+	}
+	body, _ := json.Marshal(aiwire.PaneCall{Step: aiwire.PaneToolHeard, Session: session})
+	out, err := s.Send(body)
+	var answer aiwire.PaneHeard
+	if err != nil || json.Unmarshal(out, &answer) != nil {
+		return false, false
+	}
+	return answer.Heard, true
+}
+
+// codexHooksChanged は、Codex が、更新で変わった matomezu のフックを、利用者が承認し直すまで止めているか（known は、読めたか）
+func codexHooksChanged(request func(method string, params any) ([]byte, error)) (stopped, known bool) {
+	params, err := codexprogram.HooksListParams()
+	if err != nil {
+		return false, false
+	}
+	list, err := request("hooks/list", params)
+	if err != nil {
+		return false, false
+	}
+	stopped, err = codexprogram.HooksChanged(list)
+	return stopped, err == nil
+}
+
 // codexHooksLimit は、join の答えに添えるフックの様子を、立てた app-server に訊くのを待つ上限（join の答えを長く待たせない）
 const codexHooksLimit = 5 * time.Second
 
@@ -256,6 +311,9 @@ func (codexMCPCmd) Run() error {
 		c.serverFlags = devServerFlags(root)
 	}
 	c.StoppedInTurn = codexStoppedInTurn(run)
+	if c.StoppedInTurn == nil {
+		c.StoppedInTurn = codexStoppedInCall(paneToolHeard, codexHooksStoppedFix)
+	}
 	_, launcher := hostProgram()
 	c.RefuseJoin = codexRefuseJoin(codexprogram.Home(), procName(launcher), outsideRun(), codexAtTerminal)
 	if run.host != "" {
@@ -305,11 +363,14 @@ func codexReopened(host string) string {
 	return codexprogram.OpenedConversation(openFiles(host))
 }
 
-// codexLoaded は、Codex のプロセス host が共有の app-server（制御ソケットの物）なら、今持っている会話の id（違うか、確かめられなければ空:
-// 別の app-server の会話を host の物と取り違えないように）
+// codexLoaded は、app-server のプロセス host が今持っている会話の id。
+// 制御ソケットで分かるのは共有の app-server の会話だけ。アプリ専用の物は、そのプロセスの開いているファイルから調べる。
 func codexLoaded(host string) []string {
 	home := codexprogram.Home()
 	if codexprogram.DaemonPID(home) != host {
+		if codexprogram.ServesApp(processArgs(host)) {
+			return codexprogram.AppConversations(openFiles(host))
+		}
 		return nil
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
@@ -319,7 +380,7 @@ func codexLoaded(host string) []string {
 }
 
 type codexHookCmd struct {
- Pane codexPaneCmd `cmd:"" help:"PreToolUse: protect the matomezu panel."`
+	Pane       codexPaneCmd       `cmd:"" help:"PreToolUse: protect the matomezu panel, and tell matomezu when the user is asked for permissions (request_permissions)."`
 	Prompt     codexPromptCmd     `cmd:"" help:"UserPromptSubmit: tell matomezu the user talked, and add the notes that wait for AI."`
 	Model      codexModelCmd      `cmd:"" help:"SessionStart: tell matomezu the session's model and how much context it uses."`
 	Stop       codexStopCmd       `cmd:"" help:"Stop and Interrupt: write the work title to the display name of the ADE workspace this session runs in, if any, and tell matomezu how much context the session uses and how many commits only its git branch has; at a Stop, keep the turn going once when the session's AI must have its conversation cleared first, must be told it could not be cleared, or, once for each work, must be told to go on with the work it holds while not waiting for the user."`
@@ -349,10 +410,13 @@ func liveCodexHooks() codexprogram.Hooks {
 
 type codexPaneCmd struct{}
 
-// Run は、画面に触れる前に鍵を無効にできなければ、その操作を止める。
+// Run は、画面に触れる前に鍵を無効にできなければ、その操作を止める。許可をまとめて求めるツールなら、許可待ちを知らせる。
 func (codexPaneCmd) Run() error {
- codexDev()
-	return codexprogram.ProtectPanel(os.Stdout, stdinHook(), sendCodexPane)
+	codexDev()
+	hook := stdinHook()
+	err := codexprogram.ProtectPanel(os.Stdout, hook, sendCodexPane)
+	liveCodexHooks().BeforeTool(hook)
+	return err
 }
 
 // sendCodexPane は動いている常駐に知らせる。画面を守る常駐が無ければ知らせる必要もない。
@@ -379,9 +443,9 @@ type codexStopCmd struct{}
 // Run は、ターンの終わりのフックの答えを出す
 func (codexStopCmd) Run() error {
 	codexDev()
-	hook:=stdinHook()
+	hook := stdinHook()
 	_ = codexprogram.ProtectPanel(os.Stdout, hook, sendCodexPane)
- liveCodexHooks().Stop(os.Stdout, hook)
+	liveCodexHooks().Stop(os.Stdout, hook)
 	return nil
 }
 
@@ -390,9 +454,9 @@ type codexContextUseCmd struct{}
 // Run は、ツールを使ったあと・会話のコンパクトのあと・許可を求めたときのフックの答えを出す
 func (codexContextUseCmd) Run() error {
 	codexDev()
-	hook:=stdinHook()
+	hook := stdinHook()
 	_ = codexprogram.ProtectPanel(os.Stdout, hook, sendCodexPane)
- liveCodexHooks().ContextUse(os.Stdout, hook)
+	liveCodexHooks().ContextUse(os.Stdout, hook)
 	return nil
 }
 

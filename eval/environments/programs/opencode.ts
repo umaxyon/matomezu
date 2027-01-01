@@ -1,21 +1,24 @@
-// OpenCode（v2.6.7 で確かめた）のデスクトップ版と端末版。WSL・Linux だけ
+// OpenCode（v2.6.7 で確かめた）のデスクトップ版（WSL・Linux だけ）と端末版
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs"
 import { createServer } from "node:net"
 import { homedir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
+import { pathToFileURL } from "node:url"
 import { STATE } from "../tool/place"
-import type { EnvProgram, Launch, Model, Place } from "./program"
+import { howToOpen, inWindow, screenOf, shows, typeIn } from "../tool/terminal-window"
+import { baseEnv, type EnvProgram, HOMES, type Launch, type Model, type Place } from "./program"
 
 const DENIED = ["shell", "read", "grep", "glob", "edit", "write", "patch", "webfetch", "websearch", "subagent"]
-const OWN = ["HOME", "MATOMEZU_HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"]
+const OWN = [...HOMES, "MATOMEZU_HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"]
 
-// 端末版の実行ファイルと、広げたデスクトップ版のフォルダ（AppRun のある所）
+// 端末版の実行ファイル
 const terminal = () => process.env.EVAL_OPENCODE ?? join(homedir(), ".opencode/bin/opencode")
+// 広げた配布物の中の、起動する物。AppImage なら AppRun、deb なら opt/OpenCode の実行ファイル
 const desktop = () => {
-  const dir = process.env.EVAL_OPENCODE_DESKTOP
-  if (!dir || !existsSync(join(dir, "AppRun")))
-    throw new Error("EVAL_OPENCODE_DESKTOP に、広げた AppImage のフォルダ（AppRun のある所）を渡す")
-  return dir
+  const dir = process.env.EVAL_OPENCODE_DESKTOP ?? ""
+  const found = ["AppRun", "opt/OpenCode/ai.opencode"].map(f => join(dir, f)).find(f => dir && existsSync(f))
+  if (!found) throw new Error("EVAL_OPENCODE_DESKTOP に、AppImage か deb を広げたフォルダを渡す")
+  return found
 }
 
 function config(model: Model, plugin: string): object {
@@ -35,8 +38,13 @@ function config(model: Model, plugin: string): object {
           },
         }
       : {}),
-    plugins: [`file://${plugin}`],
-    permissions: DENIED.map(action => ({ action, resource: "*", effect: "deny" })),
+    plugins: [pathToFileURL(plugin).href],
+    permissions: [
+      ...DENIED.map(action => ({ action, resource: "*", effect: "deny" })),
+      // 会話のフォルダの上のフォルダ（ふだんのホーム）にある個人のスキルを、モデルに見せない
+      { action: "skill", resource: "*", effect: "deny" },
+      { action: "skill", resource: "matomezu*", effect: "allow" },
+    ],
   }
 }
 
@@ -54,7 +62,8 @@ const freePort = () =>
 async function prepare(place: Place, model: Model): Promise<Record<string, string>> {
   const xdg = (name: string) => join(place.dir, "xdg", name)
   const conf = join(xdg("config"), "opencode")
-  for (const d of [conf, xdg("state"), xdg("data"), xdg("cache"), join(place.dir, "user")]) mkdirSync(d, { recursive: true })
+  const base = baseEnv(place)
+  for (const d of [conf, xdg("state"), xdg("data"), xdg("cache"), ...HOMES.map(k => base[k] as string)]) mkdirSync(d, { recursive: true })
   const plugin = join(place.dir, "plugin")
   cpSync(join(place.repo, "clients/opencode"), plugin, { recursive: true })
   writeFileSync(join(conf, "opencode.jsonc"), JSON.stringify(config(model, plugin), null, 2))
@@ -62,18 +71,14 @@ async function prepare(place: Place, model: Model): Promise<Record<string, strin
   writeFileSync(join(conf, "AGENTS.md"), "<!-- 環境の確かめ -->\n")
   writeFileSync(join(conf, "service.json"), JSON.stringify({ port: await freePort() }))
   return {
-    HOME: join(place.dir, "user"),
-    USER: process.env.USER ?? "user",
-    SHELL: "/bin/bash",
-    LANG: "ja_JP.UTF-8",
-    TERM: "xterm-256color",
-    PATH: `${place.bin}:/usr/local/bin:/usr/bin:/bin`,
-    MATOMEZU_HOME: place.home,
+    ...base,
     XDG_CONFIG_HOME: xdg("config"),
     XDG_STATE_HOME: xdg("state"),
     XDG_DATA_HOME: xdg("data"),
     XDG_CACHE_HOME: xdg("cache"),
     OPENCODE_DISABLE_AUTOUPDATE: "1",
+    // 設定のモデルを読む前に会話ができると、無料の本物のモデルが選ばれる
+    ...("fake" in model ? { OPENCODE_DISABLE_FREE_MODELS: "1" } : {}),
   }
 }
 
@@ -134,6 +139,22 @@ export const opencodeDesktop: EnvProgram = {
     "「プラグイン「matomezu」を有効にしますか？」と出たら、「有効にする」を押す",
     "プロジェクトのフォルダを選ぶ画面は開かない（WSLg が固まることがある）",
   ],
+  window: {
+    opened: async (s, _, again) => {
+      if (!again) {
+        // 「プラグイン「matomezu」を有効にしますか？」の「有効にする」
+        await s.until(778, 588, "dark", 120_000)
+        await s.click(815, 588)
+        await s.settled()
+        await s.click(560, 421)
+      } else await s.settled()
+    },
+    // 「バックグラウンドで実行され続けます」の「終了」
+    closing: async s => {
+      await s.until(822, 475, "dark")
+      await s.click(839, 475)
+    },
+  },
   humanReopen: "アプリの窓を閉じる（「終了」を聞かれたら押す）。道具がもう一度開く",
   // アプリが広げた、裏のサーバーのフォルダの名前（2.6.7-x64-… の形）
   version: place => {
@@ -150,22 +171,36 @@ export const opencodeDesktop: EnvProgram = {
     // 画面につなぐための、ふだんと同じ物
     for (const name of ["DISPLAY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS"])
       if (process.env[name]) env[name] = process.env[name]
-    return { cmd: [join(desktop(), "AppRun")], env: { ...env, APPDIR: desktop() }, own: OWN }
+    const app = desktop()
+    return { cmd: () => [app], env: { ...env, ...(app.endsWith("AppRun") ? { APPDIR: dirname(app) } : {}) }, own: OWN }
   },
 }
 
+const socketOf = (place: Place) => join(place.dir, "t")
+// 起動した直後は、モデルを読むまで「No provider selected」と出て、送ると AI の会社を選ぶ画面になる
+const ready = (screen: string) => /┃ +Build · (?!No provider)\S/.test(screen)
+
 export const opencodeTerminal: EnvProgram = {
   ...shared,
-  title: "WSL の OpenCode 端末版",
-  humanOpen: ["道具が出した tmux のコマンドを別の端末で打って、画面を開く"],
-  humanReopen: "/exit で閉じる。道具がもう一度開いたら、同じ tmux のコマンドを打つ",
+  hands: {
+    type: (place, text) => typeIn(socketOf(place), text, ready),
+    shows: (place, text) => shows(socketOf(place), text),
+    quit: place => typeIn(socketOf(place), "/exit", ready),
+    screen: place => screenOf(socketOf(place)),
+  },
+  title: "OpenCode 端末版",
+  humanOpen: ["道具が出したコマンドを別の端末で打って、画面を開く"],
+  humanReopen: "/exit で閉じる。道具がもう一度開いたら、同じコマンドを打つ",
   prepare: async (place, model): Promise<Launch> => {
     const env = await prepare(place, model)
-    const socket = join(place.dir, "t")
-    console.log(`画面を開くコマンド: tmux -S ${socket} attach`)
-    // -D で前に居続けさせ、画面を閉じたら終わるようにする。2 度目からは、前の会話を開く
-    const open = `if [ -e ${place.dir}/opened ]; then exec ${terminal()} -c; else touch ${place.dir}/opened; exec ${terminal()}; fi`
-    const wait = `tmux -S ${socket} new-session -d -x 140 -y 40 -c ${place.work} '${open}' && while tmux -S ${socket} has-session 2>/dev/null; do sleep 0.5; done`
-    return { cmd: ["/bin/sh", "-c", wait], env, own: OWN }
+    const socket = socketOf(place)
+    console.log(howToOpen(socket))
+    let opened = false // 2 度目からは、前の会話を開く
+    const cmd = () => {
+      const again = opened ? ["-c"] : []
+      opened = true
+      return inWindow(socket, place.work, [terminal(), ...again])
+    }
+    return { cmd, env, own: OWN }
   },
 }

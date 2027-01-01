@@ -361,6 +361,7 @@ export const KO_BASE = {
   "@matomezu/base:Down only": "아래",
   "@matomezu/base:All ways": "모두",
   "@matomezu/base:The shapes do not fit on the paper": "도형이 용지에 맞지 않음",
+  "@matomezu/base:The lines do not fit on the paper": "선이 용지에 맞지 않음",
   "@matomezu/base:Page list": "페이지 목록",
   "@matomezu/base:Lock book": "북 잠금",
   "@matomezu/base:Unlock book": "북 잠금 해제",
@@ -985,6 +986,10 @@ export const KO_BASE = {
     "⚠ 작동하지 않음: 의존하는 {plugin}이(가) 꺼져 있습니다",
   "@matomezu/base:⚠ Not working: its dependency {plugin} is v{version}, which does not fit {range}":
     "⚠ 작동하지 않음: 의존하는 {plugin}의 v{version}이(가) {range}에 맞지 않습니다",
+  "@matomezu/base:⚠ Turned off because it did not finish loading. Tell its maker":
+    "⚠ 불러오기가 끝나지 않아 껐습니다. 만든 사람에게 알리세요",
+  "@matomezu/base:⚠ Turned off because checking your data with it did not finish. Tell its maker":
+    "⚠ 데이터 확인이 끝나지 않아 껐습니다. 만든 사람에게 알리세요",
   "@matomezu/base:⚠ It could not be turned on. Tell its maker. Ask the AI for the reason":
     "⚠ 켜지 못했습니다. 만든 사람에게 알리세요. 이유는 AI에게 문의",
   "@matomezu/base:⚠ Not working: its dependencies form a loop": "⚠ 작동하지 않음: 의존 관계가 순환합니다",
@@ -1324,6 +1329,12 @@ export const KO_BASE = {
   "@matomezu/base:Show the log": "로그 보기",
   "@matomezu/base:Could not read the log": "로그를 읽지 못했습니다",
   "@matomezu/base:The log is empty": "로그가 비어 있습니다",
+  "@matomezu/base:{name} is not running matomezu's hooks": "{name}이(가) matomezu의 훅을 실행하지 않고 있습니다",
+  "@matomezu/base:See how to fix it in Updates in the settings": "해결 방법은 설정의 '업데이트'에 있습니다",
+  "@matomezu/base:Type this in a terminal to trust them, then reopen the open {name} conversations":
+    "터미널에 다음을 입력해 승인한 뒤, 열려 있는 {name} 대화를 다시 여세요",
+  "@matomezu/base:In the desktop app, trust them in Plugins → matomezu → Hooks of Codex":
+    "데스크톱 앱에서는 Codex의 Plugins → matomezu → Hooks에서 승인하세요",
   "@matomezu/base:Type this in a terminal to update": "업데이트하려면 터미널에 입력",
   "@matomezu/base:Database": "데이터베이스",
   "@matomezu/base:See database.json. SQLite and PostgreSQL can be used":

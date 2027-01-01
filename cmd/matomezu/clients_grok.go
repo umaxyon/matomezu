@@ -31,6 +31,7 @@ var grokRun = &ptyProgram{
 	command:     grokprogram.RunCommand,
 	watch:       grokprogram.WatchArgs,
 	clears:      grokprogram.ClearCommands,
+	keeps:       grokprogram.KeepCommands,
 	promptShown: grokprogram.PromptShown,
 	newline:     ptyrun.Newline(grokprogram.RunNewline),
 	many:        true,

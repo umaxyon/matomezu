@@ -4,7 +4,7 @@ import { isUser } from "./actor"
 import { keepsTypesIn, outsideHolds } from "./book"
 import type { LibraryPageRows } from "./changes"
 import type { CoreCatalog } from "./core-catalog"
-import type { ActionContext, ActionDef } from "./def/action"
+import type { ActionContext, ActionDef, Declined } from "./def/action"
 import type { PlaceEntry, PlaceEntryKind, PlaceFolder, PlacePermissionCheck } from "./def/permission"
 import {
   type AnyLibraryScope,
@@ -323,26 +323,27 @@ export function placeChecksBetween(was: Library, now: Library): PlaceCheck[] {
 }
 
 // 書庫が対象のアクションが返した書庫 after の、変わったページ（ブックの中でも外でも）を 1 枚ずつ、行う前の書庫 was の同じページと比べて整え、
-// 残れなくなった参照エントリを外した書庫（どれかが整えられないか、新しく置いた参照エントリが置けない物なら null）
+// 残れなくなった参照エントリを外した書庫（どれかが整えられなければその断り、新しく置いた参照エントリが置けない物ならアクションの作りの間違いの断り）
 export function normalizedLibrary(
   catalog: CoreCatalog,
   action: ActionDef,
   was: Library,
   after: Library,
-): Library | null {
+): Library | Declined {
   const tidied: Record<string, PageRow> = {}
   for (const [id, row] of Object.entries(after.pages)) {
     const prev = was.pages[id]
     if (row === prev) continue
     const done = normalizedPage(catalog, action, prev, row)
-    if (!done) return null
+    if ("declined" in done) return done
     if (done !== row) tidied[id] = done as PageRow
   }
   const kept = Object.keys(tidied).length === 0 ? after : { ...after, pages: { ...after.pages, ...tidied } }
   for (const row of Object.values(kept.folders)) {
     if (row.folderRole !== "book" || row === was.folders[row.id]) continue
     const prev = was.folders[row.id]
-    if (!newReferencesHold(kept, referencesIn(row.id, prev), referencesIn(row.id, row))) return null
+    if (!newReferencesHold(kept, referencesIn(row.id, prev), referencesIn(row.id, row)))
+      return { declined: brokenResult(action.id, "the shape of the library").detail }
   }
   // 残れなくなった参照エントリ（指す先を完全に消した・指す先が置いたブックに入った）は、同じ書き込みで外す
   const dead = deadReferences(kept)

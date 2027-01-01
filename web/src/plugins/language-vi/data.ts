@@ -113,6 +113,7 @@ export const VI_DATA = {
   "@matomezu/data:Dataset cells": "Ô của tập dữ liệu",
   "@matomezu/data:No columns yet": "Chưa có cột nào",
   "@matomezu/data:Could not write the cells": "Không thể ghi vào các ô",
+  "@matomezu/data:This row is no longer there": "Hàng này không còn nữa",
   "@matomezu/data:Some pasted cells are not numbers": "Không dán được chữ không phải số vào cột số",
   "@matomezu/data:Fill the added row first": "Hãy điền trước các ô không được để trống của hàng mới thêm",
   "@matomezu/data:Type in cell": "Gõ vào ô",

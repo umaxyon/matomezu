@@ -26,6 +26,8 @@ type Kind struct {
 	Search  bool      `json:"search"`  // 横断検索できる種類か（searchTexts を書いた種類）
 	AI      bool      `json:"ai"`      // AI に見せる種類か（read_records）
 	Visitor bool      `json:"visitor"` // ビジターの窓に見せる種類か（書かない種類のレコードは、常駐がビジターの窓に渡さない）
+	// 書庫のエントリに結び付く種類の、そのエントリの id を値に持つ索引キーの名前（結び付かない種類は空）
+	BoundEntry string `json:"entryKey,omitempty"`
 	// 後読みフィールドの宣言（heldLater。書かない種類には無い。窓が中身を持たないレコードからは、これを抜いて渡す）
 	HeldLater  *HeldLater `json:"heldLater,omitempty"`
 	PageCopies bool       `json:"pageCopies,omitempty"` // ページの写しを持つ種類か（種類を伝えたあとに、写しの中の物の定義の版を合わせる。MatchPageCopies）
@@ -54,7 +56,7 @@ type AIList struct {
 
 // Kinds は、今の機能台帳のレコードの種類と、索引キーの宣言
 func (e *Engine) Kinds() (kinds []Kind, err error) {
-	defer e.lock(&err)()
+	defer e.lockUntimed(&err)()
 	err = json.Unmarshal([]byte(e.kinds()), &kinds)
 	return kinds, err
 }
@@ -211,7 +213,7 @@ func (e *Engine) CheckRecords(records map[string]map[string]json.RawMessage) (ou
 
 // SubjectRoles は、常駐が読む種類の役（participants・workrooms）ごとの、対象の定義の id（役を名乗る定義が無ければ入らない）
 func (e *Engine) SubjectRoles() (roles map[string]string, err error) {
-	defer e.lock(&err)()
+	defer e.lockUntimed(&err)()
 	err = json.Unmarshal([]byte(e.roles()), &roles)
 	return roles, err
 }

@@ -258,3 +258,26 @@ func TestForgettingVoidsEveryConversation(t *testing.T) {
 		t.Error("the windows do not hear it")
 	}
 }
+
+// 動かしているツールの始まりの知らせは、終わるか、もう終わっているはずの時刻まで聞いていると答える
+func TestHeardTheToolThatRunsNow(t *testing.T) {
+	t.Parallel()
+	p := NewPaneTabs()
+	now := time.Now()
+	p.now = func() time.Time { return now }
+	want := func(step, session string, heard bool) {
+		t.Helper()
+		if got := p.Heard(session); got != heard {
+			t.Errorf("%s: heard = %v", step, got)
+		}
+	}
+	want("no notice", "a", false)
+	p.Start(aiwire.PaneCall{Session: "a", Call: "1", Seconds: 60})
+	want("running", "a", true)
+	want("another conversation", "b", false)
+	p.End("a", "1")
+	want("ended", "a", false)
+	p.Start(aiwire.PaneCall{Session: "a", Call: "2", Seconds: 60})
+	now = now.Add(2 * time.Minute)
+	want("its end was not told", "a", false)
+}

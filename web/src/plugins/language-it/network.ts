@@ -143,6 +143,7 @@ export const IT_NETWORK = {
     "Le IA sul tuo host faranno ciò che le IA di {name} ordinano, senza chiedertelo prima",
   "@matomezu/network:Treat as the user's button": "Tratta come dell'utente",
   "@matomezu/network:Idle": "Libera",
+  "@matomezu/network:Unknown": "Sconosciuto",
   "@matomezu/network:Not responding": "Non risponde",
   "@matomezu/network:Check the hosts again": "Ricontrolla gli host",
   "@matomezu/network:Change how requests from a host are taken": "Cambia come trattare le richieste di un host",

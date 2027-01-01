@@ -4,13 +4,16 @@ package main
 // update が古い常駐を止めても update は止まらず、出力はファイルに残り、できなかった事があれば、終わりに動いている常駐へ伝える
 
 import (
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"net/http"
 	"os"
 	"os/exec"
 	"strings"
+	"time"
 
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/home"
 )
 
@@ -52,6 +55,17 @@ func runRestore(h *home.Home, path string) error {
 
 // tellUpdateEnded は、matomezu update の結果 result（done・failed）を、今動いているこの OS の常駐に伝える。常駐が無いか、もう一方の OS の常駐を使っているか、伝えられなければ何もしない
 func tellUpdateEnded(result string) {
+	tellHere("api/update/"+result, nil)
+}
+
+// tellHooksState は、AI のプログラムが更新したフックを止めているかを、tellUpdateEnded と同じ常駐に伝える
+func tellHooksState(s aiwire.HooksState) {
+	body, _ := json.Marshal(s)
+	tellHere(aiwire.UpdateHooksPath, body)
+}
+
+// tellHere は、今動いているこの OS の常駐の口 path に body を送る。常駐が無いか、もう一方の OS の常駐を使っているか、送れなければ何もしない
+func tellHere(path string, body []byte) {
 	h, err := openHome()
 	if err != nil {
 		return
@@ -60,7 +74,9 @@ func tellUpdateEnded(result string) {
 		return
 	}
 	if s, err := running(h); err == nil && s != nil {
-		_, _ = call(s, http.MethodPost, "api/update/"+result)
+		if res, err := request(s, http.MethodPost, path, body, 3*time.Second, nil); err == nil {
+			res.Body.Close()
+		}
 	}
 }
 

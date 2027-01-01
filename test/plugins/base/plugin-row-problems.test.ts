@@ -24,25 +24,25 @@ test("手元の読めない物のフォルダにある物だけ数え、全部�
     unreadable: { count: 2, pages: true },
     warned: false,
     unmet: [],
-    failed: false,
+    failed: null,
   })
   expect(rowProblemsOf("@foo/art", PROBLEMS, here, [])).toEqual({
     unreadable: { count: 2, pages: false },
     warned: true,
     unmet: [],
-    failed: false,
+    failed: null,
   })
   expect(rowProblemsOf("@foo/none", PROBLEMS, here, ["@foo/none"])).toEqual({
     unreadable: null,
     warned: true,
     unmet: [],
-    failed: false,
+    failed: null,
   })
   expect(rowProblemsOf("@foo/stamps", undefined, here, [])).toEqual({
     unreadable: null,
     warned: false,
     unmet: [],
-    failed: false,
+    failed: null,
   })
 })
 
@@ -61,8 +61,8 @@ test("外した行: 同じ id の行が動いていればフォルダの名前�
 
 test("有効にしたのに組めなかった物は、常駐が組んだ訳がある物だけ行に出す", () => {
   const problems: PluginProblems = { ...PROBLEMS, failed: { "@foo/art": "E326 ..." } }
-  expect(rowProblemsOf("@foo/art", problems, [], []).failed).toBe(true)
-  expect(rowProblemsOf("@foo/stamps", problems, [], []).failed).toBe(false)
+  expect(rowProblemsOf("@foo/art", problems, [], []).failed).toBe("other")
+  expect(rowProblemsOf("@foo/stamps", problems, [], []).failed).toBe(null)
 })
 
 test("組めずに無効に戻された物は、無効の行にもそう出す（ほかの常駐の問題は、有効の行にだけ出す）", () => {
@@ -73,4 +73,24 @@ test("組めずに無効に戻された物は、無効の行にもそう出す�
     { text: "⚠ It could not be turned on. Tell its maker. Ask the AI for the reason" },
   ])
   expect(problemsOf("@foo/stamps", { ...from, unreadable: [item("p1", "page")] }, id => id, t)).toEqual([])
+})
+
+test("計算が終わらずに無効に戻された物は、終わらなかった計算を行に出す", () => {
+  const problems: PluginProblems = {
+    ...PROBLEMS,
+    failed: { "@foo/art": "stopped", "@foo/lane": "stopped" },
+    timedOut: { "@foo/art": "assembly", "@foo/lane": "data" },
+  }
+  const from = { stopped: new Set<string>(), enabled: [], problems, unreadable: [], own: [] }
+  const lineOf = (id: string) =>
+    problemsOf(
+      id,
+      from,
+      x => x,
+      key => key,
+    ).map(p => p.text)
+  expect(lineOf("@foo/art")).toEqual(["⚠ Turned off because it did not finish loading. Tell its maker"])
+  expect(lineOf("@foo/lane")).toEqual([
+    "⚠ Turned off because checking your data with it did not finish. Tell its maker",
+  ])
 })

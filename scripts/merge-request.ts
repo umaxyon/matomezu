@@ -97,6 +97,8 @@ export type Situation = {
   changes: string
   inIntegration: boolean
   mainOnIntegration: boolean
+  // integration に無いコミットのうち、作者かコミットした人のメールがリポジトリの user.email と違う物
+  otherMail: string[]
   sha: string
 }
 
@@ -107,7 +109,19 @@ export function refusal(s: Situation): string | undefined {
   if (s.changes) return `未コミットの変更がある:\n${s.changes}`
   if (s.inIntegration) return "この sha は integration に入っている"
   if (!s.mainOnIntegration) return "main が integration の祖先でない。main_manager に知らせる"
+  if (s.otherMail.length > 0)
+    return `git の user.email と違うメールのコミットが ${s.otherMail.length} 個ある（${s.otherMail.slice(0, 3).map(short).join("・")}）。push せずに main_manager に知らせる`
   return undefined
+}
+
+export function otherMailCommits(dir: string, sha: string, tip: string): string[] {
+  const own = git(dir, "config", "user.email")
+  return git(dir, "log", "--format=%H %ae %ce", sha, `^${tip}`)
+    .split("\n")
+    .filter(Boolean)
+    .map(l => l.split(" "))
+    .filter(([, author, committer]) => author !== own || committer !== own)
+    .map(([h = ""]) => h)
 }
 
 // 確かめのロック。確かめはセッションの枠で流すので、同時に流さない
@@ -537,6 +551,7 @@ async function request(argv: string[]): Promise<number> {
     }).trimEnd(),
     inIntegration: isAncestor(dir, sha, tip),
     mainOnIntegration: isAncestor(dir, mainSha, tip),
+    otherMail: otherMailCommits(dir, sha, tip),
     sha,
   })
   if (why || !branch) {

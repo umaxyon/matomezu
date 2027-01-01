@@ -371,6 +371,7 @@ export const DE_BASE = {
   "@matomezu/base:Down only": "Unten",
   "@matomezu/base:All ways": "Alle",
   "@matomezu/base:The shapes do not fit on the paper": "Die Formen passen nicht auf das Papier",
+  "@matomezu/base:The lines do not fit on the paper": "Die Linien passen nicht auf das Papier",
   "@matomezu/base:Page list": "Seitenliste",
   "@matomezu/base:Lock book": "Buch sperren",
   "@matomezu/base:Unlock book": "Buch entsperren",
@@ -1008,6 +1009,10 @@ export const DE_BASE = {
     "⚠ Funktioniert nicht: Die Abhängigkeit {plugin} ist ausgeschaltet",
   "@matomezu/base:⚠ Not working: its dependency {plugin} is v{version}, which does not fit {range}":
     "⚠ Funktioniert nicht: Die Abhängigkeit {plugin} ist v{version}, was nicht zu {range} passt",
+  "@matomezu/base:⚠ Turned off because it did not finish loading. Tell its maker":
+    "⚠ Ausgeschaltet, weil das Laden nicht fertig wurde. Informieren Sie den Entwickler",
+  "@matomezu/base:⚠ Turned off because checking your data with it did not finish. Tell its maker":
+    "⚠ Ausgeschaltet, weil die Prüfung Ihrer Daten damit nicht fertig wurde. Informieren Sie den Entwickler",
   "@matomezu/base:⚠ It could not be turned on. Tell its maker. Ask the AI for the reason":
     "⚠ Es konnte nicht eingeschaltet werden. Informieren Sie den Entwickler. Fragen Sie die KI nach dem Grund",
   "@matomezu/base:⚠ Not working: its dependencies form a loop":
@@ -1358,6 +1363,12 @@ export const DE_BASE = {
   "@matomezu/base:Show the log": "Protokoll anzeigen",
   "@matomezu/base:Could not read the log": "Das Protokoll konnte nicht gelesen werden",
   "@matomezu/base:The log is empty": "Das Protokoll ist leer",
+  "@matomezu/base:{name} is not running matomezu's hooks": "{name} führt die Hooks von matomezu nicht aus",
+  "@matomezu/base:See how to fix it in Updates in the settings": "So beheben Sie es: Einstellungen, „Aktualisierungen“",
+  "@matomezu/base:Type this in a terminal to trust them, then reopen the open {name} conversations":
+    "Geben Sie dies in einem Terminal ein, um ihnen zu vertrauen, und öffnen Sie dann die offenen Gespräche in {name} erneut",
+  "@matomezu/base:In the desktop app, trust them in Plugins → matomezu → Hooks of Codex":
+    "In der Desktop-App vertrauen Sie ihnen in Codex unter Plugins → matomezu → Hooks",
   "@matomezu/base:Type this in a terminal to update": "Zum Aktualisieren in einem Terminal eingeben",
   "@matomezu/base:Database": "Datenbank",
   "@matomezu/base:See database.json. SQLite and PostgreSQL can be used":

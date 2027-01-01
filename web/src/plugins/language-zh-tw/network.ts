@@ -135,6 +135,7 @@ export const ZH_TW_NETWORK = {
     "您主機上的 AI 會直接照 {name} 的 AI 的指示執行，不會先詢問您",
   "@matomezu/network:Treat as the user's button": "視為使用者的指示",
   "@matomezu/network:Idle": "閒置",
+  "@matomezu/network:Unknown": "未知",
   "@matomezu/network:Not responding": "沒有回應",
   "@matomezu/network:Check the hosts again": "重新檢查主機",
   "@matomezu/network:Change how requests from a host are taken": "變更對主機請求的看待方式",

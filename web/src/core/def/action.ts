@@ -320,8 +320,8 @@ export type ScopeRequired<T extends ActionTarget, A> = T extends "book"
 // 窓を開いたときのアクション（ActionDef の runsAtWindowStart）が受ける、窓から決まる事。lang は窓の言語（その窓の ctx.lang と同じ値）
 type WindowStart = { lang: Lang }
 
-// 引数から読むブックの id を答える関数（表に並べるとき、引数の型を問わずに並べられるよう、メソッドの形で書く）
-type BooksOfArgs<A> = { booksOf(args: A): readonly string[] }["booksOf"]
+// 引数から読むブック・バインダ・ページの id を答える関数（表に並べるとき、引数の型を問わずに並べられるよう、メソッドの形で書く）
+type EntriesOfArgs<A> = { entriesOf(args: A): readonly string[] }["entriesOf"]
 // 引数と機能台帳から、書庫の読む物を答える関数（同じく、メソッドの形で書く）
 export type LibraryRead = "meta" | { withContents: readonly string[] } | readonly string[]
 type LibraryOfArgs<A> = { libraryOf(args: A, catalog: CoreCatalog): LibraryRead }["libraryOf"]
@@ -404,8 +404,8 @@ export interface ActionDef<
   readsSubjects?: T extends "library" ? (catalog: CoreCatalog) => readonly string[] : never
   // 書庫が対象のアクションが、今あるページの中身を読まず変えもしない（ページメタと並びだけを見る）と名乗る値。名乗れば、窓が中身を持っていないページが在っても窓で行う。
   // 無ければ、書庫の全部のページの中身が要る
-  // 決まったブックの中身だけを読むか変えるなら、引数からそのブックの id の並びを答える関数を書く。そのブックの中身が在れば窓で行い、ほかのページは中身が無いことがある
-  readsPages?: T extends "library" ? "meta" | BooksOfArgs<A> : never
+  // 決まったブック・バインダ・ページの中身だけを読むか変えるなら、引数からその id の並びを答える関数を書く。その中身が在れば窓で行い、ほかのページは中身が無いことがある
+  readsPages?: T extends "library" ? "meta" | EntriesOfArgs<A> : never
   // アクションが読む利用者の設定の項目の id（その項目だけを ctx.setting で読める）。どの項目を読むかが、ほかのプラグインの定義で決まるなら、
   // 機能台帳から答える関数を書く
   readsSettings?: readonly UserSettingId[] | ((catalog: CoreCatalog) => readonly string[])

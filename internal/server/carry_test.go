@@ -448,3 +448,47 @@ func TestMovedConversationCarriesTheParticipant(t *testing.T) {
 		t.Fatalf("moved back: %+v", n)
 	}
 }
+
+// Windows の端末の /clear 後、AI のプログラムまでたどれない通り道でも、元の通り道が閉じてから
+// 今の会話を開き直せば、次のツールの呼び出しを待たずに知らせが届く
+func TestResumeAfterClearWithOnlyTheSession(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	b := claudeIn(t, s.URL, "LB", "200", "S1", "すずめ")
+	noticeOf(t, s.URL, a)
+	noticeOf(t, s.URL, b)
+	old := hub.OpenWakesWith("", "", "S1", WakeLimits{})
+	talkedAs(t, s.URL, `{"sessionId":"S2","host":"200"}`)
+	other := hub.OpenWakesWith("", "", "S2", WakeLimits{})
+	sendMessage(t, s.URL, a, "すずめ", "元の窓")
+	if got := wakes(hub, other); len(got) != 0 {
+		t.Fatalf("another window took %q", got)
+	}
+	if got := wakes(hub, old); len(got) != 1 || !strings.Contains(got[0], "元の窓") {
+		t.Fatalf("original line = %q", got)
+	}
+	hub.CloseWakes(other)
+	hub.CloseWakes(old)
+	unrelated := hub.OpenWakesWith("", "", "S3", WakeLimits{})
+	if n := noteOf(hub, b); n.SessionID != "S2" || n.WakeSession != "S1" || n.WakeHost != "200" {
+		t.Fatalf("moved too soon: %+v", n)
+	}
+	resumed := hub.OpenWakesWith("", "", "S2", WakeLimits{})
+	sendMessage(t, s.URL, a, "すずめ", "開き直した窓")
+	if got := wakes(hub, unrelated); len(got) != 0 {
+		t.Fatalf("unrelated session took %q", got)
+	}
+	if got := wakes(hub, resumed); len(got) != 1 || !strings.Contains(got[0], "開き直した窓") {
+		t.Fatalf("resumed line = %q", got)
+	}
+	if n := noteOf(hub, b); n.Host != "" || n.WakeHost != "" || n.SessionPid != "" || n.WakeSession != "S2" {
+		t.Fatalf("resumed target = %+v", n)
+	}
+	// MCP が新しいプロセスを名乗り直したあと、もう一度クリアしても、同じ窓で受け取れる
+	call(t, "GET", s.URL+"/api/ai/books", "", map[string]string{aiwire.HostHeader: "300", aiwire.HostSessionHeader: "S2", aiwire.SessionPidHeader: "300"})
+	talkedAs(t, s.URL, `{"sessionId":"S4","host":"300"}`)
+	if n := noteOf(hub, b); n.SessionID != "S4" || !resumed.reaches(n) {
+		t.Fatalf("cleared again = %+v", n)
+	}
+}

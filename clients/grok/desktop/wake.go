@@ -116,6 +116,7 @@ type Wakes struct {
 	mu        sync.Mutex
 	held      map[string]aiwire.WakeOut // 開かれるまで起こさずに預けた知らせ（会話ごとに 1 つ。常駐は、預けた物の後ろを流さない）
 	listFails failing                   // 一覧の読み取り
+	lookFails failing                   // 知らせの会話の読み取り
 	sendFails failing                   // 起こす頼み
 	closed    bool
 }
@@ -163,11 +164,15 @@ func (k *Wakes) Deliver(w aiwire.WakeOut) (result agentio.Result, held bool) {
 	defer cancel()
 	s, err := k.Daemon.lookupSession(ctx, w.Session)
 	var fail *DaemonError
+	absent := errors.As(err, &fail) && fail.Code == "not_found"
+	if absent {
+		err = nil
+	}
+	k.count(&k.lookFails, err, time.Now())
 	switch {
-	case errors.As(err, &fail) && fail.Code == "not_found":
+	case absent:
 		return agentio.Absent, false
 	case err != nil:
-		k.count(&k.sendFails, err, time.Now())
 		return agentio.Failed, false
 	case !s.opened():
 		k.mu.Lock()

@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
+import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
@@ -6,6 +7,7 @@ import { commonDir, git, short } from "../../scripts/git-main"
 import {
   addresseeFor,
   goPackages,
+  otherMailCommits,
   parseArgs,
   refusal,
   type Situation,
@@ -24,6 +26,7 @@ const ready: Situation = {
   changes: "",
   inIntegration: false,
   mainOnIntegration: true,
+  otherMail: [],
   sha,
 }
 
@@ -35,6 +38,31 @@ test("未コミット・main と integration 自身・integration に入った s
   expect(refusal({ ...ready, changes: " M a.ts" })).toBe("未コミットの変更がある:\n M a.ts")
   expect(refusal({ ...ready, inIntegration: true })).toBe("この sha は integration に入っている")
   expect(refusal({ ...ready, mainOnIntegration: false })).toStartWith("main が integration の祖先でない")
+  expect(refusal({ ...ready, otherMail: [sha] })).toStartWith("git の user.email と違うメールのコミットが 1 個ある")
+})
+
+test("integration に無いコミットのうち、作者かコミットした人のメールが user.email と違う物を拾う", () => {
+  const dir = mkdtempSync(join(tmpdir(), "other-mail-"))
+  const run = (args: string[], env: Record<string, string> = {}) =>
+    execFileSync("git", args, { cwd: dir, encoding: "utf8", env: { ...process.env, ...env } }).trim()
+  const commit = (env: Record<string, string> = {}) => {
+    run(["commit", "-q", "--allow-empty", "-m", "x"], env)
+    return run(["rev-parse", "HEAD"])
+  }
+  try {
+    run(["init", "-q"])
+    run(["config", "user.name", "own"])
+    run(["config", "user.email", "own@example.com"])
+    commit({ GIT_AUTHOR_EMAIL: "before@example.com" })
+    const tip = commit()
+    const author = commit({ GIT_AUTHOR_EMAIL: "other@example.com" })
+    const committer = commit({ GIT_COMMITTER_EMAIL: "other@example.com" })
+    const head = commit()
+    expect(otherMailCommits(dir, head, tip).sort()).toEqual([author, committer].sort())
+    expect(otherMailCommits(dir, tip, tip)).toEqual([])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 test("引数は --ticket・--workroom・--host か --sync だけで、--host には --workroom が要る", () => {

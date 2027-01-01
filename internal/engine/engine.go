@@ -16,6 +16,7 @@ import (
 	"slices"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/dop251/goja"
 	"github.com/umaxyon/matomezu/internal/plugin"
@@ -61,6 +62,8 @@ type Engine struct {
 	mu             sync.Mutex
 	vm             *goja.Runtime
 	rows           map[string]json.RawMessage              // 行っている間だけある、その回に鍵で渡した行（行の鍵 → 本文。keyedRows）
+	limit          time.Duration                           // 口（lock）の 1 回の計算を待つ時間（New が ReadTimeoutSec にする。テストが短くする）
+	addedCode      map[string]string                       // 動かした追加プラグインのコードの名前（フォルダ） → プラグインの id（打ち切った計算がどのプラグインの物かを見る）
 	source         Source                                  // 行っている間だけある、レコードを引く口（PerformWith）
 	staged         Staged                                  // 読んだアーカイブを確かめる間だけある、その中のレコードを引く口（archive.go）
 	assemblies     atomic.Int64                            // 機能台帳を組み直した回数（Assemblies）
@@ -131,7 +134,7 @@ type Engine struct {
 	briefing       func(string, string, string, int, string) string
 	handoffDue     func(string) string
 	activities     func(string) string
-	stall          func(string, string, float64) string
+	stall          func(string, string, float64, string) string
 	mergeNudge     func(string, string, string) string
 	worktreeNudge  func(string, string) string
 	goOnNudge      func(string, string) string
@@ -140,7 +143,7 @@ type Engine struct {
 	catalogRuns    func(string, string) string
 	waitNudges     func(string, float64) string
 	workKey        func(string) string
-	live           func(string, string, string, string) string
+	live           func(string, string, string, string, string) string
 	sentTo         func(string, string) string
 	forAI          func(string) string
 	forAIRecords   func(string) string
@@ -181,7 +184,7 @@ func New() (*Engine, error) {
 	if _, err := vm.RunProgram(prog); err != nil {
 		return nil, fmt.Errorf("engine.js: %w", err)
 	}
-	e := &Engine{vm: vm}
+	e := &Engine{vm: vm, limit: ReadTimeoutSec * time.Second}
 	if err := e.setStagedReads(); err != nil {
 		return nil, err
 	}
@@ -470,9 +473,9 @@ func New() (*Engine, error) {
 	return e, nil
 }
 
-// lock は、エンジンをほかの呼び出しと重ならないように取り、返す関数で放す。放す前に、engine.js が投げた物（panic）を受け止めて err にする。
-// 使い方: 名前付きの戻り値 err を持つ関数の頭で defer e.lock(&err)()（返す関数を defer に直に渡すので、その中の recover が効く）
-func (e *Engine) lock(err *error) func() {
+// lockUntimed は、lock と同じく鍵を取るが、打ち切らない。追加プラグインの関数を呼ばず、失敗すると常駐が立たない口（定義の宣言を読むだけの
+// Kinds・SubjectRoles）だけが使う
+func (e *Engine) lockUntimed(err *error) func() {
 	e.mu.Lock()
 	return func() {
 		if r := recover(); r != nil {
@@ -480,6 +483,70 @@ func (e *Engine) lock(err *error) func() {
 		}
 		e.mu.Unlock()
 	}
+}
+
+// ReadTimeoutSec は、エンジンの 1 回の計算を待つ秒数（アクションを行う PerformWith は、頼みの秒数で待つ）。待つ間は Engine（と、その上の Hub）の鍵を持ったままなので、
+// 終わらない計算に全員が巻き込まれないよう打ち切る
+const ReadTimeoutSec = 30
+
+// ErrTimedOut は、計算が決まった時間で終わらず打ち切った事を表す
+var ErrTimedOut = errors.New("the calculation did not end in time")
+
+// TimedOutError は、打ち切った計算（errors.Is で ErrTimedOut）。Plugin は、打ち切ったときに動いていたコードの追加プラグイン
+// （追加プラグインのコードが動いていなければ空）
+type TimedOutError struct {
+	Plugin string
+	err    error
+}
+
+func (t *TimedOutError) Error() string { return t.err.Error() }
+func (t *TimedOutError) Unwrap() error { return t.err }
+
+// lock は、エンジンをほかの呼び出しと重ならないように取り、返す関数で放す。放す前に、engine.js が投げた物（panic）を受け止めて err にする。
+// 計算が走った時間が e.limit を超えたら打ち切って、err を TimedOutError にする。
+// 使い方: 名前付きの戻り値 err を持つ関数の頭で defer e.lock(&err)()（返す関数を defer に直に渡すので、その中の recover が効く）。
+// 数え始めは鍵を取ったあと（ほかの呼び出しを待った時間は数えない）。goja の組み込みの 1 つの処理（長い正規表現など）の途中では打ち切れない
+func (e *Engine) lock(err *error) func() {
+	if e.vm == nil { // 動かす物の無いエンジン（計算は、どれも lock が error にする）
+		return e.lockUntimed(err)
+	}
+	e.mu.Lock()
+	stop := interruptAfterRun(e.vm, e.limit)
+	return func() {
+		r := recover()
+		stop()
+		e.vm.ClearInterrupt()
+		if r != nil {
+			*err = fmt.Errorf("engine: %v", r)
+			if thrown, ok := r.(error); ok && interrupted(thrown) != nil {
+				*err = thrown
+			}
+		}
+		// 打ち切りは、投げられて届く口と、error で返る口（goja.Callable・RunScript）がある
+		if stopped := interrupted(*err); stopped != nil {
+			*err = &TimedOutError{Plugin: e.runningPlugin(stopped), err: fmt.Errorf("engine: %w (stopped after %v): %v", ErrTimedOut, e.limit, *err)}
+		}
+		e.mu.Unlock()
+	}
+}
+
+// interrupted は、err が打ち切りなら、その goja の error（違えば nil）
+func interrupted(err error) *goja.InterruptedError {
+	var stopped *goja.InterruptedError
+	if errors.As(err, &stopped) {
+		return stopped
+	}
+	return nil
+}
+
+// runningPlugin は、打ち切ったときに動いていたコードの追加プラグイン（呼び出しの内側から見て、最初に見つかる物。無ければ空。e.mu を持って呼ぶ）
+func (e *Engine) runningPlugin(stopped *goja.InterruptedError) string {
+	for _, f := range stopped.Stack() {
+		if id := e.addedCode[f.SrcName()]; id != "" {
+			return id
+		}
+	}
+	return ""
 }
 
 // Assemblies は、機能台帳を組み直した回数。h.mu を持たずに何回かに分けて確かめる物（プロジェクトのインポート）が、間に機能台帳が変わったかを見るのに使う
@@ -525,6 +592,10 @@ func (e *Engine) UseFor(bundles []*plugin.Bundle, settings json.RawMessage, also
 		}
 		// CommonJS の JS を module の中で動かし、default で出したものを受け取る
 		e.ranAdded = true
+		if e.addedCode == nil {
+			e.addedCode = map[string]string{}
+		}
+		e.addedCode[b.Dir] = b.Manifest.ID
 		v, err := e.vm.RunScript(b.Dir, "(function(){var module={exports:{}};var exports=module.exports;\n"+b.Engine+"\n;return module.exports.default})()")
 		if err != nil {
 			return nil, fmt.Errorf("plugin %s: %w", b.Dir, err)
@@ -570,7 +641,9 @@ func (e *Engine) UseFor(bundles []*plugin.Bundle, settings json.RawMessage, also
 		if id := undeclaredPlugin(err); id != "" {
 			return nil, &UndeclaredError{Plugin: id, err: err}
 		}
-		e.noteChecked(bundles, toCheck) // E326 でなければ、確かめはどれも通っている
+		if interrupted(err) == nil {
+			e.noteChecked(bundles, toCheck) // E326 でも打ち切りでもなければ、確かめはどれも通っている
+		}
 		return nil, err
 	}
 	e.noteChecked(bundles, toCheck)
@@ -775,6 +848,13 @@ func closureKey(bundles []*plugin.Bundle, id string, deps []string) string {
 		h.Write(sum[:])
 	}
 	return hex.EncodeToString(h.Sum(nil))
+}
+
+// SetLimitForTest は、1 回の計算を待つ時間を limit にする（終わらない計算を、短い時間で試す）
+func (e *Engine) SetLimitForTest(limit time.Duration) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.limit = limit
 }
 
 // RanAddedForTest は、追加プラグインの入口のコードを一度でも動かしたか（テストがエンジンを使い回してよいかを見分ける）

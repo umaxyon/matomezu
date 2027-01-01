@@ -129,10 +129,11 @@ export function slideFigureResized(
   } as PlacedShape
 }
 
-// slide の、ピクトを持つ形 shape の、ピクトの角 corner を by（拡大率をかける前の量）だけ動かしたときのピクトの大きさ（base の figureStretchedBy）
+// slide の、ピクトを持つ形 shape の、ピクトの角 corner を by（拡大率をかける前の量）だけ動かしたときのピクトの大きさ（ratio なら比を保つ。base の figureStretchedBy）
 export const slideFigureStretchedBy = (
   catalog: CoreCatalog,
   shape: PlacedShape,
   corner: Edges,
   by: Point,
-): Size | typeof CANNOT_RESIZE => figureStretchedBy(catalog, innerOf(shape), corner, by)
+  ratio = false,
+): Size | typeof CANNOT_RESIZE => figureStretchedBy(catalog, innerOf(shape), corner, by, ratio)

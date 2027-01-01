@@ -6,7 +6,9 @@ package server
 
 import (
 	"encoding/json"
+	"fmt"
 	"maps"
+	"os"
 	"slices"
 	"time"
 
@@ -21,15 +23,29 @@ const ExpireEvery = time.Minute
 func (h *Hub) Expire(now time.Time) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	resting, all := h.resting(restExpiry, now)
+	if all {
+		return nil
+	}
 	watched := h.watched()
 	at := storage.Stamp(now)
+	stopped := false // 時間切れになったら、この回の残りの並びは計算しない（次の回に、終わらない物を休ませて続ける）
+	failed := false
+	unexpired := func(body json.RawMessage, kept []string) (json.RawMessage, bool) {
+		if stopped {
+			return body, false
+		}
+		out, changed, err := h.engine.AnnotationsUnexpired(body, h.settings, at, kept, resting)
+		if err != nil {
+			// その並びだけを次の回に回し、時間切れでなければ、ほかの並びは続ける
+			fmt.Fprintf(os.Stderr, "%s could not tell which annotations expired: %v\n", stamp(), err)
+			failed, stopped = true, h.restStopped(restExpiry, err, now)
+		}
+		return out, changed && err == nil
+	}
 	live := map[string]json.RawMessage{}
 	for page, body := range h.annotations {
-		kept, changed, err := h.engine.AnnotationsUnexpired(body, h.settings, at, watched[page])
-		if err != nil {
-			return err
-		}
-		if changed {
+		if kept, changed := unexpired(body, watched[page]); changed {
 			live[page] = kept
 		}
 	}
@@ -39,12 +55,18 @@ func (h *Hub) Expire(now time.Time) error {
 	// レコードとブックのアノテーション（窓で直している物は消さない）
 	watchedNotes := h.watchedRecordAnnotations()
 	watchedBooks := h.watchedBookAnnotations()
-	return h.sweepHeldAnnotations(func(on heldOn, body json.RawMessage) (json.RawMessage, bool, error) {
+	err := h.sweepHeldAnnotations(func(on heldOn, body json.RawMessage) (json.RawMessage, bool, error) {
+		watching := watchedNotes[on.Record.Subject][on.Record.Record]
 		if on.Book != "" {
-			return h.engine.AnnotationsUnexpired(body, h.settings, at, watchedBooks[on.Book])
+			watching = watchedBooks[on.Book]
 		}
-		return h.engine.AnnotationsUnexpired(body, h.settings, at, watchedNotes[on.Record.Subject][on.Record.Record])
+		kept, changed := unexpired(body, watching)
+		return kept, changed, nil
 	})
+	if !failed && err == nil {
+		h.restEnded(restExpiry, now)
+	}
+	return err
 }
 
 // noWorkroom は、ワークルームに入っていない者のワークルーム（core/actor.ts の NO_WORKROOM と同じ値）

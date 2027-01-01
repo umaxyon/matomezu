@@ -6,6 +6,8 @@
 //     ユーザーが確かめたリリースの本文のページ（main の worktree の開発の常駐のマークダウンのページ）の文で、origin/main の先頭に注釈付きのタグを付けて push する。
 //     プラグイン API の版の上げ方が公開の npm の一番新しい SDK から 1 つだけでなければ止める。その SDK から名指してよい id が消えたのに壊す変更の上げ方でないときと、消えた文言の鍵が本文に載っていないときも止める。型が同じなのに上げた回（意味だけを変えた）は --raise-reason で訳を言うと通る。
 //     配る物の既知の脆弱性（release/scan-vulns.ts）があるか、調べられなければ止める。開発だけに使う外のライブラリの物は知らせるだけ。ユーザーがその回のリリースで名指しで認めた物だけを --accept-vuln で通す（--draft でも調べて知らせる）
+//     入れる・更新する・取り外すで利用者の pnpm・npm・bun の設定が変わるか、調べられなければ止める（settings-watch.ts。Linux でだけ調べられるので、WSL で流す。--draft でも調べて知らせる）
+//     GitHub の environment release に承認者が無ければ止める（release/environment.ts）
 //     push で .github/workflows/release.yml が動く（npm に出す前に environment release でユーザーの承認を待つ）
 //   bun scripts/release.ts --check <タグ> --main <ref> / --check-form <タグ>
 //     release.yml の初めの段が流す（形・前の版より大きいか・main に入っているか / 形だけ）
@@ -16,9 +18,11 @@ import { PLUGIN_SDK_NAME } from "./npm-pack/manifest"
 import { npmAt, publishedSdk, publishedSdkVersions } from "./npm-pack/registry"
 import { buildPluginSdk, pluginApiVersion, sdkDifferences } from "./plugin-sdk"
 import { goneIds, messageKeysOfSdk, publicIdsOfSdk } from "./public-ids"
+import { approvalProblem, readEnvironments } from "./release/environment"
 import { readNotesPage } from "./release/notes-page"
 import { scanVulns } from "./release/scan-vulns"
 import { goneKeyLines, goneKeysProblem, latestVersion, sdkVersionProblem } from "./release/sdk-version"
+import { settingsProblem, watchSettings } from "./release/settings"
 import { tagRelease } from "./release/tag"
 import { doneTicketsOf } from "./release/tickets"
 import {
@@ -108,6 +112,8 @@ if (process.argv.includes("--draft")) {
     if (!shipped && found.failed.length === 0)
       console.log("配る物の既知の脆弱性（Go・JS の外のライブラリ・third_party の Go の写し）: 無し")
     tellDevVulns(found.dev)
+    const settings = settingsProblem(await watchSettings(repo))
+    console.log(settings ? `注意: ${settings}` : "入れる・更新する・取り外すで変わる、利用者の設定: 無し")
     const sdk = await sdkChanges().catch((e: unknown) => {
       console.log(`注意: 消えた id と文言の鍵を調べられなかった: ${e instanceof Error ? e.message : String(e)}`)
       return undefined
@@ -121,7 +127,9 @@ if (process.argv.includes("--draft")) {
         `${PLUGIN_SDK_NAME} ${sdk.latest} から消えた文言の鍵（リリースの本文に、このまま載せる）:\n${goneKeyLines(sdk.goneKeys)}`,
       )
   } else
-    console.log(`注意: この worktree の中身が ${MAIN} と違うので、既知の脆弱性と、消えた id と文言の鍵を調べていない`)
+    console.log(
+      `注意: この worktree の中身が ${MAIN} と違うので、既知の脆弱性と、利用者の設定が変わるかと、消えた id と文言の鍵を調べていない`,
+    )
   if (previous === undefined) {
     console.log("初めての版なので、リリースの本文は初めての版の紹介だけにする（チケットの行は載せない）")
     process.exit(0)
@@ -157,6 +165,14 @@ const problem = versionProblem(tag as string, previous)
 if (problem) fail(problem)
 if (untested) fail(untested)
 if (git(repo, "ls-remote", "--tags", "origin", `refs/tags/${tag}`) !== "") fail(`${tag} is already on origin`)
+const approval = (() => {
+  try {
+    return approvalProblem(readEnvironments())
+  } catch (e) {
+    return errorText(e)
+  }
+})()
+if (approval) fail(approval)
 
 const main = mainWorktree(repo) ?? fail("main の worktree が無い（リリースの本文のページは main の開発の常駐から読む）")
 const text = readNotesPage(join(main as string, ".dev-home"), page as string)
@@ -179,6 +195,9 @@ tellDevVulns(vulns.dev)
 const vulnerable = [vulnProblem(vulns.shipped, accepted), ...vulns.failed].filter(p => p !== undefined)
 if (vulnerable.length > 0) fail(vulnerable.join("\n"))
 for (const v of vulns.shipped) console.log(`${v.id} は、ユーザーが認めたので通す: ${accepted.get(v.id)}`)
+
+const settings = settingsProblem(await watchSettings(repo))
+if (settings) fail(settings)
 
 tagRelease(repo, tag as string, tip, text)
 git(repo, "push", "origin", `refs/tags/${tag}`)

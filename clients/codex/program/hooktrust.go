@@ -81,6 +81,24 @@ func ChangedHooks(list []byte, content string) (edits map[string]any, foreign bo
 	return edits, false, nil
 }
 
+// HooksChanged は、hooks/list の答え list で、承認したあとで変わったために Codex が止めている matomezu のフックがあるか。
+// 一度も承認していない物は数えない（Codex が起動のときに利用者に訊く）
+func HooksChanged(list []byte) (bool, error) {
+	states, err := hookStates(list)
+	if err != nil {
+		return false, err
+	}
+	for _, s := range states {
+		if s.status == hookModified {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// TrustTip は、止まったフックをデスクトップ版で承認する所の名前（文は画面が持つ）
+const TrustTip = "codex-desktop-hooks"
+
 // stopped は、動かない matomezu のフックがあるか
 func stopped(states map[string]hookState) bool {
 	for _, s := range states {

@@ -1,7 +1,7 @@
 // opencode のプラグイン（index.ts）の、matomezu を呼ぶ所と会話に当てる所（opencode が貸すモジュールを読まないので、テストから読める）
 import { execFile, spawn } from "node:child_process"
 import { accessSync, constants, existsSync } from "node:fs"
-import { delimiter, dirname, join } from "node:path"
+import { delimiter, dirname, isAbsolute, join } from "node:path"
 import { createInterface } from "node:readline"
 import { fileURLToPath } from "node:url"
 import { newClears, type Offer } from "./clear"
@@ -192,13 +192,19 @@ type PathLook = {
   ask(cmd: string): Promise<string>
 }
 
-// askCmd は、npm の Windows の入口 cmd に、本体の実行ファイルの場所を聞く（Node は .cmd をシェル無しで動かせないので、cmd.exe を通す）
+// askCmd は、npm の Windows の入口 cmd に、本体の実行ファイルの場所を聞く（Node は .cmd をシェル無しで動かせないので、cmd.exe を通す）。
+// 名前だけで起動すると、Windows では今のフォルダ（利用者のプロジェクト）の物が先に動くので、場所で起動する（gitProgram も）。
+// 入口が名前で起動する node も、cmd.exe が今のフォルダから探さないようにする
 const askCmd = (cmd: string) =>
   new Promise<string>(resolve => {
     execFile(
-      "cmd.exe",
+      join(process.env.SystemRoot ?? "C:\\Windows", "System32", "cmd.exe"),
       ["/d", "/s", "/c", `""${cmd}" opencode executable"`],
-      { ...COMMAND, windowsVerbatimArguments: true },
+      {
+        ...COMMAND,
+        env: { ...process.env, NoDefaultCurrentDirectoryInExePath: "1" },
+        windowsVerbatimArguments: true,
+      },
       (err, stdout) => resolve(err ? "" : String(stdout).trim()),
     )
   })
@@ -231,12 +237,23 @@ export const onPath = async (look: PathLook = pathLook): Promise<Matomezu | Miss
   return undefined
 }
 
+// gitProgram は、起動する git。Windows では PATH の git.exe の場所（無ければ undefined）
+const gitProgram = () =>
+  process.platform === "win32"
+    ? (process.env.PATH ?? "")
+        .split(delimiter)
+        .flatMap(dir => (isAbsolute(dir) ? join(dir, "git.exe") : []))
+        .find(executable)
+    : "git"
+
 // findMatomezu は、フォルダ directory で呼ぶ matomezu。directory が matomezu のリポジトリ（git の共通のフォルダの隣に開発の常駐 .dev-home がある）なら、
 // その常駐（MATOMEZU_HOME も合わせる）。そうでなければ PATH の matomezu（onPath）。どちらも無ければ undefined
 export const findMatomezu = (directory: string) =>
   new Promise<Matomezu | Missing | undefined>(resolve => {
+    const git = gitProgram()
+    if (git === undefined) return resolve(onPath())
     execFile(
-      "git",
+      git,
       ["-C", directory, "rev-parse", "--path-format=absolute", "--git-common-dir"],
       COMMAND,
       (err, stdout) => {
@@ -361,7 +378,7 @@ export const failedText = (m: Matomezu, args: string[], failed: string) => {
     m.root === undefined
       ? "update that matomezu the way it was installed"
       : "build that matomezu again from its repository"
-  return `matomezu: the matomezu plugin of opencode could not run \`matomezu ${args.join(" ")}\` with ${m.bin} (${failed}), so matomezu does not work in this conversation (that matomezu may be older than the plugin). Tell the user, in the user's language, what happened and how to fix it: ${update}, or remove the plugin (\`${REMOVE}\`), then ${RESTART_FIX}`
+  return `matomezu: the matomezu plugin of opencode could not run \`matomezu ${args.join(" ")}\` with ${m.bin} (${failed}), so matomezu does not work in this conversation (that matomezu may be older than the plugin). Tell the user, in the user's language, what happened and how to fix it: ${update}, or remove the plugin (\`${REMOVE}\`, with @ and the version added when the plugins in opencode's settings name one), then ${RESTART_FIX}`
 }
 
 // TalkedAnswer は、matomezu opencode hook prompt --joined=split の答え（matomezu talked --format split と同じ形）と、matomezu opencode hook compacted の答え

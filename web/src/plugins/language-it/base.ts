@@ -370,6 +370,7 @@ export const IT_BASE = {
   "@matomezu/base:Down only": "Basso",
   "@matomezu/base:All ways": "Tutti",
   "@matomezu/base:The shapes do not fit on the paper": "Le forme non entrano nella carta",
+  "@matomezu/base:The lines do not fit on the paper": "Le linee non entrano nella carta",
   "@matomezu/base:Page list": "Elenco pagine",
   "@matomezu/base:Lock book": "Blocca libro",
   "@matomezu/base:Unlock book": "Sblocca libro",
@@ -953,6 +954,10 @@ export const IT_BASE = {
     "⚠ Non funziona: la dipendenza {plugin} è disattivata",
   "@matomezu/base:⚠ Not working: its dependency {plugin} is v{version}, which does not fit {range}":
     "⚠ Non funziona: la dipendenza {plugin} è v{version}, non compatibile con {range}",
+  "@matomezu/base:⚠ Turned off because it did not finish loading. Tell its maker":
+    "⚠ Disattivato perché il caricamento non terminava. Avvisa l'autore",
+  "@matomezu/base:⚠ Turned off because checking your data with it did not finish. Tell its maker":
+    "⚠ Disattivato perché il controllo dei tuoi dati non terminava. Avvisa l'autore",
   "@matomezu/base:⚠ It could not be turned on. Tell its maker. Ask the AI for the reason":
     "⚠ Impossibile attivarlo. Avvisa l'autore. Chiedi il motivo all'IA",
   "@matomezu/base:⚠ Not working: its dependencies form a loop": "⚠ Non funziona: le dipendenze formano un ciclo",
@@ -1294,6 +1299,13 @@ export const IT_BASE = {
   "@matomezu/base:Show the log": "Mostra il registro",
   "@matomezu/base:Could not read the log": "Impossibile leggere il registro",
   "@matomezu/base:The log is empty": "Il registro è vuoto",
+  "@matomezu/base:{name} is not running matomezu's hooks": "{name} non sta eseguendo gli hook di matomezu",
+  "@matomezu/base:See how to fix it in Updates in the settings":
+    "Vedi come risolvere in «Aggiornamenti», nelle impostazioni",
+  "@matomezu/base:Type this in a terminal to trust them, then reopen the open {name} conversations":
+    "Digita questo in un terminale per autorizzarli, poi riapri le conversazioni di {name} aperte",
+  "@matomezu/base:In the desktop app, trust them in Plugins → matomezu → Hooks of Codex":
+    "Nell'app desktop, autorizzali in Plugins → matomezu → Hooks di Codex",
   "@matomezu/base:Type this in a terminal to update": "Per aggiornare, digita questo in un terminale",
   "@matomezu/base:Database": "Database",
   "@matomezu/base:See database.json. SQLite and PostgreSQL can be used":

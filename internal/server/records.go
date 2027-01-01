@@ -6,6 +6,7 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -31,6 +32,7 @@ type recordPut struct {
 	body    json.RawMessage
 	version int64
 	removed bool
+	bound   string // 結び付く書庫のエントリの id（結び付かない種類と、消すなら空）
 }
 
 const removedRecord = `"removed"`
@@ -131,7 +133,7 @@ func (h *Hub) planRecords(plan *writePlan, out engine.Output) {
 			}
 			plan.batch.SearchTexts = append(plan.batch.SearchTexts, text)
 		}
-		put := recordPut{subject: c.Subject, id: c.ID, body: c.Record, version: base + 1, removed: removed}
+		put := recordPut{subject: c.Subject, id: c.ID, body: c.Record, version: base + 1, removed: removed, bound: h.boundOf(c.Subject, c.Keys)}
 		if removed {
 			put.version = 0
 		}
@@ -156,6 +158,7 @@ func (h *Hub) applyRecords(plan *writePlan, out engine.Output) []map[string]any 
 	}
 	keys := make([]recordKey, 0, len(plan.records))
 	for _, put := range plan.records {
+		h.bindRecord(recordKey{put.subject, put.id}, put.bound)
 		if put.removed {
 			delete(h.recordTables[put.subject], put.id)
 			if len(h.recordTables[put.subject]) == 0 {
@@ -181,6 +184,21 @@ func (h *Hub) applyRecords(plan *writePlan, out engine.Output) []map[string]any 
 		fmt.Fprintln(os.Stderr, "engine: could not check the records:", err)
 	}
 	return changes
+}
+
+// boundOf は、索引キーの値が keys の、種類 subject のレコードが結び付く書庫のエントリの id（結び付かなければ空。h.mu を持って呼ぶ）
+func (h *Hub) boundOf(subject string, keys map[string]any) string {
+	entry, _ := keys[h.kinds[subject].BoundEntry].(string)
+	return entry
+}
+
+// bindRecord は、レコード k がエントリ entry に結び付くと覚える（空なら忘れる。h.mu を持って呼ぶ）
+func (h *Hub) bindRecord(k recordKey, entry string) {
+	if entry == "" {
+		delete(h.recordBounds, k)
+		return
+	}
+	h.recordBounds[k] = entry
 }
 
 // recordKey はレコード 1 件の見分け（種類の id と、レコードの id）
@@ -273,6 +291,7 @@ func (h *Hub) syncKinds() error {
 	specs := make([]storage.KindSpec, 0, len(kinds))
 	before := h.kinds
 	h.kinds = map[string]engine.Kind{}
+	clear(h.recordBounds)
 	for _, k := range kinds {
 		h.kinds[k.Subject] = k
 		keys := make([]storage.KeySpec, 0, len(k.Keys))
@@ -305,15 +324,18 @@ func (h *Hub) syncKinds() error {
 		if err := h.store.FillKeys(k.Subject, keys); err != nil {
 			return err
 		}
+		for id, values := range keys {
+			h.bindRecord(recordKey{k.Subject, id}, h.boundOf(k.Subject, values))
+		}
 	}
 	return h.syncSearch(kinds)
 }
 
 // matchRecordVersions は、今の対象の定義と違う版で書いたレコードの行（置き場所が読む口から外した物）を今の版に合わせる（syncKinds から。h.mu を持って呼ぶ）。
 // 移し替えて形に合った物は 1 回で今の版で書き直し、移し替えた数を h.recordsMigrated に足す（窓への知らせに添える）。合わせられない物は残して使わず、warning を持つ。
-// 種類の版が前と変わったか書き直したら、読む口に出る物が変わるので、レコードを読み直す
+// 種類の版が前と変わったか書き直したら（途中で止めた回のあとも）、読む口に出る物が変わるので、レコードを読み直す
 func (h *Hub) matchRecordVersions(before map[string]engine.Kind) error {
-	changed := false
+	changed := h.recordsStale
 	for subject, k := range h.kinds {
 		if b, ok := before[subject]; !ok || b.Version != k.Version {
 			changed = changed || ok || k.Version != 1
@@ -335,15 +357,18 @@ func (h *Hub) matchRecordVersions(before map[string]engine.Kind) error {
 			rows[i] = engine.OtherVersionRow{Subject: r.Subject, ID: r.ID, Record: r.Body, DefVersion: r.DefVersion}
 			versions[recordKey{r.Subject, r.ID}] = r.Version
 		}
+		// 合わせる計算が終わらずに戻っても、別の版の行を無い物と見て上書きしないよう、先に覚える
+		h.hiddenRecords = hidden
 		matched, err := h.engine.MatchRecordVersions(rows)
 		if err != nil {
-			return err
+			// 合わせられなくても、今の版で書いた行は読む（種類を伝える前に読んだ表には、版 1 の行しか無い）
+			return errors.Join(err, h.loadRecords())
 		}
 		var writes []storage.RecordWrite
 		for _, m := range matched.Migrated {
 			keys, err := h.engine.KeysOf(m.Subject, map[string]json.RawMessage{m.ID: m.Record})
 			if err != nil {
-				return err
+				return errors.Join(err, h.loadRecords())
 			}
 			writes = append(writes, storage.RecordWrite{Subject: m.Subject, ID: m.ID, Body: m.Record, Base: versions[recordKey{m.Subject, m.ID}], Keys: keys[m.ID]})
 		}
@@ -374,7 +399,11 @@ func (h *Hub) matchRecordVersions(before map[string]engine.Kind) error {
 	if !changed {
 		return nil
 	}
-	return h.loadRecords()
+	if err := h.loadRecords(); err != nil {
+		return err
+	}
+	h.recordsStale = false
+	return nil
 }
 
 // matchPageCopies は、ページの写しを持つ種類（kinds の PageCopies）のレコードの写しを、ページと同じに今の定義の版に合わせる（syncKinds から。h.mu を持って呼ぶ）。

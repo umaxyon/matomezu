@@ -16,6 +16,8 @@ import {
   platformPackageName,
   pluginSdkPackageJson,
   publishTags,
+  REPOSITORY,
+  selectTargets,
   TARGETS,
   withPluginVersion,
 } from "../../scripts/npm-pack/manifest"
@@ -41,17 +43,18 @@ test("本体は、実行ファイルのパッケージを全部、同じ版で o
 test("実行ファイルのパッケージは、その OS と CPU のときだけ入る", () => {
   const t = TARGETS.find(x => x.os === "win32")
   if (!t) throw new Error("no win32")
-  expect(platformPackageJson(t, "1.2.3")).toMatchObject({
+  expect(platformPackageJson(t, "1.2.3", 7)).toMatchObject({
     name: "@matomezu/cli-win32-x64",
     os: ["win32"],
     cpu: ["x64"],
+    executableSize: 7,
   })
 })
 
 test("Windows の実行ファイルのパッケージだけが、AI のプラグインも持つ（install.ps1 はこれだけを取る）", () => {
   for (const t of TARGETS) {
-    expect(platformPackageJson(t, "1.2.3").license).toBe("Apache-2.0")
-    expect(platformPackageJson(t, "1.2.3").files).toEqual([
+    expect(platformPackageJson(t, "1.2.3", 7).license).toBe("Apache-2.0")
+    expect(platformPackageJson(t, "1.2.3", 7).files).toEqual([
       "bin",
       ...(t.os === "win32" ? ["plugin", "codex-plugin", "antigravity-plugin", "grok-plugin", "muse-plugin"] : []),
       "LICENSE",
@@ -95,6 +98,16 @@ test("opencode のプラグインは、本体と同じ版の別のパッケー�
   }
 })
 
+test("作る先の名前を打ち間違えたら、外して進まずに止める", () => {
+  expect(selectTargets([])).toEqual(TARGETS)
+  expect(selectTargets(["linux-x64", "win32-x64"]).map(platformPackageName)).toEqual([
+    "@matomezu/cli-linux-x64",
+    "@matomezu/cli-win32-x64",
+  ])
+  expect(() => selectTargets(["linux-x64", "windows-x64"])).toThrow("windows-x64")
+  expect(() => selectTargets([""])).toThrow("unknown --target")
+})
+
 test("全部の OS を出すときだけ latest を動かし、一部の OS だけのときは partial で出して latest を動かさない", () => {
   expect(publishTags(TARGETS, false)).toEqual({ tag: "lab", latest: true })
   expect(publishTags([...TARGETS].reverse(), false)).toEqual({ tag: "lab", latest: true })
@@ -121,6 +134,18 @@ test("開発者プロジェクトに配るパッケージは、入口ごとに�
   expect(sdk.peerDependencies).toEqual(Object.fromEntries(PLUGIN_SDK_PEERS.map(n => [n, "^1.2.3"])))
   const { zod: _, ...withoutZod } = installed
   expect(() => pluginSdkPackageJson("0.1.0", withoutZod)).toThrow("zod")
+})
+
+test("npm に出すどのパッケージも、ソースの在り処に GitHub のリポジトリを書く（Trusted Publishing が求める）", () => {
+  const installed = Object.fromEntries([...PLUGIN_SDK_DEPENDENCIES, ...PLUGIN_SDK_PEERS].map(n => [n, "1.2.3"]))
+  expect(REPOSITORY).toEqual({ type: "git", url: "git+https://github.com/umaxyon/matomezu.git" })
+  for (const pkg of [
+    mainPackageJson("1.2.3"),
+    opencodePackageJson("1.2.3"),
+    pluginSdkPackageJson("0.1.0", installed),
+    ...TARGETS.map(t => platformPackageJson(t, "1.2.3", 7)),
+  ])
+    expect(pkg.repository, pkg.name).toEqual(REPOSITORY)
 })
 
 test("試しの回の開発者プロジェクトに配るパッケージの版は、API の版の小さな桁を本体と同じ時刻にし、雛形の範囲に入る", () => {

@@ -87,21 +87,24 @@ test("待ち催促の郵便は AI のタブに matomezu の印で入り、AI待�
   await expect(letter(page).getByRole("button", { name: "郵便を開く" })).toHaveCount(0)
 })
 
-test("Codex CLI の許可を待つ郵便から設定のマニュアルを開ける", async ({ page }) => {
-  await page.goto(CONTROL_CENTER_URL)
-  const { room } = await joinParticipant(page, "端末", { ai: "codex", aiUi: "terminal", now: NOW })
-  const sent = await userPerform(page, "@matomezu/base:wait-nudge", {
-    workroom: room,
-    room: "端末",
-    work: { subject: "@matomezu/taskboard:ticket", id: "ticket" },
-    workTitle: "設定",
-    minutes: 60,
-    waits: [{ kind: "permission", key: "permission:x" }],
+for (const ai of ["codex", "codex-mcp-client 0.180.0"]) {
+  test(`Codex CLI の許可を待つ郵便から設定のマニュアルを開ける（${ai}）`, async ({ page }) => {
+    await page.goto(CONTROL_CENTER_URL)
+    const { room } = await joinParticipant(page, "端末", { ai, aiUi: "terminal", now: NOW })
+    const sent = await userPerform(page, "@matomezu/base:wait-nudge", {
+      workroom: room,
+      room: "端末",
+      work: { subject: "@matomezu/taskboard:ticket", id: "ticket" },
+      workTitle: "設定",
+      minutes: 60,
+      waits: [{ kind: "permission", key: "permission:x" }],
+    })
+    expect(sent.ok, JSON.stringify(sent)).toBe(true)
+    await page.getByRole("button", { name: "端末 が 60 分待っています", exact: true }).click()
+    await expect(letter(page).getByRole("button", { name: "Codex の設定を読む" })).toBeVisible()
+    await letter(page).getByRole("button", { name: "Codex の設定を読む" }).click()
+    await expect(
+      page.locator("[data-book-name]").filter({ hasText: "Codex の設定" }).getByText("読み取り専用"),
+    ).toBeVisible()
   })
-  expect(sent.ok, JSON.stringify(sent)).toBe(true)
-  await page.getByRole("button", { name: "端末 が 60 分待っています", exact: true }).click()
-  await letter(page).getByRole("button", { name: "Codex の設定を読む" }).click()
-  await expect(
-    page.locator("[data-book-name]").filter({ hasText: "Codex の設定" }).getByText("読み取り専用"),
-  ).toBeVisible()
-})
+}

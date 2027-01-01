@@ -717,3 +717,570 @@ test("アクターを利用者と決め打つ USER を読むのは、アクタ�
     .filter(rel => !allowed.includes(rel))
   expect(readers).toEqual([])
 })
+
+// 古い版の matomezu のプロセスは、更新のあとも動き続けて新しい常駐を使い、新しい matomezu を起こす（「常駐の入口とホストどうしのやり取り」）。
+// 頼る名前と形をコードから拾い、下の一覧 OLD_VERSION_PROMISES と照らす。消す・名前や型を変えると、リリースした matomezu が壊れる。
+// 足すときも、古い側が知らなくても今のまま動くかを確かめてから一覧に足す
+const goText = (dir: string, only = /./) =>
+  readdirSync(join(ROOT, dir))
+    .filter(f => f.endsWith(".go") && !f.endsWith("_test.go") && only.test(f))
+    .sort()
+    .map(f => readFileSync(join(ROOT, dir, f), "utf8").replaceAll("\r\n", "\n"))
+    .join("\n")
+
+// 構造体の名前 → 中の行
+const goStructs = (text: string) =>
+  new Map([...text.matchAll(/^type (\w+) struct ?\{(?:\}|\n([\s\S]*?)^\})/gm)].map(m => [m[1]!, m[2] ?? ""]))
+
+// JSON の項目を「名前 型」で並べる（? は、値が無ければ書かない物。型だけの行は、その型の項目を全部持つ）
+const jsonFields = (body: string) =>
+  [...body.matchAll(/^[ \t]+(?:(\*?(?:\w+\.)?\w+)|\w+[ \t]+(\S.*?)[ \t]+`json:"([^",]+)(,[^"]*)?"`.*)$/gm)]
+    .filter(m => m[3] !== "-")
+    .map(m => m[1] ?? `${m[3]}${/omit/.test(m[4] ?? "") ? "?" : ""} ${m[2]}`)
+    .join(", ")
+
+const jsonStructs = (text: string, names?: readonly string[]) =>
+  Object.fromEntries(
+    [...goStructs(text)]
+      .filter(([name]) => !names || names.includes(name))
+      .map(([name, body]) => [name, jsonFields(body)] as const)
+      .filter(([, fields]) => fields !== ""),
+  )
+
+// 関数とメソッドの名前 → 中の行
+const goFuncs = (text: string) =>
+  new Map([...text.matchAll(/^func (?:\([^)]*\) )?(\w+)\(.*\{\n([\s\S]*?)^\}/gm)].map(m => [m[1]!, m[2]!]))
+
+// 文字列の定数と変数（名前 → 値）
+const goStrings = (text: string) =>
+  Object.fromEntries([...text.matchAll(/^(?:const )?\t?(\w+)\s+(?:\w+ )?= "([^"]*)"/gm)].map(m => [m[1]!, m[2]!]))
+
+// コマンド name（構造体 type）と、その下のコマンドの行（名前・引数・値の型。! は必ず要る引数、| は選べる値、= は既定の値）
+function commandLines(structs: Map<string, string>, name: string, type: string): string[] {
+  const tagOf = (tag: string, key: string) => new RegExp(`(?:^| )${key}:"((?:[^"\\\\]|\\\\.)*)"`).exec(tag)?.[1]
+  const kebab = (field: string) =>
+    field
+      .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
+      .replace(/([A-Z])([A-Z][a-z])/g, "$1-$2")
+      .toLowerCase()
+  const args: string[] = []
+  const below: string[] = []
+  const read = (body: string) => {
+    for (const line of body.split("\n")) {
+      const embedded = /^\s+(\w+)$/.exec(line)
+      if (embedded) read(structs.get(embedded[1]!) ?? "")
+      const field = /^\s+(\w+)\s+(\S.*?)\s+`(.*?)`/.exec(line)
+      if (!field || field[3] === 'kong:"-"') continue
+      const [, go, value, tag] = field as unknown as [string, string, string, string]
+      const called = tagOf(tag, "name") ?? kebab(go)
+      if (tagOf(tag, "cmd") !== undefined) below.push(...commandLines(structs, `${name} ${called}`, value))
+      else {
+        const choices = tagOf(tag, "enum")?.replaceAll(",", "|")
+        const required = tagOf(tag, "required") !== undefined ? "!" : ""
+        const usual = tagOf(tag, "default")
+        args.push(
+          `${tagOf(tag, "arg") === undefined ? "--" : ""}${called}${required} ${choices ?? value}${usual ? ` = ${usual}` : ""}`,
+        )
+      }
+    }
+  }
+  read(structs.get(type) ?? "")
+  return below.length > 0 ? below : [[name, args.join(", ")].filter(Boolean).join(": ")]
+}
+
+function oldVersionPromises() {
+  const aiwire = goText("internal/aiwire")
+  const wire = goStrings(aiwire)
+  const home = goText("internal/home")
+  const ptyrun = goText("internal/ptyrun")
+  const cmd = goText("cmd/matomezu")
+  const server = goText("internal/server")
+  const root = goStructs(cmd).get("cli")!
+  const commands = goStructs(cmd)
+  const strings = goStrings(cmd)
+  // 部品の行の組（part の印）と、前の版の matomezu が自分で起こすコマンド
+  const called = [...root.matchAll(/^\s+(\w+)\s+(\w+)\s+`cmd:""(.*)`$/gm)]
+    .map(m => ({
+      type: m[2]!,
+      name: / name:"([^"]+)"/.exec(m[3]!)?.[1] ?? m[1]!.toLowerCase(),
+      part: / part:""/.test(m[3]!),
+    }))
+    .filter(c => c.part || ["serve", "start", "use", "watch", "wsl-proxy"].includes(c.name))
+  const pick = (all: Record<string, string>, test: (name: string) => boolean) =>
+    Object.fromEntries(Object.entries(all).filter(([name]) => test(name)))
+  // エンドポイント(MCP)の口を受ける関数ごとの、読むクエリの名前（終わりが . の物は、後ろに名前が続く）
+  const queries = (text: string) =>
+    Object.fromEntries(
+      [...goFuncs(text)]
+        .map(([name, body]) => {
+          const read = body.matchAll(
+            /(?:Query\(\)|\bq)(?:\.Get\("(\w+)"\)|\["(\w+)"\])|\bnumber\("(\w+)"\)|"(\w+)": +&query\.|CutPrefix\(k, "(\w+\.)"\)/g,
+          )
+          return [name, [...new Set([...read].map(m => m.slice(1).find(Boolean)!))].sort()] as const
+        })
+        .filter(([, names]) => names.length > 0),
+    )
+  return {
+    files: {
+      ...pick(
+        goStrings(home),
+        n =>
+          ["EnvHome", "lockName", "serverName", "counterpartFile", "InstalledName"].includes(n) ||
+          /^Counterpart/.test(n),
+      ),
+      ...pick(goStrings(ptyrun), n => n === "socketExt"),
+      folders: [...home.matchAll(/filepath\.Join\(h, ("\.matomezu"(?:, "\w+")?)\)/g)]
+        .map(m => m[1]!.replaceAll('"', "").replace(", ", "/"))
+        .sort(),
+      ...jsonStructs(home, ["Server", "Counterpart", "Installed"]),
+    },
+    run: {
+      ...jsonStructs(ptyrun, ["request", "reply"]),
+      values: [...ptyrun.matchAll(/^\s*(?:Event|Can|Result)?\w* +(Event|Can|Result) += "([^"]*)"/gm)]
+        .map(m => `${m[1]} ${m[2]}`)
+        .sort(),
+    },
+    commands: called
+      .flatMap(c => commandLines(commands, c.name, c.type))
+      .filter(c => !/^use (?!here)/.test(c))
+      .sort(),
+    commandAnswers: {
+      ...jsonStructs(cmd, ["hereInfo", "readerWake", "openChoiceLine"]),
+      ...pick(strings, n => n === "watchChildEnv"),
+      // 知らせごとに起動する渡すコマンドが受ける環境変数
+      deliverEnvs: [...cmd.matchAll(/"(MATOMEZU_\w+)="\+w\./g)].map(m => m[1]!).sort(),
+      // 立てたままの渡すコマンドとやり取りする行
+      residentAsk: [.../map\[string\]string\{(.*w\.Text)\}/.exec(cmd)![1]!.matchAll(/"(\w+)": w\./g)].map(m => m[1]!),
+      residentAnswer: /var got struct\{ (.*) \}/.exec(
+        goFuncs(cmd.slice(cmd.indexOf("type residentDeliverer"))).get("deliver")!,
+      )![1]!,
+      // opencode のプラグインが標準入力に書く行と、その result の値
+      opencodeRow: jsonFields(
+        /var row struct \{\n([\s\S]*?)^\t\t\}/m.exec(goFuncs(cmd).get("readOpencodeRefresh")!)![1]!,
+      ),
+      opencodeResults: [
+        ...goFuncs(cmd)
+          .get("readOpencodeRefresh")!
+          .matchAll(/case (.*):$/gm),
+      ].map(m => m[1]!),
+      exits: [...`${cmd}\n${goText("clients/claude-code/program")}`.matchAll(/^const (\w+Exit) = (\d+)/gm)]
+        .map(m => `${m[1]} ${m[2]}`)
+        .sort(),
+    },
+    routes: [...server.matchAll(/mux\.Handle\("(GET|POST) (\/[^"]*)"(?:\+aiwire\.(\w+))?/g)]
+      .map(m => `${m[1]} ${m[2]}${m[3] ? wire[m[3]] : ""}`)
+      .filter(r => /^\w+ \/api\/(ai\/|ping$|stop$)/.test(r))
+      .sort(),
+    queries: {
+      ...queries(goText("internal/server", /^(ai_.*|watch|search)\.go$/)),
+      AICatalog: [...server.matchAll(/AICatalog\(r\.URL\.Query\(\)\["(\w+)"\]\)/g)].map(m => m[1]!),
+    },
+    // 起こす知らせの流れ（SSE）の event の名前
+    events: [...goText("internal/server", /^watch\.go$/).matchAll(/out\.send\("(\w+)"/g)].map(m => m[1]!).sort(),
+    // MCP が答えから読む項目
+    answers: [
+      ...new Set(
+        [...goText("internal/mcp", /^(tools.*|import_image|read_image)\.go$/).matchAll(/`json:"(\w+)/g)].map(
+          m => m[1]!,
+        ),
+      ),
+    ].sort(),
+    // 合言葉の渡し方
+    token: /CutPrefix\(r\.Header\.Get\("(\w+)"\), "(\w+ )"\)/.exec(server)?.slice(1),
+    headers: Object.values(pick(wire, n => n.endsWith("Header"))).sort(),
+    // AI に読ませる文と、その印は、変えてよい
+    values: pick(wire, n => !/(Header|Path|Text)$/.test(n) && !["AsUserMark", "NoHeadMark", "NoticeHead"].includes(n)),
+    bodies: {
+      ...jsonStructs(aiwire),
+      ...jsonStructs(server, ["Performed", "Show", "JoinRequest", "Joined", "MessageRequest", "MessageSent"]),
+      ...jsonStructs(goText("internal/engine"), ["On", "BulkAction", "Fill"]),
+      // perform の頼みは、口の中の名前の無い構造体で受ける
+      aiPerform: jsonFields(/var p struct \{\n([\s\S]*?)^\t\}/m.exec(goFuncs(server).get("aiPerform")!)![1]!),
+    },
+  }
+}
+
+const OLD_VERSION_PROMISES: Record<keyof ReturnType<typeof oldVersionPromises>, unknown> = {
+  files: {
+    InstalledName: "installed.json",
+    counterpartFile: "counterpart.json",
+    CounterpartWSL: "wsl",
+    CounterpartWindows: "windows",
+    EnvHome: "MATOMEZU_HOME",
+    lockName: "server.lock",
+    serverName: "server.json",
+    socketExt: ".sock",
+    folders: [".matomezu", ".matomezu/app", ".matomezu/bin", ".matomezu/run"],
+    Installed: "version string, exe string",
+    Counterpart: "os string, distro? string, vault string, dir? string",
+    Server: "url string, token string, pid int, version string, engine? string",
+  },
+  run: {
+    request:
+      "event? Event, host? string, turn? string, text? string, session? string, clear? string, clearMs? int, clearRefused? string, after? int, compact? bool, compactMs? int, hello? bool",
+    reply: "result? Result, can? []Can, clearing? bool, away? bool, replaced? bool, session? string, missed? bool",
+    values: [
+      "Can clear",
+      "Can compact",
+      "Can watch",
+      "Event ask",
+      "Event compacted",
+      "Event idle",
+      "Event other",
+      "Event session",
+      "Event tool",
+      "Event turn",
+      "Result absent",
+      "Result accepted",
+      "Result delivered",
+      "Result held",
+      "Result unstarted",
+    ],
+  },
+  commands: [
+    "antigravity deliver",
+    "antigravity hook context-use",
+    "antigravity hook model",
+    "antigravity hook prompt",
+    "antigravity hook stop",
+    "antigravity mcp",
+    "antigravity sidecar",
+    "antigravity watch: --host! string",
+    "claude-code hook context-use",
+    "claude-code hook denied",
+    "claude-code hook edit",
+    "claude-code hook model",
+    "claude-code hook pane: --before bool",
+    "claude-code hook permission",
+    "claude-code hook prompt: --refreshable bool, --refresh []string, --reloadable bool, --reload-stamp string, --restart-stamp string",
+    "claude-code hook stop",
+    "claude-code mcp: --reload-stamp string",
+    "claude-code open-choice: --session! string, --start bool, --done bool, --tools int, --usual bool",
+    "claude-code refresh-due: --session! string, --json bool",
+    "claude-code refresh-failed: --session! string",
+    "claude-code reload-due: --session! string",
+    "claude-code watch-ack: --line! int64, --id! string, --result! delivered|failed|held",
+    "claude-code watch: --via monitor|mod = monitor, --ack watch|mod = watch",
+    "codex deliver: --host string",
+    "codex hook context-use",
+    "codex hook model",
+    "codex hook pane",
+    "codex hook prompt",
+    "codex hook stop",
+    "codex mcp",
+    "codex trust-hooks",
+    "codex watch: --host! string, --opened string",
+    "grok deliver",
+    "grok desktop hook post-tool",
+    "grok desktop hook pre-compact",
+    "grok desktop hook pre-tool",
+    "grok desktop hook prompt",
+    "grok desktop hook session-start",
+    "grok desktop hook stop",
+    "grok desktop mcp",
+    "grok desktop watch: --host string",
+    "grok hook call",
+    "grok hook context-use",
+    "grok hook edit",
+    "grok hook model",
+    "grok hook prompt",
+    "grok hook stop",
+    "grok hook subagent",
+    "grok mcp",
+    "grok watch: --host! string",
+    "muse deliver",
+    "muse hook",
+    "muse mcp",
+    "muse watch: --session string, --opened string, --host! string",
+    "opencode deliver",
+    "opencode executable",
+    "opencode hook compacted",
+    "opencode hook context-use",
+    "opencode hook edit",
+    "opencode hook model",
+    "opencode hook offscreen: --host! string",
+    "opencode hook prompt: --woken bool, --replaces string, --joined string, --watch-failed string",
+    "opencode hook tool-used",
+    "opencode hook turn-ended",
+    "opencode mcp: --port *int, --web string, --plugin []string",
+    "opencode watch: --host! string",
+    "serve: --port *int, --web string, --plugin []string",
+    "start: --port *int, --web string, --plugin []string, --open bool",
+    "use here",
+    "watch: --host string, --session string, --max-line int, --max-notice int, --gap time.Duration, --escaped bool, --resident bool, deliver []string",
+    "wsl-proxy",
+  ],
+  commandAnswers: {
+    hereInfo: "vault string, version string, distro? string, uses? bool",
+    readerWake: "line int64, id string, text string, with? []string",
+    openChoiceLine: "running bool, url? string, *aiwire.OpenChoice",
+    watchChildEnv: "MATOMEZU_WATCH_CHILD",
+    residentAsk: ["id", "session", "text"],
+    residentAnswer: "ID, Result string",
+    opencodeRow: "session string, result string, clearable *[]string",
+    opencodeResults: ['"ready"', "aiwire.WakeFailed"],
+    deliverEnvs: ["MATOMEZU_SESSION", "MATOMEZU_WAKE_ID"],
+    exits: ["ModUnneededExit 4", "deliverAbsentExit 3", "deliverWokenExit 4", "watchReplacedExit 75"],
+  },
+  routes: [
+    "GET /api/ai/assets/{asset}/image",
+    "GET /api/ai/awaiting",
+    "GET /api/ai/binders/{binder}/background",
+    "GET /api/ai/books",
+    "GET /api/ai/books/{id}",
+    "GET /api/ai/catalog",
+    "GET /api/ai/folder",
+    "GET /api/ai/join-rules",
+    "GET /api/ai/pages/{page}",
+    "GET /api/ai/pages/{page}/background",
+    "GET /api/ai/pages/{page}/image",
+    "GET /api/ai/records",
+    "GET /api/ai/search",
+    "GET /api/ai/settings",
+    "GET /api/ai/view",
+    "GET /api/ai/watch",
+    "GET /api/ai/workrooms",
+    "GET /api/ping",
+    "POST /api/ai/assets",
+    "POST /api/ai/clearable",
+    "POST /api/ai/compacted",
+    "POST /api/ai/context-use",
+    "POST /api/ai/handoff-due",
+    "POST /api/ai/join",
+    "POST /api/ai/message",
+    "POST /api/ai/model",
+    "POST /api/ai/offscreen",
+    "POST /api/ai/open-choice",
+    "POST /api/ai/opened",
+    "POST /api/ai/pane",
+    "POST /api/ai/panel",
+    "POST /api/ai/perform",
+    "POST /api/ai/permission-wait",
+    "POST /api/ai/refresh-due",
+    "POST /api/ai/refresh-ready",
+    "POST /api/ai/refused",
+    "POST /api/ai/reload-due",
+    "POST /api/ai/replied-notices",
+    "POST /api/ai/replied-notices/heard",
+    "POST /api/ai/show",
+    "POST /api/ai/subagent-call",
+    "POST /api/ai/talked",
+    "POST /api/ai/tool-denied",
+    "POST /api/ai/watch-due",
+    "POST /api/ai/watch/ack",
+    "POST /api/ai/watch/refresh-ack",
+    "POST /api/ai/work-title",
+    "POST /api/ai/worktree-edit",
+    "POST /api/stop",
+  ],
+  queries: {
+    AICatalog: ["ids"],
+    aiAwaiting: ["session"],
+    aiBook: ["outline"],
+    aiFolder: ["folder"],
+    aiRecords: ["before", "id", "ids", "is.", "kind", "limit", "unlisted", "where."],
+    aiWatch: [
+      "ahead",
+      "breaks",
+      "clearIn",
+      "clearListed",
+      "gap",
+      "host",
+      "hostSpace",
+      "maxLine",
+      "maxNotice",
+      "refresh",
+      "session",
+      "sessions",
+    ],
+    aiWorkrooms: ["host", "name", "offset"],
+    answerAIPage: ["item", "outline"],
+    drawArgsOf: ["area", "scale"],
+    searchWith: ["kinds", "limit", "offset", "term", "unlisted"],
+  },
+  events: ["refresh", "sessions", "wake"],
+  answers: [
+    "alive",
+    "asset",
+    "at",
+    "brief",
+    "data",
+    "delivers",
+    "detail",
+    "height",
+    "hits",
+    "id",
+    "kind",
+    "mime",
+    "more",
+    "next",
+    "notice",
+    "of",
+    "ok",
+    "opened",
+    "part",
+    "participant",
+    "queued",
+    "reason",
+    "refused",
+    "result",
+    "results",
+    "sentHeight",
+    "sentWidth",
+    "snippet",
+    "svg",
+    "total",
+    "unlisted",
+    "url",
+    "versions",
+    "width",
+  ],
+  token: ["Authorization", "Bearer "],
+  headers: [
+    "X-Matomezu-Branch",
+    "X-Matomezu-Call-Session",
+    "X-Matomezu-Call-Subagent",
+    "X-Matomezu-Call-Tool-Use",
+    "X-Matomezu-Exe-Replaced",
+    "X-Matomezu-Host",
+    "X-Matomezu-Host-Session",
+    "X-Matomezu-Host-Space",
+    "X-Matomezu-Joined-Max",
+    "X-Matomezu-Model",
+    "X-Matomezu-Notice",
+    "X-Matomezu-Participant",
+    "X-Matomezu-Session-Pid",
+    "X-Matomezu-Session-Pid-Space",
+    "X-Matomezu-Tool",
+    "X-Matomezu-Version",
+    "X-Matomezu-Work-Title",
+  ],
+  values: {
+    RefreshClear: "clear",
+    RefreshCompact: "compact",
+    ClearInSame: "same",
+    DeliversNow: "now",
+    DeliversNextCall: "next-call",
+    DeliversUnknown: "unknown",
+    DeliversHostReturns: "host-returns",
+    DeliversUserApproval: "user-approval",
+    AssetTooLarge: "too-large",
+    AssetNotImage: "not-image",
+    ImageMissing: "no-asset",
+    ImageTooLarge: "too-large",
+    ImageUnread: "cannot-read",
+    ImageNoBrowser: "no-browser",
+    ImageCannotDraw: "cannot-draw",
+    ImageNotDrawn: "not-drawn",
+    ContextUnknown: "unknown",
+    EventToolUsed: "tool-used",
+    EventTurnEnded: "turn-ended",
+    EventPermissionAsked: "permission-asked",
+    EventPermissionAnswered: "permission-answered",
+    RefreshShortened: "shortened",
+    RefreshOvertaken: "overtaken",
+    CompactStarting: "starting",
+    WakeDelivered: "delivered",
+    WakeAbsent: "absent",
+    WakeFailed: "failed",
+    WakeHeld: "held",
+    WakeWoken: "woken",
+    JoinedApart: "apart",
+    JoinedHeld: "held",
+    JoinedNone: "none",
+    PaneToolStart: "start",
+    PaneToolEnd: "end",
+    PaneTurnEnd: "turn",
+    PaneInterrupt: "interrupt",
+    PaneToolHeard: "heard",
+    PaneForget: "forget",
+    PermissionCommand: "command",
+    PermissionEdit: "edit",
+    PermissionTool: "tool",
+    PermissionAllow: "allow",
+    PermissionDeny: "deny",
+    RepositoryFound: "found",
+    RepositoryNone: "none",
+  },
+  bodies: {
+    SubagentCall: "toolUse string, subagent string",
+    WakeOut: "line int64, id string, session string, text string, with? []string",
+    WatchSessions: "sessions []string",
+    WatchRefresh: "session string, mode string, text? string, title? string",
+    RefreshAck: "session string, mode string, result string",
+    WakeAck: "line int64, id string, result string",
+    Refused: "tool string, text string",
+    Opened: "host string, hostSpace string, sessions []string, endWithHost bool",
+    Welcome: "participant string, workroom string, message string, forAi string",
+    SessionTalk:
+      "welcomes []Welcome, unbound bool, forAi? string, sessionTitle? *string, workTitle? string, leftTitle? string, partMismatchSeen? bool, carried? string, joined? string",
+    ContextUse: "used int64, aiScale int64",
+    RepliedNotices: "since? time.Time, notices []RepliedNotice",
+    RepliedNotice: "id string, text string",
+    HeardReplies: "sessionId string, heard []string, unheard []string",
+    TurnBranch: "branch string, head string, only int",
+    Worktree: "local string, cross? string",
+    Awaiting: "awaiting []AwaitingItem, undone []UndoneTicket, failed []FailedTicket, removed []RemovedTicket",
+    Entry: "kind string, id string",
+    AwaitingItem: "entry? *Entry, record? *Entry, title string, annotation json.RawMessage, brief? string",
+    UndoneTicket: "entry string, title string, at string, lost json.RawMessage",
+    FailedTicket: "book string, title string, key string, changed []string",
+    RemovedTicket: "book string, title string, key string, cause string",
+    ToolDenied: "sessionId string, id string, call PermissionCall, reason? string",
+    SessionRequest: "sessionId string",
+    TalkedCandidates: "sessionId string, candidates? []string, moved? bool, joinedMax? int, joined? string",
+    TalkedSession: "TalkedCandidates, host string, hostSpace string, chatThread? string",
+    TalkedRequest:
+      "TalkedSession, woken bool, prompt string, replaces? string, refreshModes? []string, refreshable? *bool, pendingUpdate? string, installed? *string, partMismatch? *PartMismatch, hooks? *HooksOf",
+    HooksOf: "program string, space string",
+    HooksState: "HooksOf, stopped bool",
+    ContextReport:
+      "branch? *TurnBranch, checksReplies? bool, contextUse? json.RawMessage, effort? *string, event? string, host string, hostSpace string, lastTools? []string, sessionId string, subagent? bool, tool? string, worktree? *Worktree",
+    ModelReport: "effort? *string, host string, hostSpace string, model string, sessionId string",
+    CompactedRequest: "joinedMax int, phase? string, sessionId string",
+    Offscreen: "host string, hostSpace string, sessions []string",
+    Clearable: "host string, hostSpace string, sessions []string",
+    WorktreeEdit: "at? *Worktree, edit Worktree, host string, hostSpace string, sessionId string, subagent? string",
+    WatchDueRequest: "sessionId string, talked bool",
+    WorkTitle: "sessionTitle? *string, workTitle string",
+    RefreshDue: "mode string, text string",
+    ReloadDue: "reload bool",
+    OpenChoiceAsk: "sessionId string, press? bool, done? bool, tools? int",
+    OpenChoice: "show bool, usualOpen bool, busy bool, words map[string]string",
+    HookText: "text string",
+    WorktreeNotice: "notice? string",
+    PaneCall:
+      "step PaneStep, session string, host? string, hostSpace? string, call? string, panel? bool, touches? bool, opens? int, types? bool, seconds? int",
+    PaneMarks: "marks []string, wait? int",
+    PaneHeard: "heard bool",
+    PanelCall:
+      "session string, step string, ticket? string, key? string, serial? uint64, mode? string, method? string, path? string, input? string, body? string",
+    PanelEvent: "name string, data string",
+    PanelResult: "state string, ticket? string, status? int, body? string, events? []PanelEvent",
+    PartMismatch:
+      "program string, partVersion? string, exe string, version string, dev? bool, remove string, failed? string",
+    PermissionCall: "kind string, name? string, reason? string, text string, extra? string, subagent? bool",
+    PermissionWait: "sessionId string, tool string, call PermissionCall",
+    PermissionAnswer: "decision? string, message? string",
+    WatchDue: "due bool, reaches bool",
+    JoinRequest:
+      "ai string, model string, env string, sessionName string, link string, sessionId string, workroom string, adeWorkspace string, aiUi string, repository string",
+    Joined: "ok bool, participant? string, reason? string, detail? string",
+    MessageRequest: "to string, host string, text string, replyTo? string, args? json.RawMessage",
+    MessageSent:
+      "ok bool, queued? bool, delivers? string, awaitsUser? bool, alive? string, reason? string, detail? string, screen? string, result? json.RawMessage",
+    Performed:
+      "ok bool, reason? string, permission? string, detail? string, kind? string, systemFolder? string, result? json.RawMessage, notice? string, versions? map[string]int64",
+    Show: "binder? string, book? string, page? string, stage? string, split? bool, mode? string",
+    BulkAction:
+      "action string, args json.RawMessage, on? *On, fill? []Fill, lang? string, ids? []string, now? string, today? string",
+    Fill: "into string, result int, path? string",
+    On: "book? string, page? string, record? string, subject? string",
+    aiPerform:
+      "action string, args json.RawMessage, on? *engine.On, actions? []engine.BulkAction, timeoutSec? int, versions? map[string]int64",
+  },
+}
+
+test("古い版の matomezu が頼る名前と形は、消さず・変えず、足したら一覧に書く", () => {
+  expect<Record<string, unknown>>(oldVersionPromises()).toEqual(OLD_VERSION_PROMISES)
+})

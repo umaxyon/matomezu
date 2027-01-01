@@ -41,15 +41,24 @@ import { stepsToward } from "./spots"
 // 位置の引き算に出る浮動小数点の誤差（99.99999999999999 など）を落とした量（線の手直しの点に足すので、整数の点が整数のままになる）
 const noiseless = (v: number): number => Math.round(v * 1e6) / 1e6
 
-// アイテム item の辺 edges を、紙の上で by だけ動かした位置と大きさ（比を保つ形は比を保つ。変えられなければ CANNOT_RESIZE。base の resizedBy）
+// アイテム item の辺 edges を、紙の上で by だけ動かした位置と大きさ（比を保つ形は比を保つ。ratio なら、ほかの形も角で比を保つ。変えられなければ CANNOT_RESIZE。base の resizedBy）
 export function stretchedBy(
   catalog: CoreCatalog,
   item: PlacedShape,
   edges: Edges,
   by: Point,
   paper: Size,
+  ratio = false,
 ): { x: number; y: number; w: number; h: number } | typeof CANNOT_RESIZE {
-  return resizedBy(catalog, item, edges, by, paper, stretchOf(catalog, item.item, "items") === "ratio")
+  const corner = edges.x !== undefined && edges.y !== undefined
+  return resizedBy(
+    catalog,
+    item,
+    edges,
+    by,
+    paper,
+    stretchOf(catalog, item.item, "items") === "ratio" || (ratio && corner),
+  )
 }
 
 // ドラッグ中のアイテム id の通り道を覚え直す（drag.ts の track）
@@ -189,4 +198,17 @@ export function nearestMove(
 // 点 from から to へ向けて 1px ずつ（大きい方の軸で数えた歩数。MAX_STEPS まで）寄せて、最初に fits を通す点（from から試す）
 export function stepToward(from: Point, to: Point, fits: (p: Point) => boolean): Point | null {
   return stepsToward(from, to).find(fits) ?? null
+}
+
+// 形の集まりが占める範囲（紙の上の左上と大きさ）
+export function boxOf(catalog: CoreCatalog, shapes: readonly PlacedShape[]): { origin: Point; size: Size } | null {
+  const sizes = shapes.map(s => placedSize(catalog, s))
+  if (sizes.length === 0 || sizes.some(s => s === NO_SIZE)) return null
+  const known = sizes as Size[]
+  const origin = { x: Math.min(...shapes.map(s => s.x)), y: Math.min(...shapes.map(s => s.y)) }
+  const far = {
+    x: Math.max(...shapes.map((s, i) => s.x + (known[i]?.w ?? 0))),
+    y: Math.max(...shapes.map((s, i) => s.y + (known[i]?.h ?? 0))),
+  }
+  return { origin, size: { w: far.x - origin.x, h: far.y - origin.y } }
 }

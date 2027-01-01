@@ -368,6 +368,7 @@ export const PT_BR_BASE = {
   "@matomezu/base:Down only": "Abaixo",
   "@matomezu/base:All ways": "Todos",
   "@matomezu/base:The shapes do not fit on the paper": "As formas não cabem no papel",
+  "@matomezu/base:The lines do not fit on the paper": "As linhas não cabem no papel",
   "@matomezu/base:Page list": "Lista de páginas",
   "@matomezu/base:Lock book": "Bloquear livro",
   "@matomezu/base:Unlock book": "Desbloquear livro",
@@ -951,6 +952,10 @@ export const PT_BR_BASE = {
     "⚠ Não funciona: sua dependência {plugin} está desativada",
   "@matomezu/base:⚠ Not working: its dependency {plugin} is v{version}, which does not fit {range}":
     "⚠ Não funciona: sua dependência {plugin} está na v{version}, que não atende a {range}",
+  "@matomezu/base:⚠ Turned off because it did not finish loading. Tell its maker":
+    "⚠ Desativado porque o carregamento não terminou. Avise o autor",
+  "@matomezu/base:⚠ Turned off because checking your data with it did not finish. Tell its maker":
+    "⚠ Desativado porque a verificação dos seus dados com ele não terminou. Avise o autor",
   "@matomezu/base:⚠ It could not be turned on. Tell its maker. Ask the AI for the reason":
     "⚠ Não foi possível ativá-lo. Avise o autor. Peça o motivo à IA",
   "@matomezu/base:⚠ Not working: its dependencies form a loop": "⚠ Não funciona: suas dependências formam um ciclo",
@@ -1291,6 +1296,13 @@ export const PT_BR_BASE = {
   "@matomezu/base:Show the log": "Mostrar o log",
   "@matomezu/base:Could not read the log": "Não foi possível ler o log",
   "@matomezu/base:The log is empty": "O log está vazio",
+  "@matomezu/base:{name} is not running matomezu's hooks": "{name} não está executando os hooks do matomezu",
+  "@matomezu/base:See how to fix it in Updates in the settings":
+    'Veja como corrigir em "Atualizações", nas configurações',
+  "@matomezu/base:Type this in a terminal to trust them, then reopen the open {name} conversations":
+    "Digite isto em um terminal para confiar neles e reabra as conversas abertas do {name}",
+  "@matomezu/base:In the desktop app, trust them in Plugins → matomezu → Hooks of Codex":
+    "No aplicativo para desktop, confie neles em Plugins → matomezu → Hooks do Codex",
   "@matomezu/base:Type this in a terminal to update": "Digite isto em um terminal para atualizar",
   "@matomezu/base:Database": "Banco de dados",
   "@matomezu/base:See database.json. SQLite and PostgreSQL can be used":

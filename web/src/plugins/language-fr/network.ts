@@ -144,6 +144,7 @@ export const FR_NETWORK = {
     "Les IA de votre hôte feront ce que les IA de {name} demandent, sans vous le demander d'abord",
   "@matomezu/network:Treat as the user's button": "Traiter comme celles de l'utilisateur",
   "@matomezu/network:Idle": "Inactif",
+  "@matomezu/network:Unknown": "Inconnu",
   "@matomezu/network:Not responding": "Ne répond pas",
   "@matomezu/network:Check the hosts again": "Revérifier les hôtes",
   "@matomezu/network:Change how requests from a host are taken": "Changer la façon de prendre les demandes d'un hôte",

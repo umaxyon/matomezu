@@ -64,13 +64,26 @@ func (e *Engine) PageMetaRow(page json.RawMessage) (row json.RawMessage, err err
 	return json.RawMessage(e.metaRow(string(page))), nil
 }
 
+// restingJSON は、計算を休ませるプラグインの id の並びを engine.js に渡す形にする（無ければ空の並び）
+func restingJSON(plugins []string) (string, error) {
+	if plugins == nil {
+		plugins = []string{}
+	}
+	b, err := json.Marshal(plugins)
+	return string(b), err
+}
+
 // AnnotationsUnexpired は、アノテーションの並び list から、期限（種類の expiresAt。利用者の設定 settings で決まる）が時点 now より前の物を除いた並びと、
-// 除いたかを返す。kept の id の物は除かない（利用者が直している物）
-func (e *Engine) AnnotationsUnexpired(list, settings json.RawMessage, now string, kept []string) (out json.RawMessage, changed bool, err error) {
+// 除いたかを返す。kept の id の物は除かない（利用者が直している物）。resting のプラグインの種類の物は、期限を計算せずに残す
+func (e *Engine) AnnotationsUnexpired(list, settings json.RawMessage, now string, kept, resting []string) (out json.RawMessage, changed bool, err error) {
 	if kept == nil {
 		kept = []string{}
 	}
 	k, err := json.Marshal(kept)
+	if err != nil {
+		return nil, false, err
+	}
+	r, err := restingJSON(resting)
 	if err != nil {
 		return nil, false, err
 	}
@@ -82,7 +95,7 @@ func (e *Engine) AnnotationsUnexpired(list, settings json.RawMessage, now string
 		Annotations json.RawMessage `json:"annotations"`
 		Changed     bool            `json:"changed"`
 	}
-	if err := json.Unmarshal([]byte(e.live(string(list), string(settings), now, string(k))), &got); err != nil {
+	if err := json.Unmarshal([]byte(e.live(string(list), string(settings), now, string(k), r)), &got); err != nil {
 		return nil, false, err
 	}
 	return got.Annotations, got.Changed, nil

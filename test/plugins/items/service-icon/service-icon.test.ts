@@ -2,12 +2,13 @@
 import { expect, test } from "bun:test"
 import { pagesOf } from "../../../../web/src/core/book"
 import { NOT_SET } from "../../../../web/src/core/def/setting"
-import { shapesOf } from "../../../../web/src/core/placed"
+import { type PlacedShape, shapesOf } from "../../../../web/src/core/placed"
 import type { Book } from "../../../../web/src/core/schema/book"
 import { placedSize, SERVICE_ICON, serviceIconOf } from "../../../../web/src/plugins/base"
 import { foundServiceIcons, serviceIconsOf } from "../../../../web/src/plugins/base/service-icon/service-icon"
 import { captionOnPick, sideFrom } from "../../../../web/src/plugins/items/service-icon/service-icon"
 import { placingShape } from "../../../../web/src/plugins/paper/placing/place-target"
+import { figureStretched } from "../../../../web/src/plugins/paper/placing/shown"
 import { CORE_CATALOG, sizedStore } from "../../../support"
 
 const SHAPE = "@matomezu/service-icon:shape-service-icon"
@@ -33,6 +34,14 @@ test("ピクトの幅か高さだけを変えても正方形のままで、大�
   expect(resize({ figureH: 40 }).ok).toBe(true)
   expect(at(store).props).toMatchObject({ side: 40 })
   expect(sideFrom(64, { w: 1, h: 60 })).toBe(16)
+})
+
+test("比を保ってピクトの角を引いても、正方形のまま、引いた分だけ変わる", () => {
+  const store = sizedStore()
+  expect(place(store, { icon: EC2, caption: "Web" }).ok).toBe(true)
+  const was = at(store) as PlacedShape & { props: { side: number } }
+  const pulled = figureStretched(CORE_CATALOG, was, { x: "right", y: "bottom", figure: true }, { x: 0, y: 30 }, true)
+  expect(pulled.props).toMatchObject({ side: was.props.side + 30 })
 })
 
 test("絵を選ぶ前でも、置く道具は置き先を試す形を持つ（追加のダイアログを開ける）", () => {

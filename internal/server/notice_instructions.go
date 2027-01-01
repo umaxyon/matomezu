@@ -2,8 +2,6 @@ package server
 
 // 通知の送り手の引用符の外に、別のプラグインの文として添える。利用者の頼みの印は引き継がない。
 import (
-	"fmt"
-	"os"
 	"strings"
 	"unicode/utf8"
 
@@ -34,20 +32,19 @@ func shortInstructions(parts []engine.NoticeInstruction, sep string, budget int)
 }
 
 // instructionsHeld は受け手が分かっているときの指示。参加後に名乗ったモデルがあればそちらで選ぶ
-func (h *Hub) instructionsHeld(event string, p participantRecord) []engine.NoticeInstruction {
+func (h *Hub) instructionsHeld(event string, p participantRecord) (parts []engine.NoticeInstruction, ok bool) {
 	if p.Workroom == "" || h.engine == nil {
-		return nil
+		return nil, true
 	}
 	model := h.participantNotes[p.ID].Model
 	if model == "" {
 		model = p.Model
 	}
-	parts, err := h.engine.NoticeInstructions(event, p.Workroom, p.AI, model, hubSource{h})
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "could not read instructions for", p.Workroom, ":", err)
-		return nil
-	}
-	return parts
+	err := h.unlessResting(restInstructions, func() (err error) {
+		parts, err = h.engine.NoticeInstructions(event, p.Workroom, p.AI, model, hubSource{h})
+		return err
+	})
+	return parts, err == nil
 }
 
 // noticeSuffixHeld はワークルームか参加者を送り先とする短い通知に続ける指示。h.mu を持って呼ぶ
@@ -61,7 +58,8 @@ func (h *Hub) noticeSuffixHeld(event, room, id string) string {
 	}
 	for _, p := range participants {
 		if p.State == stateJoined && (id != "" && p.ID == id || room != "" && p.Workroom == room) {
-			return instructionLines(h.instructionsHeld(event, p), "\n", 9000)
+			parts, _ := h.instructionsHeld(event, p)
+			return instructionLines(parts, "\n", 9000)
 		}
 	}
 	return ""

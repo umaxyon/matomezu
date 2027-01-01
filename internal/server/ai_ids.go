@@ -7,6 +7,7 @@ package server
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"regexp"
@@ -14,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
+	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
@@ -251,9 +253,23 @@ func (h *Hub) fullStrings(values ...*string) string {
 	return ""
 }
 
+// idPathsRefusal は、アクション action の id の入る所を探す計算の error err が時間切れなら、断りの理由と説明（確かめないまま進めば、id の先頭 8 文字が黙って残るため）
+func idPathsRefusal(action string, err error) (reason, detail string) {
+	return timedOutRefusal("finding the ids in the args", action, err)
+}
+
+// timedOutRefusal は、アクション action を行う前の計算 what の error err が時間切れなら、断りの理由と説明（ほかの error なら空）
+func timedOutRefusal(what, action string, err error) (reason, detail string) {
+	if !errors.Is(err, engine.ErrTimedOut) {
+		return "", ""
+	}
+	noteTimedOut(what+" of "+action, err)
+	return engine.KindTimedOut, fmt.Sprintf("%s did not end in %d seconds; nothing was changed. A plugin may be the cause: tell the user", what, engine.ReadTimeoutSec)
+}
+
 // fullArgs は、アクション action の引数 args の中の id の先頭 8 文字を直した引数。id の入る所（engine.ActionIDPaths）の先頭 8 文字は完全な id に直し、
 // ほかの所に知っている id の先頭 8 文字が丸ごと来たら、直さずに断る（full-id-needed: 黙って先頭 8 文字のまま残さない）。
-// 断るときは理由（ambiguous-id か full-id-needed）と説明を返す。直す物が無ければ args のまま
+// 断るときは理由（ambiguous-id か full-id-needed か、id の入る所を時間内に出せなかった timed-out）と説明を返す。直す物が無ければ args のまま
 func (h *Hub) fullArgs(heads *idHeads, action string, args json.RawMessage) (json.RawMessage, string, string) {
 	if len(args) == 0 || !bytesHaveIDHead(args) {
 		return args, "", ""
@@ -268,8 +284,11 @@ func (h *Hub) fullArgs(heads *idHeads, action string, args json.RawMessage) (jso
 		*heads = h.idHeads()
 	}
 	paths, err := h.engine.ActionIDPaths(action, args)
+	if reason, detail := idPathsRefusal(action, err); reason != "" {
+		return args, reason, detail
+	}
 	if err != nil {
-		return args, "", ""
+		return args, "", "" // 引数の形が読めない。アクションが args の検証で断る
 	}
 	declared := map[string]bool{}
 	for _, p := range paths {

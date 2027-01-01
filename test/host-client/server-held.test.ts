@@ -234,6 +234,27 @@ test("名乗れなかったら、名乗っている間のまま少し待ち、�
   expect(s.logged().length).toBe(1)
 })
 
+test("起動し直した常駐が前と同じ窓の id を振っても、開いている物を名乗り直す（答えを待つ間に替わったときも）", async () => {
+  const s = await holdingWindow()
+  s.fail()
+  s.emit("hello", { client: "c1" })
+  await flush()
+  expect(s.holds()).toEqual([
+    ["c1", ["b1"]],
+    ["c1", ["b1"]],
+  ])
+  // b2 も開いて名乗り、その答えを待つ間に替わる
+  s.store.actions.showBook("b2")
+  s.fail()
+  s.emit("hello", { client: "c1" })
+  await flush()
+  expect(s.holds().slice(2)).toEqual([
+    ["c1", ["b1", "b2"]],
+    ["c1", ["b1", "b2"]],
+  ])
+  expect(itemsOf(s.store)).toEqual(["x"])
+})
+
 test("名乗れずに待つ間につなぎ直したら、待ったあと新しいつながりで名乗る", async () => {
   const s = await holdingWindow(c => {
     c.answer.hold = () => null
