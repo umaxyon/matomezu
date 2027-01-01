@@ -355,11 +355,17 @@ func TestRefreshesOf(t *testing.T) {
 			t.Errorf("%q = %v", version, got)
 		}
 	}
-	for system, want := range map[string][]Refresh{
-		"windows": {RefreshClear, RefreshCompact}, "darwin": {RefreshCompact}, "linux": nil,
+	for _, c := range []struct {
+		system, version string
+		want            []Refresh
+	}{
+		{"windows", "3.36.4", []Refresh{RefreshClear, RefreshCompact}},
+		{"darwin", "3.37.8", []Refresh{RefreshCompact}},
+		{"darwin", "3.37.9", []Refresh{RefreshClear, RefreshCompact}},
+		{"linux", "3.37.9", nil},
 	} {
-		if got := refreshesOf(system, "3.36.4"); !slices.Equal(got, want) {
-			t.Errorf("%s = %v", system, got)
+		if got := refreshesOf(c.system, c.version); !slices.Equal(got, c.want) {
+			t.Errorf("%s %s = %v", c.system, c.version, got)
 		}
 	}
 }
