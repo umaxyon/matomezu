@@ -186,10 +186,11 @@ func (d Daemon) Clear(ctx context.Context, session, text string, decoration Turn
 	if err != nil {
 		return err
 	}
-	if waiting > 0 {
+	if len(waiting) > 0 {
 		return ErrOthersMessage
 	}
-	action := userMessage(text, decoration)
+	message := newMessageID()
+	action := userMessage(message, text, decoration)
 	// 空の履歴に置き換える。ほかの項目（baseHistoryKnownTurns など）を添えると、置き換えを黙って飛ばすことや、作業のファイルを戻すことがある
 	action["baseHistory"] = struct{}{}
 	var turn *clearTurn
@@ -203,7 +204,36 @@ func (d Daemon) Clear(ctx context.Context, session, text string, decoration Turn
 			return ErrOthersMessage
 		}
 	}
+	if err != nil && turn == nil {
+		d.withdrawUnanswered(ctx, session, message, err, waits)
+	}
 	return err
+}
+
+// withdrawUnanswered は、送った文 message の答えを受け取れずに err で失敗したとき、並んでいればそのターンを取り下げる（失敗と伝えたあとで、遅れて空にしない）。
+// daemon が遅れて並べることがあるので、しばらく探す。もう始まっていたか、探し終えたあとで並んだ文は取り下げられず、会話は空になる
+func (d Daemon) withdrawUnanswered(ctx context.Context, session, message string, err error, waits RefreshWaits) {
+	var refused *DaemonError
+	if errors.As(err, &refused) {
+		return // daemon が断ったので、並んでいない
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), waits.Grace/3)
+	defer cancel()
+	for ctx.Err() == nil {
+		turns, _ := d.queuedTurns(ctx, session, waits)
+		for _, t := range turns {
+			if t.Action.UserMessageAction.UserMessage.MessageID != message {
+				continue
+			}
+			if _, err := d.cancelQueued(ctx, session, t.TurnID, waits); err == nil {
+				return
+			}
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(waits.Interval):
+		}
+	}
 }
 
 // newMessageID は、送る文の新しい id（uuid の版 4。アプリの文の id と同じ形）
@@ -310,15 +340,27 @@ func (d Daemon) sessionSoon(ctx context.Context, session string, waits RefreshWa
 	return d.session(ctx, session)
 }
 
-// queuedTurns は、会話 session で、まだ始まらずに並んでいるターンの数
-func (d Daemon) queuedTurns(ctx context.Context, session string, waits RefreshWaits) (int, error) {
+// queuedTurn は、まだ始まらずに並んでいるターン（利用者の文でないターンでは、文の id は空）
+type queuedTurn struct {
+	TurnID string `json:"turnId"`
+	Action struct {
+		UserMessageAction struct {
+			UserMessage struct {
+				MessageID string `json:"messageId"`
+			} `json:"userMessage"`
+		} `json:"userMessageAction"`
+	} `json:"action"`
+}
+
+// queuedTurns は、会話 session で、まだ始まらずに並んでいるターン
+func (d Daemon) queuedTurns(ctx context.Context, session string, waits RefreshWaits) ([]queuedTurn, error) {
 	ctx, cancel := context.WithTimeout(ctx, waits.Grace/3)
 	defer cancel()
 	var list struct {
-		Turns []struct{} `json:"turns"`
+		Turns []queuedTurn `json:"turns"`
 	}
 	err := d.call(ctx, "ListQueuedTurns", map[string]string{"sessionId": session}, &list)
-	return len(list.Turns), err
+	return list.Turns, err
 }
 
 // cancelQueued は、会話 session の、まだ始まっていないターン turn を取り下げ、取り下げたか（偽なら、もう始まっていた）を返す。ctx が切れたあとでも頼む

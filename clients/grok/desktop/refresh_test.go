@@ -39,13 +39,15 @@ type fakeDaemon struct {
 	sent    []map[string]any
 	afters  []string
 	streams [][]string
-	refuse  http.HandlerFunc // SendAction の代わりの答え
-	noFlow  http.HandlerFunc // AttachSession の代わりの答え
-	list    http.HandlerFunc // ListSessions の代わりの答え
-	waiting int              // ListQueuedTurns が答える、並んでいるターンの数
-	gone    bool             // 取り下げを頼まれても、もう始まっている
-	stuck   int              // 取り下げの頼みに、はじめに失敗を答える回数
-	undone  []string         // 取り下げを頼まれたターン
+	refuse  http.HandlerFunc                                  // SendAction の代わりの答え
+	noFlow  http.HandlerFunc                                  // AttachSession の代わりの答え
+	list    http.HandlerFunc                                  // ListSessions の代わりの答え
+	waiting int                                               // ListQueuedTurns が答える、並んでいるターンの数
+	queued  func(looks int) (turns []map[string]any, ok bool) // ListQueuedTurns の代わりの答え（looks は、送ったあとに見られた回数。ok が偽なら失敗を答える）
+	looks   int
+	gone    bool     // 取り下げを頼まれても、もう始まっている
+	stuck   int      // 取り下げの頼みに、はじめに失敗を答える回数
+	undone  []string // 取り下げを頼まれたターン
 }
 
 func (f *fakeDaemon) serve(t *testing.T) Daemon {
@@ -98,6 +100,22 @@ func (f *fakeDaemon) serveOn(t *testing.T, listener net.Listener) {
 		reply(w, map[string]any{"turnId": "T"})
 	})
 	mux.HandleFunc(daemonService+"ListQueuedTurns", func(w http.ResponseWriter, _ *http.Request) {
+		f.mu.Lock()
+		sent := len(f.sent) > 0
+		if sent {
+			f.looks++
+		}
+		looks := f.looks
+		f.mu.Unlock()
+		if sent && f.queued != nil {
+			turns, ok := f.queued(looks)
+			if !ok {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+			reply(w, map[string]any{"turns": turns})
+			return
+		}
 		reply(w, map[string]any{"turns": make([]struct{}, f.waiting)})
 	})
 	mux.HandleFunc(daemonService+"CancelQueuedTurn", func(w http.ResponseWriter, r *http.Request) {
@@ -251,6 +269,62 @@ func TestClear(t *testing.T) {
 			raw, _ := json.Marshal(f.sent)
 			if want := `[{"action":{"userMessageAction":{"userMessage":{"text":"go on"}}},"baseHistory":{},"requestedModel":{"modelId":"grok-4.7","parameters":["kept as it is"]},"sessionId":"C","turnOptions":{"hostFiresTurnHooks":true}}]`; string(raw) != want {
 				t.Errorf("sent = %s", raw)
+			}
+		})
+	}
+}
+
+// 送った文の答えが届かなくても、並んだ文を取り下げ、失敗と伝えたあとで会話を空にしない
+func TestClearUnanswered(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		from   int // この回数だけ見られてから、送った文が並ぶ（0 なら並ばない）
+		broken int // はじめに、並びを答えられない回数
+		stuck  int
+		refuse bool // 答えないのでなく、断る
+		undone int  // 取り下げを頼まれる回数
+	}{
+		{name: "already in the queue", from: 1, undone: 1},
+		{name: "put in the queue late", from: 3, undone: 1},
+		{name: "the queue cannot be read at first", from: 1, broken: 2, undone: 1},
+		{name: "withdrawn at the second try", from: 1, stuck: 1, undone: 2},
+		{name: "never in the queue"},
+		{name: "refused", from: 1, refuse: true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			f := &fakeDaemon{status: sessionIdle, stuck: c.stuck}
+			f.refuse = func(w http.ResponseWriter, r *http.Request) {
+				var body map[string]any
+				_ = json.NewDecoder(r.Body).Decode(&body)
+				f.mu.Lock()
+				f.sent = append(f.sent, body)
+				f.mu.Unlock()
+				if c.refuse {
+					w.WriteHeader(http.StatusBadRequest)
+					return
+				}
+				<-r.Context().Done()
+			}
+			f.queued = func(looks int) ([]map[string]any, bool) {
+				f.mu.Lock()
+				defer f.mu.Unlock()
+				turns := []map[string]any{{"turnId": "O", "action": map[string]any{"summarizeAction": struct{}{}}}}
+				if c.from > 0 && looks >= c.from {
+					turns = append(turns, map[string]any{"turnId": "T", "action": f.sent[0]["action"]})
+				}
+				return turns, looks > c.broken
+			}
+			if err := f.serve(t).Clear(t.Context(), "C", "go on", nil, quickWaits); err == nil {
+				t.Fatal("no failure")
+			}
+			f.mu.Lock()
+			defer f.mu.Unlock()
+			if len(f.undone) != c.undone || slices.ContainsFunc(f.undone, func(id string) bool { return id != "T" }) {
+				t.Errorf("withdrawn = %v, want T %d times", f.undone, c.undone)
+			}
+			if c.refuse && f.looks > 0 {
+				t.Errorf("looked %d times after a refusal", f.looks)
 			}
 		})
 	}
