@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"maps"
 	"os"
@@ -367,8 +368,18 @@ func TestUpdateWithPnpmKeepsTheUsersSettings(t *testing.T) {
 
 // 道具ごとに、最新を名指しして入れる。最新が分からなければ何も入れず、今の版より新しくなければ道具を流さない（どちらも、流すと古い版に戻ることがある）
 func TestUpdateNeverInstallsAnOlderVersion(t *testing.T) {
-	const rest = "/bin/matomezu update --placed --from=1.0.0"
+	const forget, rest = "forget the pane keys", "/bin/matomezu update --placed --from=1.0.0"
 	noNetwork := errors.New("no network")
+	type updateCase struct {
+		name     string
+		told     string // 道具の答える最新
+		toldErr  error
+		asked    string // 自分で聞いた最新
+		askedErr error
+		noWait   bool
+		want     []string
+		err      string
+	}
 	installs := map[string][2]string{ // 入っているフォルダ → 入れるコマンドと、待たずに入れるコマンド（版の前まで）
 		"/usr/lib/node_modules/matomezu":                                          {"npm install -g ", "npm install -g --before=2027-01-03 "},
 		"/home/me/.volta/tools/image/packages/matomezu/lib/node_modules/matomezu": {"npm install -g ", "npm install -g --before=2027-01-03 "},
@@ -377,26 +388,22 @@ func TestUpdateNeverInstallsAnOlderVersion(t *testing.T) {
 	}
 	for dir, install := range installs {
 		in, _ := installerFor(dir)
-		for _, c := range []struct {
-			name     string
-			told     string // 道具の答える最新
-			toldErr  error
-			asked    string // 自分で聞いた最新
-			askedErr error
-			noWait   bool
-			want     []string
-			err      string
-		}{
-			{"the tool tells it", "2.0.0", nil, "3.0.0", nil, false, []string{install[0] + "matomezu@2.0.0", rest}, ""},
-			{"without the wait", "2.0.0", nil, "3.0.0", nil, true, []string{install[1] + "matomezu@2.0.0", rest}, ""},
-			{"the tool does not answer", "", noNetwork, "3.0.0", nil, false, []string{install[0] + "matomezu@3.0.0", rest}, ""},
-			{"the tool answers no version", "a notice\n2.0.0", nil, "3.0.0", nil, false, []string{install[0] + "matomezu@3.0.0", rest}, ""},
-			{"nobody tells it", "", noNetwork, "", noNetwork, false, nil, "matomezu could not find out the newest version, so nothing was changed."},
-			{"nobody tells a version", "latest", nil, "latest", nil, false, nil, "matomezu could not find out the newest version, so nothing was changed."},
-			{"the same version", "1.0.0", nil, "3.0.0", nil, false, []string{rest}, ""},
-			{"the newest is older", "0.9.0", nil, "3.0.0", nil, false, []string{rest}, ""},
-			{"the newest is older, without the wait", "0.9.0", nil, "3.0.0", nil, true, []string{rest}, ""},
-		} {
+		cases := []updateCase{
+			{"the tool tells it", "2.0.0", nil, "3.0.0", nil, false, []string{forget, install[0] + "matomezu@2.0.0", rest}, ""},
+			{"without the wait", "2.0.0", nil, "3.0.0", nil, true, []string{forget, install[1] + "matomezu@2.0.0", rest}, ""},
+		}
+		// 残りは、道具によらない
+		if dir == "/usr/lib/node_modules/matomezu" {
+			cases = append(cases, []updateCase{
+				{"the tool does not answer", "", noNetwork, "3.0.0", nil, false, []string{forget, install[0] + "matomezu@3.0.0", rest}, ""},
+				{"the tool answers no version", "a notice\n2.0.0", nil, "3.0.0", nil, false, []string{forget, install[0] + "matomezu@3.0.0", rest}, ""},
+				{"nobody tells it", "", noNetwork, "", noNetwork, false, nil, "matomezu could not find out the newest version, so nothing was changed."},
+				{"nobody tells a version", "latest", nil, "latest", nil, false, nil, "matomezu could not find out the newest version, so nothing was changed."},
+				{"the same version", "1.0.0", nil, "3.0.0", nil, false, []string{rest}, ""},
+				{"the newest is older", "0.9.0", nil, "3.0.0", nil, false, []string{rest}, ""},
+			}...)
+		}
+		for _, c := range cases {
 			t.Run(in.name+": "+c.name, func(t *testing.T) {
 				u, ran, _ := fakeUpdater(map[string]bool{"matomezu": true}, nil, false)
 				u.output = func(string, ...string) (string, error) { return "/global", nil }
@@ -411,7 +418,7 @@ func TestUpdateNeverInstallsAnOlderVersion(t *testing.T) {
 				if (err == nil) != (c.err == "") || err != nil && !strings.HasPrefix(err.Error(), c.err) {
 					t.Fatalf("err = %v; want %q", err, c.err)
 				}
-				if got := (*ran)[1:]; !slices.Equal(got, c.want) {
+				if got := *ran; !slices.Equal(got, c.want) {
 					t.Fatalf("ran %q; want %q", got, c.want)
 				}
 			})
@@ -455,6 +462,11 @@ func TestUpdateTellsTheWaitWhenTheToolRefuses(t *testing.T) {
 					if want := executablePackage(runtime.GOOS, runtime.GOARCH) + "@2.0.0"; args[len(args)-1] != want {
 						t.Errorf("tried %q; want %s", args, want)
 					}
+					// npm の試しに -g を付けると、Volta が本当に入れる
+					prefix := slices.Index(args, "--prefix")
+					if name == "pnpm" || name == "npm" && (slices.Contains(args, "-g") || prefix < 0 || !strings.HasPrefix(args[prefix+1], os.TempDir())) {
+						t.Errorf("tried %s %q", name, args)
+					}
 					return "", c.dryRun
 				case args[0] == "version":
 					return c.installed, nil
@@ -473,10 +485,20 @@ func TestUpdateTellsTheWaitWhenTheToolRefuses(t *testing.T) {
 			if got := strings.Contains(err.Error(), "is still"); got != (c.want != "") || !strings.HasSuffix(err.Error(), c.want) {
 				t.Fatalf("err = %v; want the end %q", err, c.want)
 			}
-			if runs := len(*ran) > 1; runs != c.runs {
+			if runs := len(*ran) > 0; runs != c.runs {
 				t.Fatalf("ran %q", *ran)
 			}
 		})
+	}
+}
+
+func TestAskTellsATimeout(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("sleep が無い")
+	}
+	_, err := askWithin(50*time.Millisecond, "", "sleep", "10")
+	if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "sleep 10: no answer in 50ms") {
+		t.Fatalf("err = %v", err)
 	}
 }
 

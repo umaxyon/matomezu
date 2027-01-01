@@ -184,7 +184,11 @@ func (c *updateCmd) Run() error {
 const askLimit = 60 * time.Second
 
 func askTool(dir, name string, args ...string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), askLimit)
+	return askWithin(askLimit, dir, name, args...)
+}
+
+func askWithin(limit time.Duration, dir, name string, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = dir
@@ -193,6 +197,9 @@ func askTool(dir, name string, args ...string) (string, error) {
 	var told strings.Builder
 	cmd.Stderr = &told
 	b, err := cmd.Output()
+	if ctx.Err() != nil {
+		err = fmt.Errorf("no answer in %s: %w", limit, ctx.Err())
+	}
 	if err != nil {
 		return "", fmt.Errorf("%s: %w\n%s", strings.Join(append([]string{name}, args...), " "), err, strings.TrimSpace(told.String()))
 	}
@@ -211,7 +218,6 @@ func (u updater) update(in installer, known bool, from string, fromScreen, noWai
 		}
 		return errors.New("not updated")
 	}
-	u.forgetPaneKeys()
 	if err := u.install(in, from, noWait); err != nil {
 		return err
 	}
@@ -354,22 +360,22 @@ func (u updater) toolsNewest(in installer) (string, error) {
 	return u.ask("", "npm", append([]string{"view", "-g"}, want...)...)
 }
 
-// waitFlags は、版を入れるコマンドに付ける、待ち時間の指定。noWait なら、この 1 回だけ待たない。
+// waitFlags は、版を入れるコマンドに付ける、待ち時間の指定と、利用者の待ち時間を待つか（waits）。noWait なら、この 1 回だけ待たない。
 // pnpm は、待つはずの版を名指しで入れると、その版を利用者の設定の minimumReleaseAgeExclude に書き足す（pnpm 11 では、利用者が書いた一覧が効かなくなる）。
 // 利用者が待ち時間を決めていなければ待たず（書き足さない）、決めていれば、待ちの中の版は書き足さずに断らせる
-func (u updater) waitFlags(in installer, noWait bool) []string {
+func (u updater) waitFlags(in installer, noWait bool) (flags []string, waits bool) {
 	switch {
 	case in.tool == "pnpm" && (noWait || u.pnpmWaitUnset()):
-		return []string{"--config.minimum-release-age=0"}
+		return []string{"--config.minimum-release-age=0"}, false
 	case in.tool == "pnpm":
-		return []string{"--config.minimum-release-age-strict=true"}
+		return []string{"--config.minimum-release-age-strict=true"}, true
 	case !noWait:
-		return nil
+		return nil, true
 	case in.tool == "bun":
-		return []string{"--minimum-release-age=0"}
+		return []string{"--minimum-release-age=0"}, false
 	}
 	// min-release-age を知らない npm もあり、知る npm でも before は min-release-age に勝つ。時計のずれに掛からないよう、明日の日付にする（npm は日付だけを UTC の 0 時と読む）
-	return []string{"--before=" + u.now().UTC().AddDate(0, 0, 1).Format(time.DateOnly)}
+	return []string{"--before=" + u.now().UTC().AddDate(0, 0, 1).Format(time.DateOnly)}, false
 }
 
 // pnpmGlobalDir は、pnpm がグローバルに入れるフォルダ
@@ -410,7 +416,7 @@ func (u updater) pnpmWaitUnset() bool {
 	return true
 }
 
-// executablePackage は、この OS と CPU の実行ファイルのパッケージ（scripts/npm-pack/manifest.ts の platformPackageJson と同じ名前）
+// executablePackage は、この OS と CPU の実行ファイルのパッケージ（scripts/npm-pack/manifest.ts の platformPackageName と同じ名前）
 func executablePackage(goos, goarch string) string {
 	if goos == "windows" {
 		goos = "win32"
@@ -446,6 +452,7 @@ func (u updater) executableRefused(in installer, want string) error {
 func (u updater) install(in installer, from string, noWait bool) error {
 	if in.app != "" {
 		fmt.Fprintln(u.out, "Updating matomezu in", filepath.Dir(in.app))
+		u.forgetPaneKeys()
 		if err := u.updateApp(from); err != nil {
 			return fmt.Errorf("%w\nIf this goes on, run this in PowerShell: %s", err, installAgain)
 		}
@@ -458,21 +465,21 @@ func (u updater) install(in installer, from string, noWait bool) error {
 	if !versionLess(from, newest) {
 		return nil
 	}
-	flags := u.waitFlags(in, noWait)
+	flags, waits := u.waitFlags(in, noWait)
 	verb := "add"
 	if in.tool == "npm" {
 		verb = "install"
 	}
 	args := append(append([]string{in.tool, verb, "-g"}, flags...), "matomezu@"+newest)
 	cmd := strings.Join(args, " ")
-	// 待ちを外して入れるなら、待ちのせいで失敗する事は無い
-	waits := !noWait && !slices.Contains(flags, "--config.minimum-release-age=0")
 	if waits {
 		if err := u.executableRefused(in, newest); err != nil {
 			return fmt.Errorf("%w%s", err, u.stillWaiting(in, from, newest))
 		}
 	}
 	fmt.Fprintf(u.out, "Updating matomezu with %s: %s\n", in.name, cmd)
+	// 聞いたり試したりする間に出た鍵も無効にするよう、入れる直前に行う
+	u.forgetPaneKeys()
 	run := u.run
 	if in.tool == "pnpm" {
 		run = u.runNoInput
