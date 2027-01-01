@@ -32,6 +32,8 @@ func TestAllowlistState(t *testing.T) {
 		want                  AllowState
 	}{
 		"no settings file":        {"", "", AllowUnknown},
+		"asks every time":         {`{"mode":"ask_every_time"}`, "", AllowUnknown},
+		"protects MCP tools":      {`{"mcpToolsProtection":true}`, "", AllowUnknown},
 		"no entries":              {`{"mode":"yolo"}`, "", AllowNone},
 		"other entries":           {`{"mcpAllowlist":["other:*"],"glassSeen":{"mcpAllowlist":["plugin-matomezu-matomezu-app:*"]}}`, "", AllowNone},
 		"some tools":              {`{"mcpAllowlist":["plugin-matomezu-matomezu-app:view"]}`, "", AllowSome},
@@ -39,12 +41,14 @@ func TestAllowlistState(t *testing.T) {
 		"all tools":               {`{"mcpAllowlist":["plugin-matomezu-matomezu-app:*"]}`, "", AllowAll},
 		"unknown shape":           {`{"mcpAllowlist":"x"}`, "", AllowUnknown},
 		"listed in the file":      {`{}`, `{"mcpAllowlist":[]}`, AllowUnknown},
+		"the file sets the mode":  {`{}`, `{"approvalMode":"allowlist"}`, AllowUnknown},
 		"the file lists commands": {`{}`, `{"terminalAllowlist":["ls"]}`, AllowNone},
 		"the file is unreadable":  {`{}`, `{"mcpAllowlist": // x`, AllowUnknown},
 	} {
 		t.Run(name, func(t *testing.T) {
 			a := App{t.TempDir()}
 			l, _ := a.Allowlist("darwin")
+			putFile(t, filepath.Join(filepath.Dir(l.list.Path), "hosted-account.json"), `{"teamIds":[]}`)
 			if c.settings != "" {
 				putFile(t, l.list.Path, c.settings)
 			}
@@ -55,6 +59,18 @@ func TestAllowlistState(t *testing.T) {
 				t.Errorf("%v, want %v", got, c.want)
 			}
 		})
+	}
+}
+
+// チームのアカウントと、チームか分からないアカウントでは、管理者の設定が優先されるので書かない
+func TestAllowlistStateWithTeam(t *testing.T) {
+	for account, want := range map[string]AllowState{`{"teamIds":[]}`: AllowNone, `{"teamIds":[1]}`: AllowUnknown, `{}`: AllowUnknown} {
+		l, _ := (App{t.TempDir()}).Allowlist("darwin")
+		putFile(t, l.list.Path, `{}`)
+		putFile(t, filepath.Join(filepath.Dir(l.list.Path), "hosted-account.json"), account)
+		if got := l.State(); got != want {
+			t.Errorf("%s: %v, want %v", account, got, want)
+		}
 	}
 }
 

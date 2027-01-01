@@ -48,8 +48,9 @@ func appOf(c aiClient) *aiApp {
 // present は、アプリが在るか、部品がもう入っているか
 func (a *aiApp) present() bool { return a != nil && (a.exists() || a.installed()) }
 
-// put は、アプリに部品を入れる。入っていなければ yes で利用者に訊き、installedOnly なら訊かずに、入れるコマンド command を伝えるだけにする
-func (a *aiApp) put(out io.Writer, installedOnly bool, command string, yes func(question string) bool) error {
+// put は、アプリに部品を入れる。入っていなければ yes で利用者に訊き、installedOnly なら訊かずに、入れるコマンド command を伝えるだけにする。
+// 入れたあとに要る設定は、allow で利用者に訊いて書く
+func (a *aiApp) put(out io.Writer, installedOnly bool, command string, yes, allow func(question string) bool) error {
 	had := a.installed()
 	if !had && installedOnly {
 		fmt.Fprintf(out, "matomezu can also be used in %s. To install it there: %s\n", a.title, command)
@@ -63,7 +64,7 @@ func (a *aiApp) put(out io.Writer, installedOnly bool, command string, yes func(
 	}
 	fmt.Fprintf(out, "matomezu is installed in %s. Close the app and open it again to apply the change.\n", a.title)
 	if !installedOnly {
-		fmt.Fprintln(out, a.then(yes))
+		fmt.Fprintln(out, a.then(allow))
 	}
 	return nil
 }
@@ -79,7 +80,8 @@ func (a *aiApp) change(out io.Writer, enabled, named bool, typed string, yes fun
 		if a.installed() {
 			return nil
 		}
-		return a.put(out, !named, again, yes)
+		// 許可を書いてよいのは、部品を入れ直すコマンドの中だけ
+		return a.put(out, !named, again, yes, func(string) bool { return false })
 	}
 	text, err := a.takeOut()
 	if err == nil && text != "" {

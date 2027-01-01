@@ -41,7 +41,12 @@ func TestAppChange(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			put, removed, asked := false, false, false
 			app := &aiApp{
-				title: "the app", then: func(func(string) bool) string { return "what to allow" }, exists: func() bool { return c.app }, installed: func() bool { return c.had },
+				title: "the app", then: func(allow func(string) bool) string {
+					if allow("write the permission?") {
+						t.Error("enable wrote the permission")
+					}
+					return "what to allow"
+				}, exists: func() bool { return c.app }, installed: func() bool { return c.had },
 				install: func() error { put = true; return nil }, remove: func() (bool, error) { removed = c.had; return c.had, nil },
 			}
 			var out bytes.Buffer
@@ -173,7 +178,7 @@ func TestInstallWithApp(t *testing.T) {
 				terminal = func() error { ran = true; return nil }
 			}
 			err := installWithApp(app, terminal, missing, func() error {
-				return app.put(&out, c.installedOnly, "install", func(string) bool { return c.yes })
+				return app.put(&out, c.installedOnly, "install", func(string) bool { return c.yes }, nil)
 			})
 			if put != c.wantPut || ran != c.terminal || (err != nil) != c.wantFailed {
 				t.Errorf("put %v, terminal %v, err %v", put, ran, err)

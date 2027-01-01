@@ -22,6 +22,9 @@ func testGrokAllows(t *testing.T, settings string, opens ...bool) (grokAllows, f
 	if err := os.WriteFile(path, []byte(settings), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(filepath.Dir(path), "hosted-account.json"), []byte(`{"teamIds":[]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	list, usable := grokdesktop.App{Home: home}.Allowlist("darwin")
 	open := func() (bool, error) {
 		if len(opens) == 0 {

@@ -2,7 +2,6 @@ package desktop
 
 import (
 	"errors"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -29,7 +28,7 @@ const AllowedText = "Grok Build calls matomezu's tools without asking now. Open 
 const AllowsRemovedText = "removed the permission to call matomezu's tools without asking from the Grok Build app"
 
 // AllowsStayText は、許可を消せなかったこと（訳を入れる）
-const AllowsStayText = "could not remove the permission to call matomezu's tools from the Grok Build app (%v). Remove the entries that start with " + allowPrefix + " from MCP Allowlist in Settings > Agents yourself."
+const AllowsStayText = "could not remove the permission to call matomezu's tools from the Grok Build app (%v). Remove the entries that start with " + allowPrefix + " or " + shortAllowPrefix + " from MCP Allowlist in Settings > Agents yourself."
 
 // ErrOpen は、アプリが開いているので、設定を変えなかったこと
 var ErrOpen = errors.New("the app is open")
@@ -50,7 +49,7 @@ var provenAllows = []string{"darwin"}
 // Allowlist は、アプリの画面の MCP Allowlist を持つ保存ファイル。アプリは開いている間、手元の設定で丸ごと書き戻すので、変えるのは閉じている間だけにする
 type Allowlist struct {
 	list        agentio.JSONList
-	permissions agentio.JSONList // あれば画面の並びの代わりに使われる、利用者の許可のファイル
+	permissions string // あれば画面の並びの代わりに使われる、利用者の許可のファイル
 }
 
 // Allowlist は、OS system の、アプリの許可の並び（書いた許可が効く事を確かめていない OS では偽）
@@ -61,7 +60,7 @@ func (a App) Allowlist(system string) (Allowlist, bool) {
 	}
 	return Allowlist{
 		list:        agentio.JSONList{Path: filepath.Join(dir, "run-modes.json"), Keys: []string{"mcpAllowlist"}},
-		permissions: agentio.JSONList{Path: filepath.Join(a.Home, ".cursor", "permissions.json"), Keys: []string{"mcpAllowlist"}},
+		permissions: filepath.Join(a.Home, ".cursor", "permissions.json"),
 	}, true
 }
 
@@ -77,10 +76,7 @@ const (
 
 // State は、matomezu の許可の様子を読む（保存ファイルが無いときに作ると、アプリのほかの設定の初めの値を変えるおそれがあるので、無ければ AllowUnknown）
 func (l Allowlist) State() AllowState {
-	if _, err := os.Stat(l.list.Path); err != nil {
-		return AllowUnknown
-	}
-	if settings, err := agentio.ReadJSONObject(l.permissions.Path); err != nil || settings["mcpAllowlist"] != nil {
+	if !l.consulted() {
 		return AllowUnknown
 	}
 	missing, err := l.list.Missing([]string{AllowTools})
@@ -94,6 +90,19 @@ func (l Allowlist) State() AllowState {
 		return AllowSome
 	}
 	return AllowNone
+}
+
+// consulted は、アプリが画面の並びを見て、確認を省くと分かるか
+func (l Allowlist) consulted() bool {
+	var run struct {
+		Mode       string `json:"mode"` // 無ければアプリの既定（yolo_with_sandbox）
+		ProtectMCP bool   `json:"mcpToolsProtection"`
+	}
+	if !readSettings(l.list.Path, &run) || run.ProtectMCP || !slices.Contains([]string{"", "yolo", "yolo_with_sandbox", "smart_auto", "smart_auto_with_sandbox"}, run.Mode) {
+		return false
+	}
+	permissions, err := agentio.ReadJSONObject(l.permissions)
+	return err == nil && permissions["mcpAllowlist"] == nil && permissions["approvalMode"] == nil && withoutTeam(filepath.Dir(l.list.Path))
 }
 
 // Add は、全部のツールの許可を足す

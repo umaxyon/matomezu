@@ -26,10 +26,7 @@ func AutoReviewDecoration(home, appData string) TurnDecoration {
 	if _, err := os.Stat(filepath.Join(home, ".cursor", "permissions.json")); !errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
-	var account struct {
-		TeamIDs []json.RawMessage `json:"teamIds"`
-	}
-	if !readSettings(filepath.Join(settings, "hosted-account.json"), &account) || account.TeamIDs == nil || len(account.TeamIDs) > 0 {
+	if !withoutTeam(settings) {
 		return nil
 	}
 	// 項目が無ければアプリの既定（どれも入）
@@ -59,6 +56,14 @@ func AutoReviewDecoration(home, appData string) TurnDecoration {
 		add["webFetchEnabled"] = false
 	}
 	return add
+}
+
+// withoutTeam は、アプリの設定のフォルダ settings のアカウントが、チームに入っていないと分かるか（チームの管理者の設定は、利用者の設定より優先される）
+func withoutTeam(settings string) bool {
+	var account struct {
+		TeamIDs []json.RawMessage `json:"teamIds"`
+	}
+	return readSettings(filepath.Join(settings, "hosted-account.json"), &account) && account.TeamIDs != nil && len(account.TeamIDs) == 0
 }
 
 // moltenDir は、OS system の、アプリの設定のフォルダ（分からなければ空）
