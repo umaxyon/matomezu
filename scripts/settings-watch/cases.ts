@@ -29,12 +29,15 @@ const PNPM_OWN = [
   /^\.local\/share\/pnpm\/global\/v11\/([0-9a-f]{64}|[^/]+\/(node_modules|package\.json|pnpm-lock\.yaml))$/,
 ]
 
+const NPM_OWN = [/^\.npm\/(_cacache|_logs|_update-notifier-last-checked)$/]
+
 const pnpm = (major: number): Tool => ({
   name: `pnpm ${major}`,
   spec: `pnpm@latest-${major}`,
   add: spec => ["pnpm", "add", "-g", spec],
   remove: name => ["pnpm", "remove", "-g", name],
-  own: PNPM_OWN,
+  // pnpm 10 までは、view を npm に任せる
+  own: major < 11 ? [...PNPM_OWN, ...NPM_OWN] : PNPM_OWN,
   ...(major < 11 ? { list: ".local/share/pnpm/global/5/package.json" } : {}),
 })
 
@@ -43,7 +46,7 @@ const npm = (major: number): Tool => ({
   spec: `npm@${major}`,
   add: spec => ["npm", "install", "-g", spec],
   remove: name => ["npm", "uninstall", "-g", name],
-  own: [/^\.npm\/(_cacache|_logs|_update-notifier-last-checked)$/],
+  own: NPM_OWN,
 })
 
 const bun: Tool = {
