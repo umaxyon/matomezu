@@ -1,12 +1,13 @@
 // GitHub Actions（.github/workflows/ai-runs.yml）が、通しを流すのに使う。
-//   plan <見回りの結果.json> <前の結果.json> [--all]   流す環境と、つながりに関わる所の印を GITHUB_OUTPUT に書く
-//   run <環境の id> <run.ts に渡す名前> <置く所>        1 つ流し、結果と、落ちたときの画面を置く
+//   plan <見回りの結果.json> <前の結果.json> [--all]   流す環境と、その版と配布物の URL と、つながりに関わる所の印を GITHUB_OUTPUT に書く
+//   run <環境の id> <置く所>                            配布物（EVAL_URL）を取って 1 つ流し、結果と、落ちたときの画面を置く
 //   gather <集めた所> <書く所>                          集めた所の中の結果（前の回と、この回）を、環境ごとに新しい方を採って 1 つにする
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { appendFileSync, chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { basename, join, resolve } from "node:path"
 import type { Step } from "../tool/steps"
-import type { Report } from "./check"
-import { cleanRuns, LINKED, mergeRuns, plan, RUNS, type Run, type Runs } from "./runs"
+import { download, type Report } from "./check"
+import { cleanRuns, isVersion, LINKED, mergeRuns, ON_GITHUB, type OnGithub, plan, RUNS, type Run, type Runs } from "./runs"
+import { TARGETS } from "./targets"
 
 const REPO = resolve(import.meta.dir, "../../..")
 const MINE = "run.json"
@@ -25,22 +26,59 @@ const markNow = () =>
   ).toString(16)
 const readBefore = (file: string): Runs => (existsSync(file) ? cleanRuns(JSON.parse(readFileSync(file, "utf8"))) : {})
 
-function planned(updates: string, before: string, all: boolean): void {
+async function planned(updates: string, before: string, all: boolean): Promise<void> {
   const mark = markNow()
-  const list = plan(JSON.parse(readFileSync(updates, "utf8")) as Report, readBefore(before), mark, all)
+  const chosen = plan(JSON.parse(readFileSync(updates, "utf8")) as Report, readBefore(before), mark, all)
+  const found = await Promise.all(
+    chosen.map(async t => {
+      try {
+        const got = await TARGETS.find(x => x.id === t.id)?.release()
+        if (!isVersion(got?.version) || !got?.url?.startsWith("https://")) throw new Error("版か URL が読めない")
+        return [{ id: t.id, os: t.os, version: got.version, url: got.url }]
+      } catch (e) {
+        console.log(`::warning::${t.id} は流さない: ${String(e).replaceAll(/\s+/g, " ")}`) // 次の回にまた選ばれる
+        return []
+      }
+    }),
+  )
+  const list = found.flat()
   console.log(list.length > 0 ? list.map(p => `${p.id} ${p.version}`).join("\n") : "流す物は無い")
   appendFileSync(process.env.GITHUB_OUTPUT as string, `list=${JSON.stringify(list)}\nmark=${mark}\n`)
 }
 
+// 公式の配布物を dir に取って広げ、実行ファイルを答える。入れるときのスクリプトは動かさない
+async function take(t: OnGithub, dir: string): Promise<string> {
+  mkdirSync(dir, { recursive: true })
+  const url = process.env.EVAL_URL as string
+  const exe = join(dir, t.exe)
+  const packed = /\.(tgz|zip|zst)$/.exec(new URL(url).pathname)?.[1]
+  if (packed === "tgz" || packed === "zip") {
+    const file = join(dir, `dist.${packed}`)
+    await download(url, file)
+    // Windows と Mac の tar は zip も広げる。Git Bash の tar は広げない
+    const tar = process.platform === "win32" ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar"
+    const r = Bun.spawnSync([tar, "-xf", file, "-C", dir])
+    if (r.exitCode !== 0) throw new Error(`配布物を広げられない: ${r.stderr}`)
+  } else {
+    await download(url, exe)
+    if (packed === "zst") writeFileSync(exe, await Bun.zstdDecompress(readFileSync(exe)))
+  }
+  chmodSync(exe, 0o755)
+  return exe
+}
+
 // 合否は結果に書き、終わりのコードは 0。結果を出せなかったときと、合格したのに起動した物を止めきれなかったときは投げる
-async function runOne(id: string, name: string, out: string): Promise<void> {
+async function runOne(id: string, out: string): Promise<void> {
+  const t = ON_GITHUB.find(x => x.id === id)
+  if (!t) throw new Error(`${id} は ON_GITHUB に無い`)
   mkdirSync(out, { recursive: true })
+  const env = { ...process.env, [`EVAL_${t.ai.toUpperCase()}`]: await take(t, join(process.env.EVAL_ENVIRONMENTS_STATE as string, "ai")) }
   const runs = join(process.env.EVAL_ENVIRONMENTS_STATE as string, "runs")
   let run: Run | undefined
   // 機械の一時の不調と分けるため、不合格なら 1 度だけ流し直す
   for (let i = 1; i <= 2 && run?.failed.length !== 0; i++) {
     const had = existsSync(runs) ? readdirSync(runs) : []
-    const code = await Bun.spawn([process.execPath, "eval/environments/run.ts", name, "--auto"], { cwd: REPO, stdout: "inherit", stderr: "inherit" }).exited
+    const code = await Bun.spawn([process.execPath, "eval/environments/run.ts", `${t.ai}-terminal`, "--auto"], { cwd: REPO, env, stdout: "inherit", stderr: "inherit" }).exited
     const made = readdirSync(runs).find(d => !had.includes(d))
     const from = made && join(runs, made)
     if (!from || !existsSync(join(from, "result.json"))) throw new Error("結果が無い")
@@ -62,7 +100,7 @@ function gather(from: string, to: string): void {
 }
 
 const [what, a = "", b = "", c = ""] = process.argv.slice(2)
-if (what === "plan") planned(a, b, c === "--all")
-else if (what === "run") await runOne(a, b, c)
+if (what === "plan") await planned(a, b, c === "--all")
+else if (what === "run") await runOne(a, b)
 else if (what === "gather") gather(a, b)
 else throw new Error("使い方はこのファイルの頭")

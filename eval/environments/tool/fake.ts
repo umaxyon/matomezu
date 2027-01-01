@@ -33,7 +33,7 @@ export const BACK = "もどりました"
 
 // 製品が会話の要約を頼む文の始まり
 const SUMMARIZE =
-  /^\s*(You MUST summarize|Summarize the preceding session|Create a (detailed )?summary|CRITICAL: Respond with TEXT ONLY|Your task is to create a detailed summary|You are performing a CONTEXT CHECKPOINT)/i
+  /^\s*(You MUST summarize|Summarize the preceding session|Create a (detailed )?summary|CRITICAL: Respond with TEXT ONLY|Your task is to (create a detailed|produce a faithful, concise) summary|You are performing a CONTEXT CHECKPOINT)/i
 
 export class Script {
   readonly calls = new Map<string, { kind: Order | "join" | "read"; code: string; session: string; result?: string }>()
@@ -124,7 +124,9 @@ export class Script {
       return {
         call: { id, name: EXEC, args: `const r = await tools.mcp__matomezu__${tool}(${JSON.stringify(args)})\ntext(r.content.map(c => c.text ?? "").join("\\n"))` },
       }
-    // MCP のツールを、サーバーと名前を渡して呼ぶ（Grok Build）
+    // Grok Build。use_tool と CallMcpTool のどちらがあるかは、配布物で違う
+    if (ask.tools.includes("use_tool"))
+      return { call: { id, name: "use_tool", args: JSON.stringify({ tool_name: `matomezu__${tool}`, tool_input: args }) } }
     if (ask.tools.includes("CallMcpTool"))
       return { call: { id, name: "CallMcpTool", args: JSON.stringify({ server: "matomezu", toolName: tool, arguments: args }) } }
     const name = ask.tools.find(t => t.includes("matomezu") && (t.endsWith(`_${tool}`) || t.endsWith(`.${tool}`))) ??
