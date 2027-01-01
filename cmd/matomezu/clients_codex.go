@@ -95,7 +95,7 @@ func codexSessionEndsWith(watch codexsessionend.Process) string {
 	return ""
 }
 
-// codexTrustUpdatedHooks は、matomezu のプラグインを包みのフォルダ bundle から入れ直して変わったフックを、ask で訊いてから承認し、利用者に伝える文を返す（変わった物が無ければ空）。
+// codexTrustUpdatedHooks は、matomezu のプラグインを包みのフォルダ bundle から入れ直して変わったか増えたフックを、ask で訊いてから承認し、利用者に伝える文を返す（どちらも無ければ空）。
 // 承認するのは、Codex が読む中身が包みと同じときだけ。会話を持つ app-server（制御ソケット）があればそこに書き、開いている会話にも読み直させる。
 // request は Codex の app-server に頼みを 1 つ送る物
 func codexTrustUpdatedHooks(request func(method string, params any) ([]byte, error), ask func(question string) bool, bundle string) string {
@@ -262,7 +262,7 @@ func paneToolHeard(session string) (is, known bool) {
 	return answer.Heard, true
 }
 
-// codexHooksChanged は、Codex が、更新で変わった matomezu のフックを、利用者が承認し直すまで止めているか（known は、読めたか）
+// codexHooksChanged は、Codex が、更新で変わったか増えた matomezu のフックを、利用者が承認し直すまで止めているか（known は、読めたか）
 func codexHooksChanged(request func(method string, params any) ([]byte, error)) (stopped, known bool) {
 	params, err := codexprogram.HooksListParams()
 	if err != nil {
