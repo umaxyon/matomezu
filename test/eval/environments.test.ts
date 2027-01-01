@@ -259,6 +259,28 @@ test("Grok Build の形: MCP のツールを、サーバーと名前を渡して
   expect(JSON.parse(call.arguments)).toMatchObject({ server: "matomezu", toolName: "send_message" })
 })
 
+test("Grok Build の、use_tool だけがある形", () => {
+  const ask = (content: string) =>
+    asked(
+      "/chat/completions",
+      { "x-grok-session-id": "g1" },
+      {
+        tools: ["run_terminal_command", "search_tool", "use_tool"].map(name => ({
+          type: "function",
+          function: { name },
+        })),
+        messages: [{ role: "user", content }],
+      },
+    )
+  const call = ask(order("ping", "zz")).data[0].choices[0].delta.tool_calls[0].function
+  expect(call.name).toBe("use_tool")
+  expect(JSON.parse(call.arguments)).toMatchObject({
+    tool_name: "matomezu__send_message",
+    tool_input: { to: "tester" },
+  })
+  expect(ask("Your task is to produce a faithful, concise summary of the conversation so far").script.summaries).toBe(1)
+})
+
 test("Grok Build の要約の頼みは、system の文で見分ける", () => {
   const { script } = asked(
     "/chat/completions",

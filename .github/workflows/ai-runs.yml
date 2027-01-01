@@ -54,6 +54,8 @@ jobs:
             gh run download "$run" --repo "$GITHUB_REPOSITORY" --name ai-runs --dir "$RUNNER_TEMP/before" && break || true
           done
       - id: plan
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # 公開のリリースを読む回数の上限を上げる
         run: bun eval/environments/updates/on-github.ts plan "$RUNNER_TEMP/updates/ai-updates.json" "$RUNNER_TEMP/before/ai-runs.json" ${{ github.event_name == 'workflow_dispatch' && '--all' || '' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -93,10 +95,8 @@ jobs:
       run:
         shell: bash
     env:
-      SPEC: ${{ matrix.on.spec }}
-      EXE: ${{ matrix.on.exe }}
       ID: ${{ matrix.on.id }}
-      NAME: ${{ matrix.on.name }}
+      EVAL_URL: ${{ matrix.on.url }}
       EVAL_VERSION: ${{ matrix.on.version }}
       EVAL_MARK: ${{ needs.plan.outputs.mark }}
     steps:
@@ -111,12 +111,6 @@ jobs:
         with:
           name: matomezu
           path: built
-      # 広げるだけで、配布物の入れるときのスクリプトは動かさない
-      - name: 配布物を取る
-        run: |
-          mkdir -p ai/files
-          cd ai
-          tar -xzf "$(npm pack --silent "$SPEC")" -C files
       - name: 通し
         run: |
           here=$PWD
@@ -126,8 +120,7 @@ jobs:
           export EVAL_MATOMEZU="$here/built/$tool"
           export EVAL_MATOMEZU_COMMIT=$(git rev-parse --short=9 HEAD)
           export EVAL_ENVIRONMENTS_STATE="$here/../s"
-          export EVAL_CLAUDE="$here/ai/files/package/$EXE" EVAL_CODEX="$here/ai/files/package/$EXE"
-          bun eval/environments/updates/on-github.ts run "$ID" "$NAME" out
+          bun eval/environments/updates/on-github.ts run "$ID" out
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:

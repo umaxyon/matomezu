@@ -28,13 +28,19 @@ export function mergeRuns(a: Runs, b: Runs): Runs {
   return out
 }
 
-// GitHub で流す環境。package は npm の名前、tail は版の後ろに付く字、exe は広げた中の実行ファイル
-export const ON_GITHUB = [
-  { id: "claude-terminal-windows", os: "windows-latest", package: "@anthropic-ai/claude-code-win32-x64", tail: "", exe: "claude.exe" },
-  { id: "claude-terminal-mac", os: "macos-latest", package: "@anthropic-ai/claude-code-darwin-arm64", tail: "", exe: "claude" },
-  { id: "codex-terminal-windows", os: "windows-latest", package: "@openai/codex", tail: "-win32-x64", exe: "vendor/x86_64-pc-windows-msvc/bin/codex.exe" },
-  { id: "codex-terminal-mac", os: "macos-latest", package: "@openai/codex", tail: "-darwin-arm64", exe: "vendor/aarch64-apple-darwin/bin/codex" },
+// GitHub で流す環境。exe は、配布物を広げた中の実行ファイル（1 つのファイルで配る物は、取った物に付ける名前）
+const EXES = [
+  ["claude", "package/claude.exe", "package/claude"],
+  ["codex", "package/vendor/x86_64-pc-windows-msvc/bin/codex.exe", "package/vendor/aarch64-apple-darwin/bin/codex"],
+  ["opencode", "opencode.exe", "opencode"],
+  ["grok", "grok.exe", "grok"],
+  ["muse", "muse.exe", "muse"],
 ] as const
+export const ON_GITHUB = EXES.flatMap(([ai, windows, mac]) => [
+  { id: `${ai}-terminal-windows`, ai, os: "windows-latest", exe: windows as string },
+  { id: `${ai}-terminal-mac`, ai, os: "macos-latest", exe: mac as string },
+])
+export type OnGithub = (typeof ON_GITHUB)[number]
 
 // AI のプログラムと matomezu のつながりに関わる所。どれかが変わったら流し直す
 export const LINKED = [
@@ -50,7 +56,7 @@ export const LINKED = [
   "eval/environments/tool",
 ]
 
-export const isVersion = (v: unknown): v is string => typeof v === "string" && /^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/.test(v)
+export const isVersion = (v: unknown): v is string => typeof v === "string" && /^v?\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/.test(v)
 
 // GitHub から読んだ結果のうち、形の合う物だけ。字は AI への知らせと表に載るので、決まった形のほかは通さない
 // 先の時刻の物は、いつまでも新しい方に残るので捨てる
@@ -66,21 +72,11 @@ export function cleanRuns(got: unknown, now = Date.now()): Runs {
   return out
 }
 
-export interface Planned {
-  id: string
-  name: string // run.ts に渡す名前
-  os: string
-  spec: string // npm pack に渡す名前と版
-  version: string
-  exe: string
-}
 // 新しい版が出た・つながりに関わる所が変わった・結果が無い、のどれかの環境。all なら全部
-export function plan(report: Report, before: Runs, mark: string, all: boolean): Planned[] {
-  return ON_GITHUB.flatMap(t => {
+export function plan(report: Report, before: Runs, mark: string, all: boolean): OnGithub[] {
+  return ON_GITHUB.filter(t => {
     const version = report.found.find(f => f.id === t.id)?.version
-    if (!isVersion(version)) return []
     const had = before[t.id]
-    if (!all && had?.version === version && had.mark === mark) return []
-    return [{ id: t.id, name: t.id.replace(/-[a-z]+$/, ""), os: t.os, spec: `${t.package}@${version}${t.tail}`, version, exe: t.exe }]
+    return isVersion(version) && (all || had?.version !== version || had.mark !== mark)
   })
 }

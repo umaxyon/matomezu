@@ -1,4 +1,4 @@
-// Codex の端末版（matomezu run の中）とデスクトップ版（ChatGPT のアプリ）。WSL・Linux だけ。サインインの代わりに、設定の model_providers で偽のモデルにつなぐ
+// Codex の端末版（matomezu run の中）とデスクトップ版（ChatGPT のアプリ。WSL・Linux だけ）。サインインの代わりに、設定の model_providers で偽のモデルにつなぐ
 import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { entrance } from "../tool/place"

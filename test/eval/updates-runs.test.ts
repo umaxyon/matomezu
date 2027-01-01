@@ -42,20 +42,11 @@ test("新しい版・変わったつながり・結果の無い環境だけを�
   expect(ids(report("1.2.4"), all, "a", false)).toEqual(every)
   expect(ids(report("1.2.3"), all, "b", false)).toEqual(every)
   const { "codex-terminal-mac": _, ...rest } = all
-  expect(plan(report("1.2.3"), rest, "a", false)).toEqual([
-    {
-      id: "codex-terminal-mac",
-      name: "codex-terminal",
-      os: "macos-latest",
-      spec: "@openai/codex@1.2.3-darwin-arm64",
-      version: "1.2.3",
-      exe: "vendor/aarch64-apple-darwin/bin/codex",
-    },
-  ])
+  expect(ids(report("1.2.3"), rest, "a", false)).toEqual(["codex-terminal-mac"])
 })
 
 test("版の形でない字は、流す物にも結果にも入れない", () => {
-  expect(["1.2.3", "0.181.0-alpha.2"].every(isVersion)).toBe(true)
+  expect(["1.2.3", "v2.7.0", "1.5.5-R11585.1", "0.181.0-alpha.2"].every(isVersion)).toBe(true)
   expect(["1.2", "1.2.3; ls", "1.2.3\n", "../1.2.3", "$(ls)", undefined].some(isVersion)).toBe(false)
   expect(plan(report("1.2.3$(ls)"), {}, "a", true)).toEqual([])
 })
