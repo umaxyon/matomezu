@@ -198,8 +198,9 @@ const leftovers = () => {
     return []
   }
 }
-const again = "npm install -g matomezu@latest"
-const stop = text => {
+// 打たせるコマンドは版を名指しする（latest だと、待ち時間を決めている人には古い版が入る）
+const stop = (text, version = me.version) => {
+  const again = \`npm install -g matomezu@\${version}\`
   const left = leftovers()
   if (left.length > 0) {
     console.error("matomezu: a stopped npm install left a folder that blocks the next one. To repair it:")
@@ -213,11 +214,14 @@ try {
   bin = require.resolve(\`\${pkg}/bin/\${exe}\`)
 } catch {
   // 入った版の optionalDependencies にこの OS と CPU のパッケージが無ければ、その版にはこの OS の実行ファイルが無い（一部の OS だけで出した版か、この OS か CPU を配っていない）
-  if (pkg in (me.optionalDependencies || {}))
+  if (pkg in (me.optionalDependencies || {})) {
     console.error(\`matomezu: \${pkg} is not installed (optional dependencies were skipped, or it failed to install)\`)
-  else
-    console.error(\`matomezu: matomezu \${me.version} has no executable for \${process.platform}-\${process.arch} (\${pkg} is not in this version: it was published for other OSes only, or this OS or CPU is not supported)\`)
-  stop("install the newest version again with")
+    console.error(\`If you set a waiting time for new versions, exclude \${pkg} from it as well as matomezu.\`)
+    stop("install it again with")
+  }
+  console.error(\`matomezu: matomezu \${me.version} has no executable for \${process.platform}-\${process.arch} (\${pkg} is not in this version: it was published for other OSes only, or this OS or CPU is not supported)\`)
+  // この版を入れ直しても直らないので、名指しできない
+  stop("install the newest version again with", "latest")
 }
 // 実行ファイルのパッケージの package.json が無いか、版が本体と違えば、入れる途中で止まっている。大きさ（executableSize）が違う実行ファイルは、途中までしか無い
 let cli

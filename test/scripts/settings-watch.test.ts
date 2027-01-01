@@ -46,8 +46,8 @@ test("外す所に、利用者の設定のファイルは入らない", () => {
     ".local/share/pnpm/global/v11/pnpm-workspace.yaml",
     ".local/share/pnpm/global/v11/14d11c-1a2cbd35584-f780a5db6532dc12/pnpm-workspace.yaml",
   ]
-  for (const { tool, settings: written } of CASES)
-    for (const path of [...settings, ...Object.keys(written)])
+  for (const { tool, settings: written, later } of CASES)
+    for (const path of [...settings, ...Object.keys({ ...written, ...later })])
       for (let p = path; p !== "."; p = p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : ".")
         expect(tool.own.some(own => own.test(p))).toBe(false)
 })

@@ -23,8 +23,8 @@ import (
 	"github.com/umaxyon/matomezu/internal/npmreg"
 )
 
-// appPackage は、install.ps1 で入れる実行ファイルのパッケージ（scripts/npm-pack/manifest.ts の platformPackageName と同じ）
-const appPackage = "@matomezu/cli-win32-x64"
+// appPackage は、install.ps1 で入れる実行ファイルのパッケージ
+var appPackage = executablePackage("windows", "amd64")
 
 // appExe は、置き場の実行ファイルの名前
 const appExe = "matomezu.exe"

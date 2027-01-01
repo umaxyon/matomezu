@@ -35,10 +35,13 @@ const env = {
   ].join(":"),
 }
 mkdirSync(join(pnpmHome, "bin"), { recursive: true })
-for (const [path, text] of Object.entries(c.settings)) {
-  mkdirSync(dirname(join(home, path)), { recursive: true })
-  writeFileSync(join(home, path), text)
+const write = (settings: Record<string, string>) => {
+  for (const [path, text] of Object.entries(settings)) {
+    mkdirSync(dirname(join(home, path)), { recursive: true })
+    writeFileSync(join(home, path), text)
+  }
 }
+write(c.settings)
 
 const run = async (cmd: string[]) => {
   const p = Bun.spawn(cmd, { cwd, env, stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 60_000 })
@@ -67,7 +70,7 @@ try {
     const list = tool.list === undefined ? undefined : found.get(tool.list)
     return list === undefined ? found : found.set(tool.list as string, withoutMatomezu(list))
   }
-  const start = files()
+  let start = files()
   const compare = (when: string, ran: string) => {
     const changes = changesOf(start, files())
     if (changes.length === 0) return
@@ -82,12 +85,17 @@ try {
   const added = await must(tool.add("matomezu"))
   compare("after installing", added.all)
   await version(OLD, added.all)
+  if (c.later) {
+    write(c.later)
+    start = files()
+  }
   released.push(...waiting)
-  const updated = await run(["matomezu", "update"])
+  const updated = await run(["matomezu", "update", ...(c.noWait ? ["--no-wait"] : [])])
   compare("after matomezu update", updated.all)
   await version(c.updates ? NEW : OLD, updated.all)
-  // 更新しない場合は、道具が待ち時間のために入れなかったのでなければ、試した事にならない
-  const waited = updated.code !== 0 && /minimumReleaseAge|is out, but/.test(updated.all)
+  // 更新しない場合は、道具が待ち時間のために断ったのでなければ、試した事にならない。matomezu の出す行（流したコマンドなど）に当たらないよう、道具の断りの文だけを見る
+  const refused = /(does|do) not meet the minimumReleaseAge|blocked by minimum-release-age|with a date before/
+  const waited = updated.code !== 0 && refused.test(updated.all)
   if (c.updates ? updated.code !== 0 : !waited)
     problems.push(`matomezu update did not end as this case expects\n${updated.all}`)
   const parts = await must(["matomezu", "plugin", "remove"])

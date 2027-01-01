@@ -149,7 +149,7 @@ func TestUpdateOfAnAppGoesOnWithThePlacedExecutable(t *testing.T) {
 		return nil
 	}
 	in := installer{name: "install.ps1", app: "/app/matomezu.exe"}
-	if err := u.update(in, true, "1.0.0", false); err != nil {
+	if err := u.update(in, true, "1.0.0", false, false); err != nil {
 		t.Fatal(err)
 	}
 	if err := u.finish(in, "1.0.0", "2.0.0"); err != nil {
