@@ -60,7 +60,8 @@ const newWord = () => `${WORDS[Math.floor(Math.random() * WORDS.length)]}${Math.
 
 async function run(name: string, program: EnvProgram, real: string | undefined, rebuild: boolean, auto: boolean, record: boolean): Promise<boolean> {
   // 道具が打つときも人が打つときも、ふだんの Windows と Mac に窓を出さない
-  if (program.window && OS !== "linux") needHosted()
+  if (name.endsWith("-desktop") && OS !== "linux") needHosted()
+  if (auto && program.window && !program.window.on.includes(OS)) throw new Error(`${name} は、この OS（${OS}）で押す場所を用意していない（programs の window）`)
   // ほかの worktree が同時に流しても、実行ファイルを取り合わないように分ける
   const repo = join(import.meta.dir, "../..")
   const cache = join(STATE, ".cache", basename(repo))
@@ -95,7 +96,7 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
       ? screenOn(
           OS === "windows" ? windowsInput() : OS === "mac" ? macInput() : await xvfbInput({ PATH: "/usr/bin:/bin", HOME: place.dir, MATOMEZU_HOME: place.home }, join(place.dir, "run")),
           undefined,
-          process.env.EVAL_SHOTS ? place.dir : "",
+          place.dir,
         )
       : undefined
   const hands = !auto ? undefined : screen && program.window ? handsIn(screen, program.window) : program.hands

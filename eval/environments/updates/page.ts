@@ -2,7 +2,7 @@
 //   bun eval/environments/updates/page.ts <見張りが残した ai-updates.json>   HTML を標準出力に出す
 import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { type Step, STEPS } from "../tool/steps"
+import { named } from "../tool/steps"
 import type { Found, Report } from "./check"
 import { localRuns, mergeRuns, type Runs } from "./runs"
 
@@ -34,12 +34,10 @@ th{background:#f3f4f6}.n{width:84px}.g{background:#dff3e3}.b{background:#dbeafe}
 
 const esc = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)
 
-const names = (steps: Step[]) => steps.map(s => `「${STEPS[s].replace(/^\d /, "")}」`).join("")
-
 function cell(f: Found | undefined, checked: string | undefined, run: Runs[string] | undefined): string {
   if (!f) return '<td class="s">対象外</td>'
   const lines = [f.version ?? "版が読めない"]
-  const failed = names(run?.failed ?? [])
+  const failed = named(run?.failed ?? [])
   const ranNow = run !== undefined && run.version === bare(f.version)
   let color = "b"
   if (f.state === "missing") {
@@ -57,7 +55,7 @@ function cell(f: Found | undefined, checked: string | undefined, run: Runs[strin
     color = "y"
     lines.push("版だけ分かる")
   }
-  if (run) lines.push(`通し: ${ranNow ? "" : `${run.version} で`}${failed ? `${failed}が不合格` : run.unsupported?.length ? "ほかは合格" : "全部合格"}${run.unsupported?.length ? `、${names(run.unsupported)}は未対応` : ""}`)
+  if (run) lines.push(`通し: ${ranNow ? "" : `${run.version} で`}${failed ? `${failed}が不合格` : run.unsupported?.length ? "ほかは合格" : "全部合格"}${run.unsupported?.length ? `、${named(run.unsupported)}は未対応` : ""}`)
   if (f.ui === "desktop") lines.push(checked === undefined ? "人: 記録なし" : `人: ${checked}`)
   return `<td class="${color}">${lines.map(esc).join("<br>")}</td>`
 }

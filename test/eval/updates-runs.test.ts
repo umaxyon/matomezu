@@ -4,6 +4,7 @@ import type { Found } from "../../eval/environments/updates/check"
 import {
   cleanRuns,
   isVersion,
+  keeps,
   LINKED,
   mergeRuns,
   ON_GITHUB,
@@ -84,4 +85,17 @@ test("未対応の段は、決まった字だけを残す", () => {
   expect(clean({ [id]: run({ unsupported: ["clear"], works: [] }) })).toEqual({ [id]: run({ unsupported: ["clear"] }) })
   expect(clean({ [id]: { ...run(), unsupported: ["ほかの字"] } })).toEqual({})
   expect(clean({ [id]: { ...run(), works: "clear" } })).toEqual({})
+})
+
+test("GitHub に残す物は、合格の回は表と返事が出た所の画面だけ。不合格の回は、窓の写しと記録も", () => {
+  const always = ["result.md", "window.png", "screen-permit-asked.txt"]
+  const fell = [
+    "window-1.png",
+    "window-permit.png",
+    "window-step-03-click-453-361.png",
+    "app-1798905345453.log",
+    "resident.log",
+  ]
+  expect([...always, ...fell, "model.jsonl"].filter(f => keeps(f, false))).toEqual(always)
+  expect([...always, ...fell, "model.jsonl"].filter(f => keeps(f, true))).toEqual([...always, ...fell])
 })

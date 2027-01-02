@@ -145,6 +145,7 @@ export const opencodeDesktop: EnvProgram = {
     "プロジェクトのフォルダを選ぶ画面は開かない（WSLg が固まることがある）",
   ],
   window: {
+    on: ["linux", "windows", "mac"],
     title: "OpenCode",
     exe: desktop,
     opened: async (s, _, again) => {

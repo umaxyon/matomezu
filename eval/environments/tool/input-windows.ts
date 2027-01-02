@@ -3,7 +3,7 @@ import { dlopen, FFIType, ptr } from "bun:ffi"
 import { writeFileSync } from "node:fs"
 import { deflateSync } from "node:zlib"
 import { needHosted } from "./hosted"
-import type { Input, Key, Picture } from "./input"
+import { HEIGHT, type Input, type Key, type Picture, WIDTH } from "./input"
 
 const { i32, u32, u64, pointer } = FFIType
 const load = () => ({
@@ -34,17 +34,13 @@ const load = () => ({
 const ALT = 0x12
 const HELD = [0x11, 0x10] // Ctrl・Shift
 const F4 = 0x73
-const KEYS: Record<Key, number> = { enter: 0x0d, escape: 0x1b, tab: 0x09, down: 0x28, end: 0x23 }
-const EXTENDED = [0x28, 0x23]
-// WSL の画面（xvfb.ts）と同じ大きさ。同じ場所を押せる
-const WIDTH = 1280
-const HEIGHT = 850
+const KEYS: Record<Key, number> = { enter: 0x0d, escape: 0x1b }
 const UP = 2
 const UNICODE = 4
 const SIZE = 40 // INPUT（x64）
 
 // 32 ビットの色（BGRA、上から下へ）を png にする
-export function png(w: number, h: number, bgra: Uint8Array): Buffer {
+function png(w: number, h: number, bgra: Uint8Array): Buffer {
   const rows = Buffer.alloc((w * 3 + 1) * h)
   for (let y = 0, o = 0; y < h; y++) {
     rows[o++] = 0
@@ -94,8 +90,7 @@ export function windowsInput(): Input {
   }
   // 順に押し、逆の順に離す
   const press = async (...keys: number[]) => {
-    const flag = (k: number) => (EXTENDED.includes(k) ? 1 : 0)
-    send([...keys.map(k => key(k, 0, flag(k))), ...[...keys].reverse().map(k => key(k, 0, flag(k) | UP))])
+    send([...keys.map(k => key(k, 0, 0)), ...[...keys].reverse().map(k => key(k, 0, UP))])
     await Bun.sleep(150)
   }
   const size = () => ({ w: user.GetSystemMetrics(0), h: user.GetSystemMetrics(1) })
