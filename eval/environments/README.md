@@ -123,13 +123,13 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # コミット
 
 ### GitHub での通し
 
-`.github/workflows/ai-runs.yml` が、Claude Code・Codex・OpenCode・Grok Build・Muse Code の端末版を、GitHub の標準の Windows と Mac の機械（Mac の Muse Code を除く）で `--auto` で流す。見回りが終わるたびに `updates/runs.ts` の `plan` が、新しい版が出た・つながりに関わる所（`LINKED`）が変わった・結果が無い、のどれかの環境だけを選ぶ。GitHub の画面から手で始めたら、全部を流す。
+`.github/workflows/ai-runs.yml` が、Claude Code・Codex・OpenCode・Grok Build・Muse Code の端末版を、GitHub の標準の Windows と Mac の機械で `--auto` で流す。見回りが終わるたびに `updates/runs.ts` の `plan` が、新しい版が出た・つながりに関わる所（`LINKED`）が変わった・結果が無い、のどれかの環境だけを選ぶ。GitHub の画面から手で始めたら、全部を流す。
 
 - 秘密もサインインも使わない。偽のモデルにつなぐ。配布物は、見回りと同じ公式の配布元（`updates/targets.ts` の `release`）から流すたびに取り、残さない。リポジトリは公開なので、残した物は誰でも見られる: 残すのは、合否（90 日）、段の表と画面の字、デスクトップ版の返事が出た所の窓の写し 1 枚（`window.png`）、不合格の回の試しの常駐の記録と窓の写し（14 日）、作った `matomezu` と前の合否の写し（次のジョブに渡すための 1 日）だけ
 - 不合格なら同じ回で 1 度だけ流し直し、2 度目の結果を残す。不合格でもワークフローは成功で終わる。失敗で終わるのは、道具が動かず結果が無いときと、起動した物を止めきれなかったときで、その環境は次の日にまた流れる
 - 手元の見張り（`scripts/ai-updates.ts`）が読み、表の「通し」に出す。手元の `--record` の結果とは、環境ごとに新しい方を採る。不合格と、新しい版が出て 3 日たっても結果が無い事は、main_manager に 1 回だけ知らせる
 - 道具の合格だけでは、公式サイトの表の ✓ を付けない（窓の文字の見た目を人が見ていない）
-- Windows の Muse Code は、始めに Windows のアカウントを作る許可を求めるので、コマンドと書き込みごと切って流す（`programs/muse.ts`）。閉じ込めの動きは確かめない。Mac の Muse Code には、知らせが届かないので流さない（M-1012）
+- Windows の Muse Code は、始めに Windows のアカウントを作る許可を求めるので、コマンドと書き込みごと切って流す（`programs/muse.ts`）。閉じ込めの動きは確かめない。
 - デスクトップ版にも試しのホームを渡す。配布物がインストーラだけの物（Windows の exe）は、画面を出さずにインストーラを動かし、結果に「アプリの入れ方」として出す
 - デスクトップ版の押す場所は、窓の大きさと場所を揃えたうえで、画面の点で決めてある（`programs/` の `window`）。アプリの見た目が変わると落ちるので、窓の写しを見て直す
 - Mac の機械は、混むと 15 分で割り当てられずに取り消され、結果が出ない
