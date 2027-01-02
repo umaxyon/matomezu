@@ -70,10 +70,11 @@ export function useFollowOpened({
     if (stage === NO_STAGE || openedKey === undefined || openedToReveal === NO_BOOK_SCREEN) return
     const before = followed.current.get(stage)
     const { window } = read()
-    const live = [...followed.current].filter(([id]) => stageIn(window, id) !== undefined)
-    followed.current = new Map([...live, [stage, openedKey]])
+    const others = [...followed.current].filter(([id]) => id !== stage && stageIn(window, id) !== undefined)
     const now = readUnfolded()
     const next = revealedOf(read().folders, openedToReveal, libraryShown, now)
+    // 行が書庫に無い物（ゴミ箱の中など）は追っていないので、覚えない
+    followed.current = new Map(next === undefined ? others : [...others, [stage, openedKey]])
     if (next === undefined) return
     if (openedKey !== before && next.unfolded !== now) setUnfolded([...next.unfolded])
     setFollowedRow({ id: next.row })

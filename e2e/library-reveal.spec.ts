@@ -172,7 +172,7 @@ test("システムフォルダの中のブックを出したまま読み直す�
   await expect(opensPage).toBeInViewport()
 })
 
-test("ツリーで閉じたフォルダは、別のブックを開いて書庫に戻っても閉じたまま。初めて開いたブックの行までは開く", async ({
+test("ツリーで閉じたフォルダは、別のブックを開いて書庫に戻っても閉じたまま。新しく開いたブックの行までは開く", async ({
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
@@ -222,7 +222,9 @@ test("ツリーで閉じたフォルダは、別のブックを開いて書庫�
   await backToLibrary()
   await expect(book).toHaveCount(0)
 
-  // b2 を開いたまま書庫に戻ると、b2 の中は出る
+  // 一覧で選んだままの b2 をツリーで閉じてから、新しく開いて書庫に戻ると、b2 の中が出る（選んでいる行は変わらないので、開いた物を追って開く）
+  await tree.locator('[data-library-row="b2"]').locator("xpath=preceding-sibling::button[1]").click()
+  await expect(otherPage).toHaveCount(0)
   await openOther()
   await leaveOpen()
   await expect(otherPage).toBeVisible()
