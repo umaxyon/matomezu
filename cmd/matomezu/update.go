@@ -19,7 +19,6 @@ import (
 
 	"github.com/Masterminds/semver/v3"
 
-	"github.com/umaxyon/matomezu/internal/browser"
 	"github.com/umaxyon/matomezu/internal/home"
 	"github.com/umaxyon/matomezu/internal/npmreg"
 )
@@ -525,36 +524,6 @@ func (u updater) versions(app string) []foundMatomezu {
 	}
 	if len(seen) < 2 {
 		return nil
-	}
-	return found
-}
-
-// findAllOnPath は、PATH の各フォルダにある名前 name の実行ファイル（PATH の順。同じ実体は 1 つに）。
-// WSL では、Windows のドライブ（/mnt/ の下）の物は数えない（Windows の AI のプログラムが使う、別の OS の matomezu）
-func findAllOnPath(name string) []string {
-	var found []string
-	seen := map[string]bool{}
-	wsl := browser.OnWSL()
-	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
-		if dir == "" {
-			continue
-		}
-		path, err := exec.LookPath(filepath.Join(dir, name))
-		if err != nil {
-			continue
-		}
-		real := path
-		if r, err := filepath.EvalSymlinks(path); err == nil {
-			real = r
-		}
-		if wsl && strings.HasPrefix(real, "/mnt/") {
-			continue
-		}
-		if seen[real] {
-			continue
-		}
-		seen[real] = true
-		found = append(found, path)
 	}
 	return found
 }

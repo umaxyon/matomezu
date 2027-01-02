@@ -12,9 +12,8 @@ import (
 	"github.com/umaxyon/matomezu/internal/home"
 )
 
-// pluginRecord は、記録の中身（exists は、記録のファイルがあるか）
+// pluginRecord は、記録の中身
 type pluginRecord struct {
-	exists bool
 	// Known は、aiTarget の name の並び。この版の知らない名前も残す
 	Known []string `json:"known"`
 }
@@ -34,12 +33,12 @@ func pluginRecordOf(h *home.Home) (pluginRecord, error) {
 	if errors.Is(err, fs.ErrNotExist) {
 		return pluginRecord{}, nil
 	}
-	r := pluginRecord{exists: true}
+	var r pluginRecord
 	if err == nil {
 		err = json.Unmarshal(b, &r)
 	}
 	if err != nil {
-		err = fmt.Errorf("the list of the AI programs matomezu was added to or removed from could not be read: %w. Delete %s, then run `matomezu plugin install`", err, h.ClientPluginsPath())
+		err = fmt.Errorf("the list of the AI programs matomezu was added to or removed from could not be read: %w. Delete %s", err, h.ClientPluginsPath())
 	}
 	return r, err
 }
@@ -60,7 +59,7 @@ func recordPlugins(names ...string) error {
 			r.Known = append(r.Known, n)
 		}
 	}
-	if r.exists && len(r.Known) == had {
+	if len(r.Known) == had {
 		return nil
 	}
 	b, err := json.Marshal(r)

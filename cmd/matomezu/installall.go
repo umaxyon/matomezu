@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 )
 
@@ -100,44 +101,41 @@ func installAll(updating bool) error {
 }
 
 func (a allInstaller) run() error {
-	record, err := a.recorded()
-	if err != nil {
+	record, unreadable := a.recorded()
+	if unreadable != nil {
+		unreadable = fmt.Errorf("%w, then run `matomezu plugin install` again", unreadable)
 		if !a.updating {
-			return err
+			return unreadable
 		}
-	}
-	// 記録を読めない更新では、外した AI に入れてしまわないよう、入っている物だけを新しくし、記録も書かない
-	unknown := err != nil
-	var failures []error
-	if unknown {
-		failures = append(failures, err)
+		// 記録を読めない更新では、外した AI に入れてしまわないよう、全部を記録に在る物とみて、入っている物だけを新しくし、記録も書かない
+		known := pluginRecord{}
+		for _, t := range a.targets {
+			known.Known = append(known.Known, t.name)
+		}
+		a.recorded = func() (pluginRecord, error) { return known, nil }
 		a.record = func(...string) error { return nil }
+		record = known
 	}
 
-	type planned struct {
-		aiTarget
-		step installStep
-		err  error
-	}
-	var plan []planned
+	// ここで見るのは、見つけた AI を初めに伝えるため。する事は、入れる番が来てから鍵の中で決め直す
+	var plan []aiTarget
 	var found, added, later []string
 	for _, t := range a.targets {
-		s, err := t.sight()
-		step := stepFor(s, unknown || record.has(t.name), t.later, a.updating)
-		switch step {
-		case stepNothing:
-			if s != sightNoAI {
-				found = append(found, t.title)
-			}
-			continue
-		case stepLater:
+		s, _ := t.sight()
+		step := stepFor(s, record.has(t.name), t.later, a.updating)
+		if step == stepLater {
 			later = append(later, t.title)
 			continue
-		case stepAdd:
+		}
+		if s != sightNoAI {
+			found = append(found, t.title)
+		}
+		if step == stepAdd {
 			added = append(added, t.title)
 		}
-		found = append(found, t.title)
-		plan = append(plan, planned{aiTarget: t, step: step, err: err})
+		if step != stepNothing {
+			plan = append(plan, t)
+		}
 	}
 
 	if !a.updating {
@@ -148,43 +146,61 @@ func (a allInstaller) run() error {
 		fmt.Fprintf(a.out, "Found: %s\n", strings.Join(found, ", "))
 		a.tellLater(later)
 	} else if len(added) > 0 {
-		fmt.Fprintf(a.out, "New on this computer: %s\n", strings.Join(added, ", "))
-		// 記録の無い前の版で外した AI は見分けられず、ここで一度だけ戻る
-		if !record.exists {
-			fmt.Fprintln(a.out, "matomezu is now added to every AI it finds, also to one you removed it from before. To remove it again: matomezu plugin remove <AI>")
-		}
+		// 記録の無い前の版で外した AI も、ここで戻ることがある
+		fmt.Fprintf(a.out, "New on this computer: %s\nmatomezu is added to every AI it finds. To remove it from one: matomezu plugin remove <AI>\n", strings.Join(added, ", "))
 	}
 
 	var rows []installRow
-	for _, p := range plan {
-		if !a.updating || p.step == stepAdd {
+	var failed []string
+	for _, t := range plan {
+		if !a.updating || slices.Contains(added, t.title) {
 			fmt.Fprintln(a.out)
 		}
-		row := installRow{title: p.title, state: "installed"}
-		switch p.step {
-		case stepDisabled:
-			row.state, row.next = "disabled", "To use it: matomezu plugin enable "+p.typed
-			p.err = a.locked(func() error { return a.record(p.name) })
-		case stepUnread:
-			p.err = fmt.Errorf("could not tell whether matomezu is in it: %w", p.err)
-		default:
-			p.err = a.locked(func() error {
-				return recordPut(p.name, p.step == stepRefresh, p.put(a.updating && p.step == stepRefresh), a.canAsk, a.record)
-			})
-		}
+		step, err := a.putOne(t)
+		row := installRow{title: t.title, state: rowInstalled}
 		switch {
-		case wasNotAllowed(p.err):
-			fmt.Fprintf(a.out, "%s: skipped\n", p.title)
-			row.state, row.next = "skipped", "To add it: matomezu plugin install "+p.typed
-		case p.err != nil:
-			fmt.Fprintf(a.out, "%s: failed: %v\n", p.title, p.err)
-			row.state, row.next = "failed", "Try again: matomezu plugin install "+p.typed
-			failures = append(failures, fmt.Errorf("the plugin for %s: %w", p.title, p.err))
+		case wasNotAllowed(err):
+			fmt.Fprintf(a.out, "%s: skipped\n", t.title)
+			row.state, row.next = rowSkipped, "To add it: matomezu plugin install "+t.typed
+		case err != nil:
+			fmt.Fprintf(a.out, "%s: failed: %v\n", t.title, err)
+			row.state, row.next = rowFailed, "Try again: matomezu plugin install "+t.typed
+			failed = append(failed, t.title)
+		case step == stepDisabled:
+			row.state, row.next = rowDisabled, "To use it: matomezu plugin enable "+t.typed
+		case step == stepNothing:
+			continue
 		}
 		rows = append(rows, row)
 	}
 	a.tellRows(rows)
-	return errors.Join(failures...)
+	if len(failed) > 0 {
+		return errors.Join(unreadable, fmt.Errorf("matomezu could not be installed in: %s (see above)", strings.Join(failed, ", ")))
+	}
+	return unreadable
+}
+
+// putOne は、入れる先 t にする事を鍵の中で決めて行い、記録に残す（ほかの AI の番や問いの間に、別の端末が外したり入れたりする）
+func (a allInstaller) putOne(t aiTarget) (step installStep, err error) {
+	err = a.locked(func() error {
+		record, err := a.recorded()
+		if err != nil {
+			return err
+		}
+		s, err := t.sight()
+		step = stepFor(s, record.has(t.name), t.later, a.updating)
+		switch step {
+		case stepRefresh, stepAdd:
+			had := step == stepRefresh
+			return recordPut(t.name, had, t.put(a.updating && had), a.canAsk, a.record)
+		case stepDisabled:
+			return a.record(t.name)
+		case stepUnread:
+			return fmt.Errorf("could not tell whether matomezu is in it: %w", err)
+		}
+		return nil
+	})
+	return step, err
 }
 
 func (a allInstaller) tellLater(titles []string) {
@@ -193,15 +209,29 @@ func (a allInstaller) tellLater(titles []string) {
 	}
 }
 
+// rowState は、最後に出す結果の言葉
+type rowState string
+
+const (
+	rowInstalled rowState = "installed"
+	rowSkipped   rowState = "skipped"
+	rowFailed    rowState = "failed"
+	rowDisabled  rowState = "disabled"
+)
+
 // installRow は、最後に出す、入れる先 1 つの結果（next は利用者が次に打つ物。無ければ空）
-type installRow struct{ title, state, next string }
+type installRow struct {
+	title string
+	state rowState
+	next  string
+}
 
 // tellRows は結果を並べる。update では、利用者がする事のある物だけ
 func (a allInstaller) tellRows(rows []installRow) {
 	wide, installed := 0, false
 	var shown []installRow
 	for _, r := range rows {
-		installed = installed || r.state == "installed"
+		installed = installed || r.state == rowInstalled
 		if a.updating && r.next == "" {
 			continue
 		}
@@ -251,6 +281,7 @@ func programTarget(c aiClient) aiTarget {
 	t := aiTarget{name: c.name, title: c.title, typed: c.typed, later: c.later}
 	if c.parts != nil {
 		t.sight = func() (partSight, error) { return c.parts.sight(findProgram, c.command()) }
+		// 部品を入れる道は 1 つで、訊く設定も無いので、新しくするときも同じ
 		t.put = func(bool) error { return c.parts.put(c) }
 		return t
 	}

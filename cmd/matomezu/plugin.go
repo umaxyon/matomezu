@@ -157,7 +157,7 @@ type aiPlugin struct {
 	trust func(executable, bundle string, updating bool) string
 	// hooksStopped は、AI のプログラム executable が、更新で変わったか増えた部品のフックを、利用者が承認するまで止めているか（known は、読めたか。止めることの無い AI のプログラムなら nil）
 	hooksStopped func(executable string) (stopped, known bool)
-	// installNote は、AI のプログラム executable にプラグインを入れたあと（入っていたときも）、要る設定を利用者に訊いて書き、利用者に伝える文を返す（無ければ空。nil なら何もしない）
+	// installNote は、AI のプログラム executable にプラグインを入れたあと（入っていたときも）、要る設定を利用者に訊いて書き、利用者に伝える文を返す（頭に AI の名前を付けて出すので、文には入れない。無ければ空。nil なら何もしない）
 	installNote func(executable string) string
 	// files は、AI のプログラムのコマンドが無いときに、プラグインのファイルを matomezu が自分で出し入れする物（できない AI のプログラムなら nil）
 	files *pluginFiles
@@ -235,10 +235,7 @@ func (p aiPlugin) note(a pluginAccess) {
 		return
 	}
 	if text := p.installNote(a.executable); text != "" {
-		if title := p.title(a); !strings.HasPrefix(text, title+" ") {
-			text = title + ": " + text
-		}
-		fmt.Println(text)
+		fmt.Printf("%s: %s\n", p.title(a), text)
 	}
 }
 

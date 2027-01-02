@@ -19,10 +19,10 @@ const allowPrefix = "mcp(" + ServerName + "/"
 const AllowAsk = "Antigravity (the CLI and the desktop app) asks before each call of a matomezu tool. Let it call matomezu's tools without asking (this adds them to the allowed tools in %s)? [Y/n] "
 
 // AllowedText は、許可を書いたこと
-const AllowedText = "Antigravity calls matomezu's tools without asking now."
+const AllowedText = "matomezu's tools are called without asking now."
 
 // AllowFixText は、書かなかったときの直し方
-const AllowFixText = "Antigravity asks before each call of a matomezu tool: choose \"always allow\" there, or run matomezu plugin install antigravity again in a terminal."
+const AllowFixText = "it asks before each call of a matomezu tool. Choose \"always allow\" there, or run matomezu plugin install antigravity again in a terminal."
 
 // AllowsRemovedText は、許可を消したこと（消した設定のパスを入れる）
 const AllowsRemovedText = "removed the permission to call matomezu's tools without asking from %s"

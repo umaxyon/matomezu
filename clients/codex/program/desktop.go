@@ -1,7 +1,7 @@
 package program
 
 // Codex のデスクトップアプリだけを入れた人には PATH に codex が無い。アプリは自分の使う codex を持っていて、それも CODEX_HOME（~/.codex）のプラグインを読み書きするので、matomezu はそれでプラグインを入れる。
-// 置き場は OpenAI が公に決めた物ではない（Windows は持っている codex が 0.167.0-alpha.3.2、macOS は ChatGPT.app 26.1218 で確かめた）
+// 置き場は OpenAI が公に決めた物ではない（Windows は持っている codex が 0.167.0-alpha.3.2、macOS は ChatGPT.app 26.1218 で置き場だけを確かめた）
 
 import (
 	"os"

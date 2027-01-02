@@ -20,14 +20,45 @@ func findProgram(name string) (string, error) {
 
 // lookOwnPath は、PATH から、この OS のプログラム name を探す。WSL の PATH には Windows のフォルダも並ぶが、そこの物は Windows の側の設定を読み書きするので使わない
 func lookOwnPath(name string) (string, error) {
-	path, err := exec.LookPath(name)
-	if err != nil || !browser.OnWSL() {
-		return path, err
+	if !browser.OnWSL() {
+		return exec.LookPath(name)
 	}
 	if own := findAllOnPath(name); len(own) > 0 {
 		return own[0], nil
 	}
 	return "", &exec.Error{Name: name, Err: exec.ErrNotFound}
+}
+
+// findAllOnPath は、PATH の各フォルダにある名前 name の実行ファイル（PATH の順。同じ実体は 1 つに）。
+// WSL では、Windows のドライブ（/mnt/ の下）の物は数えない（Windows の AI のプログラムが使う、別の OS の matomezu）
+func findAllOnPath(name string) []string {
+	wsl := browser.OnWSL()
+	return findOnPath(name, func(real string) bool { return wsl && strings.HasPrefix(real, "/mnt/") })
+}
+
+// findOnPath は、findAllOnPath のうち、実体の場所が skip の物を除く所
+func findOnPath(name string, skip func(real string) bool) []string {
+	var found []string
+	seen := map[string]bool{}
+	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
+		if dir == "" {
+			continue
+		}
+		path, err := exec.LookPath(filepath.Join(dir, name))
+		if err != nil {
+			continue
+		}
+		real := path
+		if r, err := filepath.EvalSymlinks(path); err == nil {
+			real = r
+		}
+		if seen[real] || skip(real) {
+			continue
+		}
+		seen[real] = true
+		found = append(found, path)
+	}
+	return found
 }
 
 // appCLI は、利用者に見せる名前 title のデスクトップアプリが持つ CLI。roots は置き場（ホームフォルダと %LOCALAPPDATA% から）、find は置き場の CLI（無ければ空）、missing は無いときの断り、restart は入れたあとに伝える文

@@ -3,9 +3,11 @@ package main
 import (
 	"bytes"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -88,7 +90,7 @@ func TestInstallAllGoesOnAfterAFailure(t *testing.T) {
 		fakeAI{name: "f", sight: sightMissing, later: true},
 		fakeAI{name: "g", sight: sightNoAI},
 	)
-	if err == nil || !strings.Contains(err.Error(), "no network") || strings.Contains(err.Error(), "for C") {
+	if err == nil || !strings.HasSuffix(err.Error(), "installed in: B (see above)") {
 		t.Errorf("err = %v", err)
 	}
 	if want := []string{"a", "b", "c", "e"}; !slices.Equal(put, want) {
@@ -135,7 +137,7 @@ func TestInstallAllFailsWhenNoAIIsFound(t *testing.T) {
 }
 
 func TestUpdateAddsOnlyNewAIs(t *testing.T) {
-	put, known, out, err := fakeInstall(true, true, pluginRecord{exists: true, Known: []string{"removed", "old"}}, nil,
+	put, known, out, err := fakeInstall(true, true, pluginRecord{Known: []string{"removed", "old"}}, nil,
 		fakeAI{name: "old", sight: sightIn},
 		fakeAI{name: "unrecorded", sight: sightIn},
 		fakeAI{name: "removed", sight: sightMissing},
@@ -151,22 +153,91 @@ func TestUpdateAddsOnlyNewAIs(t *testing.T) {
 	if want := []string{"old", "unrecorded", "new"}; !slices.Equal(known, want) {
 		t.Errorf("recorded %v, want %v", known, want)
 	}
-	if !strings.HasPrefix(out, "New on this computer: NEW\n") || strings.Contains(out, "LATER") || strings.Contains(out, "Result") || strings.Contains(out, "To remove it again") {
+	if !strings.HasPrefix(out, "New on this computer: NEW\n") || !strings.Contains(out, "To remove it from one: matomezu plugin remove") || strings.Contains(out, "LATER") || strings.Contains(out, "Result") {
 		t.Errorf("out = %s", out)
 	}
 }
 
-// 記録の無い前の版からの更新では、外し方を添える
-func TestUpdateFromAVersionWithoutTheRecord(t *testing.T) {
-	_, _, out, _ := fakeInstall(true, true, pluginRecord{}, nil, fakeAI{name: "new", sight: sightMissing})
-	if !strings.Contains(out, "To remove it again: matomezu plugin remove") {
-		t.Errorf("out = %s", out)
+// ほかの AI の番の間に別の端末が外した物には、入れ直さない
+func TestUpdateDecidesAgainInTheLock(t *testing.T) {
+	sight, record := sightIn, pluginRecord{}
+	var put []string
+	a := allInstaller{
+		out: io.Discard, updating: true, canAsk: func() bool { return true },
+		locked:   func(run func() error) error { return run() },
+		recorded: func() (pluginRecord, error) { return record, nil },
+		record:   func(...string) error { return nil },
+		targets: []aiTarget{
+			{name: "first", sight: func() (partSight, error) { return sightIn, nil }, put: func(bool) error {
+				put = append(put, "first")
+				sight, record = sightMissing, pluginRecord{Known: []string{"second"}}
+				return nil
+			}},
+			{name: "second", sight: func() (partSight, error) { return sight, nil }, put: func(bool) error {
+				put = append(put, "second")
+				return nil
+			}},
+		},
+	}
+	if err := a.run(); err != nil || !slices.Equal(put, []string{"first"}) {
+		t.Errorf("put %v, err %v", put, err)
+	}
+}
+
+// 名前を付けた install は、片方を断っても、もう片方に入れる。1 つも無ければ、無い訳を返す
+func TestPutFound(t *testing.T) {
+	missing := errors.New("grok was not found")
+	target := func(name string, s partSight) aiTarget {
+		return aiTarget{name: name, sight: func() (partSight, error) { return s, nil }, put: func(bool) error { return missing }}
+	}
+	for _, c := range []struct {
+		name          string
+		terminal, app partSight
+		want          []string
+	}{
+		{"both", sightMissing, sightMissing, []string{"terminal", "app"}},
+		{"only the app", sightNoAI, sightMissing, []string{"app"}},
+		{"nothing", sightNoAI, sightNoAI, nil},
+	} {
+		var put []string
+		err := putFound([]aiTarget{target("terminal", c.terminal), target("app", c.app)}, func(t aiTarget, _ partSight) error {
+			put = append(put, t.name)
+			if t.name == "terminal" {
+				return notAllowed{errors.New("no")}
+			}
+			return nil
+		})
+		if !slices.Equal(put, c.want) || errors.Is(err, missing) != (c.want == nil) {
+			t.Errorf("%s: put %v, err %v", c.name, put, err)
+		}
+	}
+}
+
+func TestFindOnPathSkipsOtherOS(t *testing.T) {
+	windows, linux := t.TempDir(), t.TempDir()
+	name := "ai"
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	for _, dir := range []string{windows, linux} {
+		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", windows+string(os.PathListSeparator)+linux)
+	skipped, err := filepath.EvalSymlinks(windows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := findOnPath("ai", func(real string) bool { return strings.HasPrefix(real, skipped) })
+	if len(got) != 1 || filepath.Dir(got[0]) != linux {
+		t.Errorf("found %v, want the one in %s", got, linux)
 	}
 }
 
 // 画面からの更新では訊けない。入れずに続け、記録もしない（端末からの update が訊く）。前から入っている物は、新しくできなくても記録する
 func TestUpdateWithoutATerminal(t *testing.T) {
-	put, known, _, err := fakeInstall(true, false, pluginRecord{exists: true}, nil,
+	put, known, _, err := fakeInstall(true, false, pluginRecord{}, nil,
 		fakeAI{name: "asks", sight: sightMissing, err: notAllowed{errors.New("cannot ask")}},
 		fakeAI{name: "old", sight: sightIn, err: errors.New("locked")},
 	)
@@ -177,15 +248,15 @@ func TestUpdateWithoutATerminal(t *testing.T) {
 
 // 記録か、入っているかを読めなければ、外した物に入れてしまわないよう足さず、失敗に数える
 func TestUpdateAddsNothingItCannotTell(t *testing.T) {
-	put, _, _, err := fakeInstall(true, true, pluginRecord{exists: true}, errors.New("broken"),
+	put, _, _, err := fakeInstall(true, true, pluginRecord{}, errors.New("broken"),
 		fakeAI{name: "old", sight: sightIn}, fakeAI{name: "new", sight: sightMissing})
 	if err == nil || !slices.Equal(put, []string{"old+"}) {
 		t.Errorf("broken record: put %v, err %v", put, err)
 	}
-	if _, known, out, _ := fakeInstall(true, true, pluginRecord{exists: true}, errors.New("broken"), fakeAI{name: "old", sight: sightIn}); len(known) != 0 || strings.Contains(out, "failed") {
+	if _, known, out, _ := fakeInstall(true, true, pluginRecord{}, errors.New("broken"), fakeAI{name: "old", sight: sightIn}); len(known) != 0 || strings.Contains(out, "failed") {
 		t.Errorf("broken record: recorded %v, out %s", known, out)
 	}
-	put, known, _, err := fakeInstall(true, true, pluginRecord{exists: true}, nil, fakeAI{name: "a", sight: sightUnread})
+	put, known, _, err := fakeInstall(true, true, pluginRecord{}, nil, fakeAI{name: "a", sight: sightUnread})
 	if err == nil || len(put)+len(known) != 0 {
 		t.Errorf("unread: put %v, recorded %v, err %v", put, known, err)
 	}
@@ -194,7 +265,7 @@ func TestUpdateAddsNothingItCannotTell(t *testing.T) {
 func TestRecordPlugins(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("MATOMEZU_HOME", dir)
-	if r, err := readPluginRecord(); err != nil || r.exists {
+	if r, err := readPluginRecord(); err != nil || len(r.Known) != 0 {
 		t.Fatalf("before: %+v, %v", r, err)
 	}
 	// 新しい版が書いた、知らない名前も残す
