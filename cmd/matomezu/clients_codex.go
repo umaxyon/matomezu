@@ -485,16 +485,18 @@ func (codexModelCmd) Run() error {
 }
 
 // codexRun は、matomezu run codex の事情
-var codexRun = &ptyProgram{
-	check:       codexprogram.PrepareRun,
-	command:     codexprogram.RunCommand,
-	watch:       codexprogram.WatchArgs,
-	reopened:    codexReopened,
-	clears:      codexprogram.ClearCommands,
-	keeps:       codexprogram.KeepCommands,
-	promptShown: codexprogram.PromptShown,
-	newline:     ptyrun.Newline(codexprogram.RunNewline),
-	notice:      func(body string) ptyrun.Event { return ptyrun.Event(codexprogram.NoticeEvent(body)) },
+var codexRun = &aiRun{
+	check:   codexprogram.PrepareRun,
+	command: codexprogram.RunCommand,
+	pty: &ptyProgram{
+		watch:       codexprogram.WatchArgs,
+		reopened:    codexReopened,
+		clears:      codexprogram.ClearCommands,
+		keeps:       codexprogram.KeepCommands,
+		promptShown: codexprogram.PromptShown,
+		newline:     ptyrun.Newline(codexprogram.RunNewline),
+		notice:      func(body string) ptyrun.Event { return ptyrun.Event(codexprogram.NoticeEvent(body)) },
+	},
 }
 
 type deliverCodexCmd struct {

@@ -110,6 +110,10 @@ export const PARTICIPANT_MESSAGES = defineMessages({
     en: "In a terminal in the folder you work in, open {name} with this command",
     ja: "作業するフォルダの端末で、{name} をこのコマンドで開きます",
   },
+  "In the desktop app, open a new conversation in the app": {
+    en: "In the desktop app, open a new conversation in the app",
+    ja: "デスクトップ版は、アプリで新しい会話を開きます",
+  },
   "Ask the {name} you opened this": { en: "Ask the {name} you opened this", ja: "開いた {name} に、こう頼みます" },
   "Join matomezu": { en: "Join matomezu", ja: "matomezu に参加して" },
   "Accept the join request that arrives on this screen": {

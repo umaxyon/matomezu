@@ -791,6 +791,8 @@ export const VI_BASE = {
     "Mở phiên mới trong chương trình AI và nhờ như sau",
   "@matomezu/base:In a terminal in the folder you work in, open {name} with this command":
     "Trong terminal ở thư mục làm việc, mở {name} bằng lệnh này",
+  "@matomezu/base:In the desktop app, open a new conversation in the app":
+    "Với bản máy tính, hãy mở cuộc trò chuyện mới trong ứng dụng",
   "@matomezu/base:Ask the {name} you opened this": "Nhờ {name} bạn vừa mở như sau",
   "@matomezu/base:Join matomezu": "Tham gia matomezu",
   "@matomezu/base:Accept the join request that arrives on this screen":
