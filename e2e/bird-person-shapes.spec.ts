@@ -43,7 +43,7 @@ test("人は右向きで置かれ、編集で左を選ぶと決める前から�
 
 test("鳥は種類と配色と向きを選んで置け、編集で選び直すと決める前から紙の絵が替わる", async ({ page }) => {
   await addFromPanel(page, "鳥")
-  const add = page.getByRole("dialog", { name: "鳥を追加" })
+  const add = page.getByRole("dialog", { name: "鳥の追加" })
   await add.getByTitle("インコ", { exact: true }).click()
   await add.getByTitle("左", { exact: true }).click()
   await add.getByLabel("キャプション").fill("案内役")
@@ -60,7 +60,7 @@ test("鳥は種類と配色と向きを選んで置け、編集で選び直す�
   const inko = await look()
 
   await bird.dblclick()
-  const edit = page.getByRole("dialog", { name: "鳥を編集" })
+  const edit = page.getByRole("dialog", { name: "鳥の編集" })
   await expect(edit.getByRole("radio", { name: "インコ", exact: true })).toBeChecked()
   await expect(edit.getByRole("radio", { name: "左", exact: true })).toBeChecked()
   await edit.getByTitle("ホンフクロウ", { exact: true }).click()
