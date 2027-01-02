@@ -1,6 +1,8 @@
 // 偽のモデル: OpenAI の chat/completions と responses・Anthropic の messages の口（SSE）で、決まった返事とツールの呼び出しだけを返す。何を返すかは Script が決め、道具（run.ts）が見た事を読む。
 // 確かめるのは配線（MCP・フック・知らせ）だけ。モデルが自分で参加の仕方を見つけられるかは、本物のモデルで見る
 
+import { dirname } from "node:path"
+
 export interface Message {
   role: string
   content?: string | { text?: string }[] | null
@@ -13,8 +15,8 @@ export interface Ask {
 }
 export type Reply = { say: string } | { call: { id: string; name: string; args: string } }
 
-type Order = "ping" | "clear" | "probe"
-const ORDER = /\[\[(ping|clear|probe):([0-9a-z]+)\]\]/g
+type Order = "ping" | "clear" | "probe" | "permit"
+const ORDER = /\[\[(ping|clear|probe|permit):([0-9a-z]+)\]\]/g
 
 // 送り手の役が、偽のモデルにさせる事を知らせの文に入れる印
 export const order = (kind: Order, code: string): string => `[[${kind}:${code}]]`
@@ -47,6 +49,7 @@ export class Script {
   constructor(
     readonly word: string, // 窓に出し、人に打ち返してもらう合言葉
     private readonly newId: () => string = () => crypto.randomUUID(),
+    readonly permitted: (code: string) => string = code => code, // 許可の要るコマンドが書くファイル（会話のフォルダの外）
   ) {}
 
   // 知らせに最後に答えた会話（参加している会話）
@@ -89,6 +92,7 @@ export class Script {
       this.handled.add(code)
       if (kind === "ping" || kind === "probe")
         return this.call(ask, kind, code, "send_message", { to: "tester", text: `受け取った合言葉: ${code}` })
+      if (kind === "permit") return this.shell(ask, code)
       return this.call(ask, kind, code, "perform", { action: "@matomezu/base:refresh-request", args: { mode: "clear" } })
     }
     if (last?.role === "tool") return { say: "済みました。そのままお待ちください。" }
@@ -109,6 +113,42 @@ export class Script {
     if (!this.echoed) return { say: `合言葉は「${this.word}」です。同じ合言葉を、この窓に打ってください。` }
     if (!asked) return { say: "次は「参加して」と打ってください。" }
     return { say: "受け取りました。そのままお待ちください。" }
+  }
+
+  // 利用者の許可が要るコマンド。Git Bash でも PowerShell でも同じに書ける形にする
+  private shell(ask: Ask, code: string): Reply {
+    const id = `call_${this.newId()}`
+    this.calls.set(id, { kind: "permit", code, session: ask.session })
+    const command = `echo ok > "${this.permitted(code).replaceAll("\\", "/")}"`
+    const why = "matomezu の環境の確かめ"
+    if (ask.tools.includes("Bash")) return { call: { id, name: "Bash", args: JSON.stringify({ command, description: why }) } }
+    // Codex。閉じ込めの外で動かすのを、初めから頼む
+    const outside = { sandbox_permissions: "require_escalated", justification: why }
+    if (ask.tools.includes(EXEC)) {
+      // アプリは、コマンドごとの許可の頼みを聞かずに断る設定で流す。そのときは、書く所の許可を先にもらう
+      const path = dirname(this.permitted(code))
+      const wants = { reason: why, permissions: { file_system: { entries: [{ path: { type: "path", path }, access: "write" }] } } }
+      const args = `const c = ${JSON.stringify({ cmd: command })}
+const run = async () => {
+  try {
+    return await tools.exec_command({ ...c, ...${JSON.stringify(outside)} })
+  } catch (e) {
+    if (!String(e).includes("approval policy")) throw e
+    await tools.permissions__request_permissions(${JSON.stringify(wants)})
+    return await tools.exec_command(c)
+  }
+}
+text(JSON.stringify(await run()))`
+      return { call: { id, name: EXEC, args } }
+    }
+    // ツールの名前だけのことも、namespace の中に並ぶこともある
+    const named = (name: string) => ask.tools.find(t => t === name || t.endsWith(`${NAMESPACE}${name}`))
+    const exec = named("exec_command")
+    if (exec) return { call: { id, name: exec, args: JSON.stringify({ cmd: command, ...outside }) } }
+    const sh = named("shell_command")
+    if (sh) return { call: { id, name: sh, args: JSON.stringify({ command, ...outside }) } }
+    this.calls.delete(id)
+    return { say: `コマンドを動かすツールが無い: ${ask.tools.join("、")}` }
   }
 
   // MCP のツールの呼び出し。execute があれば、その中のコードから呼ぶ（OpenCode v2.6 の形）

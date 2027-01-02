@@ -1,29 +1,9 @@
 // 道具だけの画面（Xvfb）に、人の代わりにキーとマウスで打つ。利用者の画面（DISPLAY）にはつながない
 import { dlopen, FFIType, JSCallback, ptr, read } from "bun:ffi"
 import { existsSync, mkdirSync } from "node:fs"
+import { HEIGHT, type Input, type Key, WIDTH } from "./input"
 
-export const WIDTH = 1280
-export const HEIGHT = 850
-
-export interface Screen {
-  display: string
-  // アプリに渡す、画面につなぐ環境変数。利用者の画面や D-Bus の物は入れない
-  env: Record<string, string>
-  type(text: string): Promise<void>
-  key(name: keyof typeof KEYS, ctrl?: boolean): Promise<void>
-  click(x: number, y: number): Promise<void>
-  // 絵が動かなくなるまで待つ（文字カーソルの点滅は数えない）
-  settled(): Promise<void>
-  // 点 (x, y) のまわりが暗く（または明るく）なるまで待つ。ボタンや問いが出たかを、その色で見る
-  until(x: number, y: number, shade: "dark" | "light", limit?: number): Promise<void>
-  // points を順に押し、点 (x, y) が shade になるまで、何度か押し直す（機械が混んでいると、アプリが受け付ける前に押してしまう）
-  clickUntil(points: [number, number][], x: number, y: number, shade: "dark" | "light"): Promise<void>
-  close(): Promise<void> // 窓の × を押したのと同じ知らせを、アプリに送る
-  save(file: string): void // 今の画面を png に残す
-}
-
-export const KEYS = { enter: 36, escape: 9, tab: 23, down: 116, end: 115 }
-const CTRL = 37
+export const KEYS: Record<Key, number> = { enter: 36, escape: 9 }
 const BACKSPACE = 22
 // 文字を割り当てるキー。修飾キーと上の KEYS は使わない
 export const FREE = [...range(10, 21), ...range(24, 35), ...range(38, 49), ...range(51, 61), ...range(67, 76), ...range(79, 91)]
@@ -61,7 +41,7 @@ export const keysym = (c: string): number => {
 }
 
 // 画面を立てる。env は、片付けのときに見分けるための物（MATOMEZU_HOME）を含める。run は試しのフォルダの中の置き場
-export async function openScreen(env: Record<string, string>, run: string): Promise<Screen> {
+export async function xvfbInput(env: Record<string, string>, run: string): Promise<Input> {
   let n = 90
   while (existsSync(`/tmp/.X11-unix/X${n}`) || existsSync(`/tmp/.X${n}-lock`)) n++
   const display = `:${n}`
@@ -114,13 +94,8 @@ export async function openScreen(env: Record<string, string>, run: string): Prom
     t.XTestFakeKeyEvent(d, code, 0, 0)
     await sync(12)
   }
-  // 画面を灰色の濃さ（0〜255）の並びで読む
-  const pixels = (filter: string): Uint8Array =>
-    Bun.spawnSync(
-      ["ffmpeg", "-loglevel", "error", "-f", "x11grab", "-draw_mouse", "0", "-video_size", `${WIDTH}x${HEIGHT}`, "-i", display, "-frames:v", "1", "-vf", `${filter},format=gray`, "-f", "rawvideo", "-"],
-    ).stdout
-  const screen: Screen = {
-    display,
+  return {
+    size: () => ({ w: WIDTH, h: HEIGHT }),
     env: { DISPLAY: display, XDG_RUNTIME_DIR: run, XDG_SESSION_TYPE: "x11", DBUS_SESSION_BUS_ADDRESS: "disabled:" },
     async type(text) {
       await focus()
@@ -139,11 +114,12 @@ export async function openScreen(env: Record<string, string>, run: string): Prom
       for (const c of text) await press(codeOf.get(c) as number)
       await sync(300)
     },
-    async key(name, ctrl) {
+    async key(name, held) {
       await focus()
-      if (ctrl) t.XTestFakeKeyEvent(d, CTRL, 1, 0)
+      const mods = held ? [37, 50] : [] // Ctrl・Shift
+      for (const m of mods) t.XTestFakeKeyEvent(d, m, 1, 0)
       await press(KEYS[name])
-      if (ctrl) t.XTestFakeKeyEvent(d, CTRL, 0, 0)
+      for (const m of mods) t.XTestFakeKeyEvent(d, m, 0, 0)
       await sync(100)
     },
     async click(px, py) {
@@ -154,39 +130,12 @@ export async function openScreen(env: Record<string, string>, run: string): Prom
       t.XTestFakeButtonEvent(d, 1, 0, 0)
       await sync(200)
     },
-    async settled() {
-      let before = pixels("scale=320:-1")
-      for (let still = 0, i = 0; still < 3; i++) {
-        if (i > 60) throw new Error("画面が落ち着かない")
-        await Bun.sleep(500)
-        const now = pixels("scale=320:-1")
-        const moved = now.filter((v, k) => Math.abs(v - (before[k] ?? 0)) > 24).length
-        still = moved < 40 && now.some(v => v > 0) ? still + 1 : 0
-        before = now
-      }
-    },
-    async until(px, py, shade, limit = 60_000) {
-      const from = performance.now()
-      for (;;) {
-        const around = pixels(`crop=4:4:${px - 2}:${py - 2}`)
-        const mean = around.reduce((a, b) => a + b, 0) / Math.max(1, around.length)
-        if (around.length > 0 && (shade === "dark" ? mean < 90 : mean > 200)) return
-        if (performance.now() - from > limit) throw new Error(`画面の (${px}, ${py}) が ${shade} にならない`)
-        await Bun.sleep(500)
-      }
-    },
-    async clickUntil(points, px, py, shade) {
-      for (let i = 0; ; i++) {
-        for (const [cx, cy] of points) {
-          await screen.click(cx, cy)
-          await screen.settled()
-        }
-        try {
-          return await screen.until(px, py, shade, 10_000)
-        } catch (e) {
-          if (i === 5) throw e
-        }
-      }
+    picture() {
+      const gray = Bun.spawnSync(
+        ["ffmpeg", "-loglevel", "error", "-f", "x11grab", "-draw_mouse", "0", "-video_size", `${WIDTH}x${HEIGHT}`, "-i", display, "-frames:v", "1", "-pix_fmt", "gray", "-f", "rawvideo", "-"],
+      ).stdout
+      if (gray.length !== WIDTH * HEIGHT) throw new Error("画面を読めない")
+      return { w: WIDTH, h: HEIGHT, gray }
     },
     async close() {
       const top = await focus()
@@ -200,5 +149,4 @@ export async function openScreen(env: Record<string, string>, run: string): Prom
       Bun.spawnSync(["ffmpeg", "-loglevel", "error", "-y", "-f", "x11grab", "-video_size", `${WIDTH}x${HEIGHT}`, "-i", display, "-frames:v", "1", file])
     },
   }
-  return screen
 }

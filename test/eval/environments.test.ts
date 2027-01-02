@@ -8,16 +8,36 @@ import { FREE, KEYS, keysym } from "../../eval/environments/tool/xvfb"
 const all = (failed: Step[] = []): Result[] =>
   FAKE_STEPS.map(step => ({ step, ok: !failed.includes(step), seconds: 1, note: "a|b\nc" }))
 
-test("クリア・要約・開き直しのあとの失敗だけは、✓ の条件を止めない", () => {
+test("クリア・要約・開き直し・許可待ちの失敗だけは、✓ の条件を止めない", () => {
   expect(verdict(FAKE_STEPS, all()).pass).toBe(true)
-  expect(verdict(FAKE_STEPS, all(["clear", "compact", "reopen"])).pass).toBe(true)
+  expect(verdict(FAKE_STEPS, all(["clear", "compact", "reopen", "permit"])).pass).toBe(true)
   for (const s of ["prepare", "window", "join", "wake", "leave"] as const)
     expect(verdict(FAKE_STEPS, all([s])).pass).toBe(false)
 })
 
+test("未対応と分かっている段は、落ちても不合格に数えず、通ったら分かる", () => {
+  const limits = { unsupported: ["clear" as const] }
+  expect(verdict(FAKE_STEPS, all(["clear", "reopen"]), limits)).toEqual({
+    pass: true,
+    failed: ["reopen"],
+    missing: [],
+    unsupported: ["clear"],
+    works: [],
+  })
+  expect(verdict(FAKE_STEPS, all(), limits)).toMatchObject({ failed: [], unsupported: [], works: ["clear"] })
+  const about = { title: "t", version: "1", os: "o", commit: "c", model: "m", plugin: "p" }
+  expect(report(about, FAKE_STEPS, all(["clear"]), limits)).toContain("クリアのあと | 未対応 |")
+})
+
+test("対象外の段は、流していなくても条件を止めない", () => {
+  const cut = all().filter(r => r.step !== "wake")
+  expect(verdict(FAKE_STEPS, cut, { outside: ["wake"] })).toMatchObject({ pass: true, missing: [] })
+  expect(verdict(FAKE_STEPS, cut).pass).toBe(false)
+})
+
 test("流していない段があれば、条件を満たさない", () => {
   const cut = all().filter(r => r.step !== "leave")
-  expect(verdict(FAKE_STEPS, cut)).toEqual({ pass: false, failed: [], missing: ["leave"] })
+  expect(verdict(FAKE_STEPS, cut)).toEqual({ pass: false, failed: [], missing: ["leave"], unsupported: [], works: [] })
   expect(verdict(FAKE_STEPS, []).pass).toBe(false)
 })
 
@@ -75,6 +95,30 @@ test("自分の返事に出した合言葉では、打ち返したとみなさ�
     ],
   })
   expect(s.echoed).toBe(false)
+})
+
+test("許可の要るコマンドは、製品のシェルのツールで、会話のフォルダの外に書く", () => {
+  const ask = (...names: string[]) =>
+    new Script(
+      "w",
+      () => "1",
+      c => `C:\\t\\permitted-${c}`,
+    ).decide({
+      session: "a",
+      tools: [...names, "other"],
+      messages: [{ role: "user", content: order("permit", "ab12") }],
+    })
+  const command = 'echo ok > "C:/t/permitted-ab12"'
+  expect(ask("Bash")).toMatchObject({ call: { name: "Bash", args: expect.stringContaining(JSON.stringify(command)) } })
+  for (const name of ["exec_command", "shell_command"])
+    expect(ask(name)).toMatchObject({
+      call: { name, args: expect.stringMatching(/permitted-ab12.*require_escalated/) },
+    })
+  expect(ask("functions\u0000_exec_command")).toMatchObject({ call: { name: "functions\u0000_exec_command" } })
+  expect(ask("functions\u0000_exec")).toMatchObject({
+    call: { name: "functions\u0000_exec", args: expect.stringContaining("tools.exec_command(") },
+  })
+  expect(ask("read")).toEqual({ say: expect.stringContaining("ツールが無い") })
 })
 
 test("知らせの印には 1 度だけ従い、呼んだツールの結果を覚える", () => {

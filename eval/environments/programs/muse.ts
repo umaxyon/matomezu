@@ -1,7 +1,9 @@
 // Muse Code の端末版。サインインの代わりに --base-url で偽のモデルにつなぐ
-import { cpSync, mkdirSync } from "node:fs"
+import { cpSync } from "node:fs"
 import { join } from "node:path"
+import { makeKeychain } from "../tool/keychain"
 import { entrance } from "../tool/place"
+import { baseEnv } from "./program"
 import { inTerminal } from "./terminal"
 
 const program = () => process.env.EVAL_MUSE ?? Bun.which("muse") ?? "muse"
@@ -10,21 +12,6 @@ const opened = () => (process.platform !== "linux" ? ["matomezu", "run", "muse"]
 // Windows の Muse Code は、始めに、コマンドを閉じ込めるための Windows のアカウントを作ってよいか聞く。この機械の設定を変えないように、コマンドと書き込みごと切る
 const SANDBOX = process.platform === "win32" ? ["--disable-sandbox", "--disable-shell", "--disable-write"] : []
 let base = ""
-
-// Mac の Muse Code は、鍵の入れ物（キーチェーン）をホームから探し、無いと「見つかりません」の窓を出して待つ。試しのホームの中に空の物を作る
-function makeKeychain(home: string, run: (cmd: string[], add: Record<string, string>) => void): void {
-  const file = join(home, "Library/Keychains/eval.keychain-db")
-  const password = "eval-only"
-  for (const d of ["Library/Keychains", "Library/Preferences"]) mkdirSync(join(home, d), { recursive: true })
-  for (const args of [
-    ["create-keychain", "-p", password, file],
-    ["list-keychains", "-d", "user", "-s", file],
-    ["default-keychain", "-d", "user", "-s", file],
-    ["set-keychain-settings", file],
-    ["unlock-keychain", "-p", password, file],
-  ])
-    run(["/usr/bin/security", ...args], {})
-}
 
 export const museTerminal = inTerminal({
   title: "Muse Code 端末版",
@@ -46,7 +33,7 @@ export const museTerminal = inTerminal({
     const plugin = join(place.dir, "plugin")
     cpSync(join(place.repo, "clients/muse"), plugin, { recursive: true })
     const env = { META_API_KEY: "fake" }
-    if (process.platform === "darwin") makeKeychain(join(place.dir, "user"), run)
+    if (process.platform === "darwin") makeKeychain(baseEnv(place))
     run([program(), "plugins", "install", plugin, "--scope", "user"], env)
     run([program(), "plugins", "approve", "matomezu"], env)
     return env
