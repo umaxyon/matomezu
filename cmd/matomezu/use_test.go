@@ -290,15 +290,15 @@ func TestCounterpartWindowsRefusesNATNetworking(t *testing.T) {
 }
 
 // 常駐を探す・止めるコードは running・ensure・stopServer を通す（WSL と Windows の相手の常駐を使う保管庫で、相手を見落とさない）。
-// この OS の常駐を直に探す・止める（localRunning・stopLocal・鍵が空いているか・server.json）のは、常駐を探す所を持つ serve.go と、覚える前にこの OS の常駐を止める use.go だけ
-func TestOnlyServeAndUseLookAtTheVaultsServerDirectly(t *testing.T) {
+// この OS の常駐を直に探す・止める（localRunning・stopLocal・鍵が空いているか・server.json）のは、常駐を探す所を持つ serve_start.go と、覚える前にこの OS の常駐を止める use.go だけ
+func TestOnlyServeStartAndUseLookAtTheVaultsServerDirectly(t *testing.T) {
 	files, err := filepath.Glob("*.go")
 	if err != nil {
 		t.Fatal(err)
 	}
 	direct := regexp.MustCompile(`localRunning\(|stopLocal\(|\.Running\(\)|\.ReadServer\(\)`)
 	for _, f := range files {
-		if strings.HasSuffix(f, "_test.go") || f == "serve.go" || f == "use.go" {
+		if strings.HasSuffix(f, "_test.go") || f == "serve_start.go" || f == "use.go" {
 			continue
 		}
 		b, err := os.ReadFile(f)

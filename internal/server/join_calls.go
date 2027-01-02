@@ -1,6 +1,12 @@
 package server
 
 // 呼び出しの参加者を決める: /api/ai の呼び出しがどの参加者のものか（参加者の id か、MCP が運ぶセッション id で引く）と、最後に呼ばれた時刻・モデル・ブランチの知らせ
+//
+// 参加の id は MCP が X-Matomezu-Participant ヘッダで毎回添え、「参加しました」の知らせは X-Matomezu-Notice ヘッダで 1 度だけ返す（値は URL エンコード）。
+// 呼び出しの参加者は、参加の id か、無ければ AI のプログラムが MCP を立てたときのセッション id（X-Matomezu-Host-Session）に結ばれた参加者で決まる
+// （MCP が起動し直されて参加の id を失ったとき。ai の包みが決め、participantOf で読む）。
+// 参加の id かセッション id を添えるときは、ブランチ（X-Matomezu-Branch。値は URL エンコードで、git が無い・リポジトリでない・ブランチに居ないなら空）も添える。
+// 呼び出しがモデルを運ぶ AI なら、モデル（X-Matomezu-Model。値は URL エンコード）も添える。AI のプログラムのプロセス id（X-Matomezu-Host）とその範囲の印（X-Matomezu-Host-Space）は join も含めていつも添える。
 
 import (
 	"context"
@@ -9,6 +15,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -330,4 +337,126 @@ func (h *Hub) actorOfParticipantHeld(id string) *engine.Actor {
 		actor.Workroom = participant.Workroom
 	}
 	return actor
+}
+
+// CallParticipant は、会話 session が運んだ呼び出しの参加者の id: 参加の id id が、ほかの会話に結ばれていなければそれ（参加の要求の前で、まだどの会話にも結ばれていなくてもそれ）。
+// ほかの会話に結ばれていれば（その会話から参加者が移った。rebindReplaced）、session に結ばれた参加者（sessionParticipantHeld）。プロセス id では引かない（1 つのプロセスがいくつもの会話を持つ）
+func (h *Hub) CallParticipant(id, session string) string {
+	records, err := h.records()
+	if err != nil {
+		return id
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if id != "" {
+		bound := h.participantNotes[id].SessionID
+		if bound == session {
+			return id
+		}
+		// 外れて、常駐だけが持つ記録が消えたあと（settleNotes）は、外れた記録の会話を見る
+		i := h.departureOfParticipantHeld(id)
+		if bound == "" && (i < 0 || len(h.departures[i].Sessions) == 0 || slices.Contains(h.departures[i].Sessions, session)) {
+			return id
+		}
+	}
+	return h.sessionParticipantHeld(records, session)
+}
+
+// SessionParticipant は、セッション id session が結ばれた参加者の id（無ければ、AI のプログラムのプロセス id host の参加者。hostParticipantHeld）。受け入れ済みで準備中でない参加者が、ちょうど 1 人のときだけ返す（ほかは空。
+// フックは会話に出た link の参加者のどれにも同じセッション id を結ぶので、1 人に決まらなければ選ばない）。
+// 返すときは、送り先エッジを、この呼び出しの AI のプログラム p とセッション id に書き直す（起動し直した AI のプログラムは、プロセス id が変わる）。
+// 今その参加者に届く起こす知らせの通り道があれば書き直さない（wakeReachKept。/clear のあとに立て直した MCP は新しいセッション id を添えるが、Claude Code の monitor は立てたときのセッション id を名乗り続ける）
+func (h *Hub) SessionParticipant(session string, p aiProgram) string {
+	return h.callerIn(session, p, true)
+}
+
+// ConversationParticipant は、呼び出しを運んだ会話 session に結ばれた参加者の id（SessionParticipant と同じだが、プロセス id では引かない:
+// 呼び出しごとに会話を名乗る AI のプログラム p は、1 つのプロセスがいくつもの会話を持ち、参加していない会話もある）
+func (h *Hub) ConversationParticipant(session string, p aiProgram) string {
+	return h.callerIn(session, p, false)
+}
+
+// callerIn は、SessionParticipant と ConversationParticipant の中身。byProgram なら、session に結ばれた参加者が無いとき、プロセス id で引く。
+// プロセス id で引いた参加者が session の会話をもう離れていて（LeftSessions）、送り先エッジが同じプログラムなら、送り先エッジのセッション id は書き直さない:
+// session は MCP を立てたときの古い会話の物で、通り道を立てた会話の物とは限らない（常駐を起動し直して通り道が開き直される前の呼び出しで書き直すと、開き直した通り道が届かなくなる）
+func (h *Hub) callerIn(session string, p aiProgram, byProgram bool) string {
+	if session == "" {
+		return ""
+	}
+	records, err := h.records()
+	if err != nil {
+		return ""
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	found := h.sessionParticipantHeld(records, session)
+	byHost := found == "" && byProgram
+	if byHost {
+		found = h.hostParticipantHeld(records, p)
+	}
+	if found == "" {
+		return ""
+	}
+	n := h.participantNotes[found]
+	if byHost && n.WakeSession != "" && p.is(n.wakeTarget()) && slices.Contains(n.LeftSessions, session) {
+		session = n.WakeSession
+	}
+	if target := p.over(n.wakeTarget()); (target != n.wakeTarget() || n.WakeSession != session) && !h.wakeReachKept(found) {
+		n.WakeHost, n.WakeHostSpace, n.WakeSession = target.Host, target.Space, session
+		logWake("participant %s is reached at host %q, space %q, session %q (call)", found, p.Host, p.Space, session)
+		h.participantNotes[found] = n
+		h.noteWakesLocked()
+		if err := h.putParticipantNotes(); err != nil {
+			fmt.Fprintln(os.Stderr, "could not save the wake target of participant", found, ":", err)
+		}
+		h.signalWakes(found)
+	}
+	return found
+}
+
+// hostParticipantHeld は、参加者 records のうち、AI のプログラム p（aiProgram.is）の、受け入れ済みで準備中でない参加者の id（p のプロセス id が空か、無いか、2 人以上なら空。h.mu を持って呼ぶ）。
+// MCP を立てたあとに会話のセッションが変わり（再開した AI のプログラムで /clear したなど）、フックが参加者をプロセス id で新しいセッションに移したとき、
+// MCP を立て直していなければ、MCP が添えるセッション id は古いままなので、プロセス id で引く。
+// 1 つの会話だけの別のプロセスを名乗った参加者（heldApartFrom）は引かない: p はほかの会話も持つので、参加していない会話の呼び出しがその参加者になる
+func (h *Hub) hostParticipantHeld(records []participantRecord, p aiProgram) string {
+	if p.Host == "" {
+		return ""
+	}
+	found := ""
+	for _, s := range records {
+		if n := h.participantNotes[s.ID]; !p.is(n.program()) || n.heldApartFrom(p) || !s.accepted() || !n.ready() {
+			continue
+		}
+		if found != "" {
+			return ""
+		}
+		found = s.ID
+	}
+	return found
+}
+
+// sessionParticipantHeld は、参加者 records のうち、会話のセッション session に結んだ、受け入れ済みで準備中でない参加者の id（無いか、2 人以上なら空。h.mu を持って呼ぶ）
+func (h *Hub) sessionParticipantHeld(records []participantRecord, session string) string {
+	found := ""
+	for _, s := range records {
+		if n := h.participantNotes[s.ID]; n.SessionID != session || !s.accepted() || !n.ready() {
+			continue
+		}
+		if found != "" {
+			return ""
+		}
+		found = s.ID
+	}
+	return found
+}
+
+// workroomRefusal は、参加者 id の AI がワークルームに入っていなければ、その断りの理由 not-joined と文 notJoined
+func (h *Hub) workroomRefusal(id, notJoined string) (reason, detail string) {
+	h.mu.Lock()
+	actor := h.actorOfParticipantHeld(id)
+	h.mu.Unlock()
+	if actor.Workroom == "" {
+		return "not-joined", notJoined
+	}
+	return "", ""
 }

@@ -258,7 +258,7 @@ function family(procs: Proc[], head: Proc): number[] {
 }
 
 // procs から、matomezu.slice の外へ出す常駐を決める。home は main の開発の常駐の保管庫、homeOf はプロセスの保管庫（常駐でなければ undefined）。
-// AI の会話の matomezu が常駐を起動すると（cmd/matomezu/serve.go の ensure）、その会話の scope に入り、会話の上限と暴走に巻き込まれる
+// AI の会話の matomezu が常駐を起動すると（cmd/matomezu/serve_start.go の ensure）、その会話の scope に入り、会話の上限と暴走に巻き込まれる
 export const residentPlan = (procs: Proc[], home: string, homeOf: (p: Proc) => string | undefined): Move[] =>
   procs
     .filter(p => inMatomezu(p.cgroup) && homeOf(p) === home)
