@@ -38,7 +38,7 @@ matomezu は、パソコンの中（ローカル環境）で動きます。つ�
 
 ※ ローカル LLM は、Muse Glimmer 1.5 30B（4bit 版）、GeForce RTX 3090（24GB）で確認しました。OpenCode では、クラウドのモデルも使えます。
 
-AI をまとめて動かすアプリの [Orca](https://github.com/stablyai/orca) と [T3 Code](https://github.com/pingdotgg/t3code) にも対応しています。
+AI をまとめて動かすアプリの [Orca](https://github.com/stablyai/orca) にも対応しています。
 
 ### OS、ブラウザ
 
