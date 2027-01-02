@@ -66,6 +66,7 @@ export interface About {
   commit: string
   model: string
   plugin: string
+  unpacked?: string // 公式の配布物を、広げるだけでなくインストーラで入れたときの断り
 }
 
 // docs/manual-checks.md に写す形の結果
@@ -81,6 +82,7 @@ export function report(about: About, steps: Step[], results: Result[], limits: L
     "",
     `- 版: ${about.version}（${about.os}）、matomezu ${about.commit}、モデル ${about.model}`,
     `- プラグインの入れ方: ${about.plugin}`,
+    ...(about.unpacked ? [`- アプリの入れ方: ${about.unpacked}`] : []),
     `- 判定: ${v.pass ? "この回の段は、✓ の条件を満たす" : "✓ の条件を満たさない"}${steps.includes("window") ? "（窓の文字の見た目は、人の答えを足して決める）" : ""}`,
     "",
     "| 段 | 結果 | かかった時間 | メモ |",

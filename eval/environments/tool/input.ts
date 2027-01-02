@@ -15,6 +15,8 @@ export interface Input {
   click(x: number, y: number): Promise<void> // 座標は size の大きさで
   size(): { w: number; h: number }
   picture(): Picture // 大きさは size と違うことがある（画素の倍率）
+  // 題が title の窓を、決まった場所と大きさにそろえる（そろえられる OS だけ）。窓が出るまで待つ
+  arrange?(title: string): Promise<void>
   close(): Promise<void> // アプリを終わらせる、人と同じ操作（窓の ×・Alt+F4・Cmd+Q）
   save(file: string): void // png
 }

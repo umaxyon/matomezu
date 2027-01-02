@@ -53,6 +53,9 @@ export const baseEnv = (place: Place): Record<string, string> => {
 }
 // HOME のほかに、Windows でふだんの設定の場所を指す環境変数
 export const HOMES = process.platform === "win32" ? ["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP"] : ["HOME"]
+// Mac のアプリは、HOME でなくこれで設定の置き場を決める
+export const APP_HOMES = process.platform === "darwin" ? [...HOMES, "CFFIXED_USER_HOME"] : HOMES
+export const appEnv = (env: Record<string, string>): Record<string, string> => (process.platform === "darwin" ? { ...env, CFFIXED_USER_HOME: env.HOME as string } : env)
 
 const posixEnv = (place: Place) => ({
   USER: process.env.USER ?? "user",

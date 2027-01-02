@@ -1,8 +1,9 @@
-// Claude Code の端末版と、Claude デスクトップ版の Code タブ（WSL・Linux だけ）。サインインの代わりに、端末版は ANTHROPIC_BASE_URL、デスクトップ版は 3P の設定で偽のモデルにつなぐ
+// Claude Code の端末版と、Claude デスクトップ版の Code タブ。サインインの代わりに、端末版は ANTHROPIC_BASE_URL、デスクトップ版は 3P の設定で偽のモデルにつなぐ
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
-import { baseEnv, type EnvProgram, type Launch, type Place } from "./program"
+import { OS, WHERE } from "../tool/place"
+import { APP_HOMES, appEnv, baseEnv, type EnvProgram, type Launch, type Place } from "./program"
 import { inTerminal } from "./terminal"
 
 const program = () => process.env.EVAL_CLAUDE ?? Bun.which("claude") ?? "claude"
@@ -42,22 +43,38 @@ export const claudeTerminal = inTerminal({
 
 const desktop = () => {
   const dir = process.env.EVAL_CLAUDE_DESKTOP ?? ""
-  const found = ["usr/lib/claude-desktop/claude-desktop", "claude-desktop"].map(f => join(dir, f)).find(f => dir && existsSync(f))
-  if (!found) throw new Error("EVAL_CLAUDE_DESKTOP に、公式の deb を広げたフォルダを渡す")
+  const found = ["usr/lib/claude-desktop/claude-desktop", "claude-desktop", "lib/net45/claude.exe", "Claude.app/Contents/MacOS/Claude"].map(f => join(dir, f)).find(f => dir && existsSync(f))
+  if (!found) throw new Error("EVAL_CLAUDE_DESKTOP に、公式の配布物を広げたフォルダを渡す")
   return found
 }
 let gateway = "" // 今の通しの、偽のモデルの所
-const data = (place: Place) => join(place.dir, "user/.config/Claude-3p")
+const data = (place: Place) => join(place.dir, "user", { linux: ".config", windows: "AppData/Local", mac: "Library/Application Support" }[OS], "Claude-3p")
+
+// Mac では、ホームを替えるとキーチェーンが無く、作るかを聞く窓で止まる。試しのホームに空の物を作っておく
+function makeKeychain(env: Record<string, string>): void {
+  mkdirSync(join(env.HOME as string, "Library/Keychains"), { recursive: true })
+  mkdirSync(join(env.HOME as string, "Library/Preferences"), { recursive: true })
+  const at = join(env.HOME as string, "Library/Keychains/login.keychain-db")
+  for (const args of [["create-keychain", "-p", "", at], ["list-keychains", "-d", "user", "-s", at], ["default-keychain", "-d", "user", "-s", at], ["unlock-keychain", "-p", "", at], ["set-keychain-settings", at]]) {
+    const r = Bun.spawnSync(["/usr/bin/security", ...args], { env, stdout: "ignore", stderr: "pipe" })
+    if (r.exitCode !== 0) throw new Error(`security ${args[0]}: ${r.stderr}`)
+  }
+}
 
 // Claude のデスクトップ版の Code。サインインの代わりに、公式の、claude.ai でない推論サーバーにつなぐ設定（Claude-3p の configLibrary）で偽のモデルにつなぐ
 export const claudeDesktop: EnvProgram = {
-  title: "WSL の Claude デスクトップ版（Code）",
+  title: `${WHERE} の Claude デスクトップ版（Code）`,
   plugin: "リポジトリの clients/claude-code の写しを、claude plugin で入れた（公開のマーケットプレイスからの導入は確かめていない）",
   humanOpen: ["Continue を押し、仕事の種類を選び、左上の </> を押す"],
   humanReopen: "アプリの窓を閉じる。道具がもう一度開いたら、左上の </> を押して、前の会話を開く",
   needs: ["downloads.claude.ai"], // アプリが、中で使う Claude Code を取りに行く
   window: {
+    title: "Claude",
     opened: async (s, _, again) => {
+      if (OS === "mac") {
+        await s.settled()
+        return
+      }
       if (!again) {
         // 「続ける」（文の行数で位置が少し動く）→ 仕事の種類の 1 つ目 → 「続ける」
         await s.until(500, 502, "dark", 120_000)
@@ -82,7 +99,8 @@ export const claudeDesktop: EnvProgram = {
   started: async place => existsSync(join(data(place), "config.json")),
   prepare: async (place, model): Promise<Launch> => {
     if (!("fake" in model)) throw new Error("本物のモデルは、サインインが要るので道具では流さない（README の「道具の無い環境」）")
-    const env = baseEnv(place)
+    const env = appEnv(baseEnv(place))
+    if (OS === "mac") makeKeychain(env)
     const home = env.HOME as string
     const library = join(data(place), "configLibrary")
     for (const d of [library, join(home, ".claude")]) mkdirSync(d, { recursive: true })
@@ -107,7 +125,9 @@ export const claudeDesktop: EnvProgram = {
       if (r.exitCode !== 0) throw new Error(`claude plugin ${args.join(" ")}: ${(r.stderr.toString() || r.stdout.toString()).trim()}`)
     }
     gateway = provider.inferenceGatewayBaseUrl
-    return { cmd: () => [desktop(), "--no-sandbox", "--disable-gpu"], env, own: ["HOME", "MATOMEZU_HOME"] }
+    // 画面の側は、プロキシの環境変数を見ない OS がある
+    const shut = ["--proxy-server=http://127.0.0.1:9", "--proxy-bypass-list=downloads.claude.ai"]
+    return { cmd: () => [desktop(), ...(OS === "linux" ? ["--no-sandbox", "--disable-gpu"] : shut)], env, own: [...APP_HOMES, "MATOMEZU_HOME"] }
   },
   // 窓の一覧に前の会話は出ないので、同じ会話を CLI で開き直して送る
   resume: async (place, session, text) => {

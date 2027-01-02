@@ -4,6 +4,7 @@ import type { Screen } from "../tool/screen"
 import type { Hands, Place } from "./program"
 
 export interface Window {
+  title?: string // 窓の題。そろえられる OS では、打つ前に大きさと場所をそろえる
   // 起動してから文を打てるまでの操作。again は、開き直した窓か
   opened(screen: Screen, place: Place, again: boolean): Promise<void>
   // 窓を閉じる知らせのあとに出る問いに答える
@@ -17,7 +18,10 @@ export function handsIn(screen: Screen, w: Window): Hands {
   let shots = 0
   return {
     type: async (place, text) => {
-      if (!ready) await w.opened(screen, place, again)
+      if (!ready) {
+        if (w.title) await screen.arrange?.(w.title)
+        await w.opened(screen, place, again)
+      }
       ready = true
       await screen.settled()
       await screen.type(text)

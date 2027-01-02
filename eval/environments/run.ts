@@ -16,11 +16,14 @@ import type { EnvProgram, Model } from "./programs/program"
 import { handsIn } from "./programs/window"
 import { BACK, type Fake, order, Script, startFake } from "./tool/fake"
 import { closed, outside } from "./tool/guard"
+import { needHosted } from "./tool/hosted"
 import { makePlace, OS, STATE, stopAll } from "./tool/place"
 import { Watched } from "./tool/processes"
 import { FAKE_STEPS, REAL_STEPS, type Result, report, type Step, STEPS, stopsAt, verdict } from "./tool/steps"
 import { EnvUser } from "./tool/user"
 import { screenOn } from "./tool/screen"
+import { macInput } from "./tool/input-mac"
+import { windowsInput } from "./tool/input-windows"
 import { xvfbInput } from "./tool/xvfb"
 import { versionIn } from "./updates/page"
 import { localRuns, RUNS } from "./updates/runs"
@@ -53,6 +56,8 @@ const WORDS = ["あさがお", "ゆきだるま", "はなび", "みかづき", "
 const newWord = () => `${WORDS[Math.floor(Math.random() * WORDS.length)]}${Math.floor(1000 + Math.random() * 9000)}`
 
 async function run(name: string, program: EnvProgram, real: string | undefined, rebuild: boolean, auto: boolean, record: boolean): Promise<boolean> {
+  // 道具が打つときも人が打つときも、ふだんの Windows と Mac に窓を出さない
+  if (program.window && OS !== "linux") needHosted()
   // ほかの worktree が同時に流しても、実行ファイルを取り合わないように分ける
   const repo = join(import.meta.dir, "../..")
   const cache = join(STATE, ".cache", basename(repo))
@@ -80,7 +85,13 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
 
   // 窓に文を打つ・窓を閉じる。--auto なら道具が、そうでなければ人がする
   const screen =
-    auto && program.window ? screenOn(await xvfbInput({ PATH: "/usr/bin:/bin", HOME: place.dir, MATOMEZU_HOME: place.home }, join(place.dir, "run"))) : undefined
+    auto && program.window
+      ? screenOn(
+          OS === "windows" ? windowsInput() : OS === "mac" ? macInput() : await xvfbInput({ PATH: "/usr/bin:/bin", HOME: place.dir, MATOMEZU_HOME: place.home }, join(place.dir, "run")),
+          undefined,
+          process.env.EVAL_SHOTS ? place.dir : "",
+        )
+      : undefined
   const hands = !auto ? undefined : screen && program.window ? handsIn(screen, program.window) : program.hands
   const human = (text: string) => {
     if (!hands) console.log(`\n▶ 人がする事: ${text}`)
@@ -296,6 +307,7 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
       commit: head,
       model: real ?? "偽のモデル",
       plugin: program.plugin,
+      unpacked: process.env.EVAL_UNPACKED,
     }
     const text = report(about, steps, results, program.limits)
     writeFileSync(join(place.dir, "result.md"), text)

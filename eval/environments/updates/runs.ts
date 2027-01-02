@@ -38,11 +38,26 @@ const EXES = [
   ["grok", "grok.exe", "grok"],
   ["muse", "muse.exe", ""], // Mac の Muse Code には、知らせが届かない（M-1012）ので流さない
 ] as const
-export const ON_GITHUB = EXES.flatMap(([ai, windows, mac]) => [
-  { id: `${ai}-terminal-windows`, ai, os: "windows-latest", exe: windows as string },
-  ...(mac ? [{ id: `${ai}-terminal-mac`, ai, os: "macos-latest", exe: mac as string }] : []),
-])
-export type OnGithub = (typeof ON_GITHUB)[number]
+// GitHub で流すデスクトップ版。アプリのほかに端末版も要る物は cli
+const APPS = [
+  ["opencode", "windows"],
+  ["opencode", "mac"],
+  ["claude", "windows", "cli"],
+  ["claude", "mac", "cli"],
+] as const
+export interface OnGithub {
+  id: string
+  ai: string
+  ui: "terminal" | "desktop"
+  os: string
+  exe: string // 端末版の実行ファイル（要らなければ空）
+}
+const LATEST = { windows: "windows-latest", mac: "macos-latest" }
+const exeOf = (ai: string, os: "windows" | "mac") => EXES.find(e => e[0] === ai)?.[os === "windows" ? 1 : 2] ?? ""
+export const ON_GITHUB: OnGithub[] = [
+  ...EXES.flatMap(([ai]) => (["windows", "mac"] as const).map(os => ({ id: `${ai}-terminal-${os}`, ai, ui: "terminal" as const, os: LATEST[os], exe: exeOf(ai, os) }))).filter(t => t.exe !== ""),
+  ...APPS.map(([ai, os, cli]) => ({ id: `${ai}-desktop-${os}`, ai, ui: "desktop" as const, os: LATEST[os], exe: cli ? exeOf(ai, os) : "" })),
+]
 
 // AI のプログラムと matomezu のつながりに関わる所。どれかが変わったら流し直す
 export const LINKED = [

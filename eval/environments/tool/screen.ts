@@ -1,4 +1,5 @@
 // 画面に出た物を絵で見分け、押し直しや待ちをする。OS の違いは input.ts の部品が持つ
+import { join } from "node:path"
 import type { Input, Picture } from "./input"
 
 export interface Screen extends Omit<Input, "size" | "picture"> {
@@ -43,12 +44,24 @@ export function shadeAt(p: Picture, x: number, y: number, wide: number): number 
 const moved = (a: Picture, b: Picture) => a.gray.reduce((n, v, i) => n + (Math.abs(v - (b.gray[i] ?? 0)) > 24 ? 1 : 0), 0)
 
 // pace は、画面を読み直す間（テストで縮める）
-export function screenOn(input: Input, pace = 500): Screen {
+// shots を渡すと、押す前と打ったあとの絵を、そこに順に残す（押す場所を決めるときに見る）
+export function screenOn(input: Input, pace = 500, shots = ""): Screen {
+  let n = 0
+  const keep = (what: string) => {
+    if (shots) input.save(join(shots, `shot-${String(++n).padStart(2, "0")}-${what}.png`))
+  }
   const screen: Screen = {
     env: input.env,
-    type: input.type,
+    type: async text => {
+      await input.type(text)
+      keep("typed")
+    },
     key: input.key,
-    click: input.click,
+    click: async (x, y) => {
+      keep(`click-${x}-${y}`)
+      await input.click(x, y)
+    },
+    arrange: input.arrange,
     close: input.close,
     save: input.save,
     async settled() {

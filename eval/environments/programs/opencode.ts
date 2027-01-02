@@ -1,23 +1,23 @@
-// OpenCode（v2.6.7 で確かめた）のデスクトップ版（WSL・Linux だけ）と端末版
+// OpenCode（v2.6.7 で確かめた）のデスクトップ版と端末版
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs"
 import { createServer } from "node:net"
 import { homedir } from "node:os"
 import { dirname, join } from "node:path"
 import { pathToFileURL } from "node:url"
-import { STATE } from "../tool/place"
+import { OS, STATE, WHERE } from "../tool/place"
 import { howToOpen, inWindow, screenOf, shows, typeIn } from "../tool/terminal-window"
-import { baseEnv, type EnvProgram, HOMES, type Launch, type Model, type Place } from "./program"
+import { APP_HOMES, appEnv, baseEnv, type EnvProgram, HOMES, type Launch, type Model, type Place } from "./program"
 
 const DENIED = ["shell", "read", "grep", "glob", "edit", "write", "patch", "webfetch", "websearch", "subagent"]
 const OWN = [...HOMES, "MATOMEZU_HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"]
 
 // 端末版の実行ファイル
 const terminal = () => process.env.EVAL_OPENCODE ?? join(homedir(), ".opencode/bin/opencode")
-// 広げた配布物の中の、起動する物。AppImage なら AppRun、deb なら opt/OpenCode の実行ファイル
+// 広げた配布物の中の、起動する物。Linux は AppRun（AppImage）か opt/OpenCode の実行ファイル（deb）
 const desktop = () => {
   const dir = process.env.EVAL_OPENCODE_DESKTOP ?? ""
-  const found = ["AppRun", "opt/OpenCode/ai.opencode"].map(f => join(dir, f)).find(f => dir && existsSync(f))
-  if (!found) throw new Error("EVAL_OPENCODE_DESKTOP に、AppImage か deb を広げたフォルダを渡す")
+  const found = ["AppRun", "opt/OpenCode/ai.opencode", "opencode-desktop.exe", "OpenCode.app/Contents/MacOS/OpenCode"].map(f => join(dir, f)).find(f => dir && existsSync(f))
+  if (!found) throw new Error("EVAL_OPENCODE_DESKTOP に、公式の配布物を広げたフォルダを渡す")
   return found
 }
 
@@ -132,15 +132,23 @@ const shared = {
   compact,
 }
 
+// アプリが、裏のサーバーを広げる所（OS ごと）
+const UNPACKED = ["xdg/data", "user/Library/Application Support", "user/AppData/Roaming", "user/AppData/Local"]
+
 export const opencodeDesktop: EnvProgram = {
   ...shared,
-  title: "WSL の OpenCode デスクトップ版",
+  title: `${WHERE} の OpenCode デスクトップ版`,
   humanOpen: [
     "「プラグイン「matomezu」を有効にしますか？」と出たら、「有効にする」を押す",
     "プロジェクトのフォルダを選ぶ画面は開かない（WSLg が固まることがある）",
   ],
   window: {
+    title: "OpenCode",
     opened: async (s, _, again) => {
+      if (OS !== "linux") {
+        await s.settled()
+        return
+      }
       if (!again) {
         // 「プラグイン「matomezu」を有効にしますか？」の「有効にする」
         await s.until(778, 588, "dark", 120_000)
@@ -158,11 +166,13 @@ export const opencodeDesktop: EnvProgram = {
   humanReopen: "アプリの窓を閉じる（「終了」を聞かれたら押す）。道具がもう一度開く",
   // アプリが広げた、裏のサーバーのフォルダの名前（2.6.7-x64-… の形）
   version: place => {
-    const dir = join(place.dir, "xdg/data/rune-opencode.stable/cli")
-    return (existsSync(dir) ? readdirSync(dir) : []).map(n => /^[\d.]+/.exec(n)?.[0]).find(Boolean) ?? "不明"
+    const dir = UNPACKED.map(d => join(place.dir, d, "rune-opencode.stable/cli")).find(existsSync)
+    return (dir ? readdirSync(dir) : []).map(n => /^[\d.]+/.exec(n)?.[0]).find(Boolean) ?? "不明"
   },
   prepare: async (place, model): Promise<Launch> => {
-    const env = await prepare(place, model)
+    const env = appEnv(await prepare(place, model))
+    const own = [...OWN, ...APP_HOMES.filter(n => !OWN.includes(n))]
+    if (OS !== "linux") return { cmd: () => [desktop()], env, own }
     // 画面を描く部品（約 360MB）は、回ごとに取り直さない
     const engine = join(STATE, ".cache/opencode-browser-engine")
     mkdirSync(engine, { recursive: true })
@@ -172,7 +182,7 @@ export const opencodeDesktop: EnvProgram = {
     for (const name of ["DISPLAY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS"])
       if (process.env[name]) env[name] = process.env[name]
     const app = desktop()
-    return { cmd: () => [app], env: { ...env, ...(app.endsWith("AppRun") ? { APPDIR: dirname(app) } : {}) }, own: OWN }
+    return { cmd: () => [app], env: { ...env, ...(app.endsWith("AppRun") ? { APPDIR: dirname(app) } : {}) }, own }
   },
 }
 

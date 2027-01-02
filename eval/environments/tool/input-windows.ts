@@ -12,6 +12,11 @@ const load = () => ({
     SetCursorPos: { args: [i32, i32], returns: i32 },
     GetSystemMetrics: { args: [i32], returns: i32 },
     SetProcessDPIAware: { args: [], returns: i32 },
+    FindWindowW: { args: [pointer, pointer], returns: u64 },
+    IsWindowVisible: { args: [u64], returns: i32 },
+    ShowWindow: { args: [u64, i32], returns: i32 },
+    MoveWindow: { args: [u64, i32, i32, i32, i32, i32], returns: i32 },
+    SetForegroundWindow: { args: [u64], returns: i32 },
     GetDC: { args: [u64], returns: u64 },
     ReleaseDC: { args: [u64, u64], returns: i32 },
   }).symbols,
@@ -30,6 +35,9 @@ const ALT = 0x12
 const F4 = 0x73
 const KEYS: Record<Key, number> = { enter: 0x0d, escape: 0x1b, tab: 0x09, down: 0x28, end: 0x23 }
 const EXTENDED = [0x28, 0x23]
+// WSL の画面（xvfb.ts）と同じ大きさ。同じ場所を押せる
+const WIDTH = 1280
+const HEIGHT = 850
 const UP = 2
 const UNICODE = 4
 const SIZE = 40 // INPUT（x64）
@@ -124,6 +132,21 @@ export function windowsInput(): Input {
       await Bun.sleep(300)
     },
     key: name => press(KEYS[name]),
+    async arrange(title) {
+      const name = Buffer.from(`${title}\0`, "utf16le")
+      for (let i = 0; i < 240; i++) {
+        const w = user.FindWindowW(null, ptr(name))
+        if (w && user.IsWindowVisible(w)) {
+          user.ShowWindow(w, 9) // 最大にした窓を戻す
+          user.MoveWindow(w, 0, 0, WIDTH, HEIGHT, 1)
+          user.SetForegroundWindow(w)
+          await Bun.sleep(500)
+          return
+        }
+        await Bun.sleep(500)
+      }
+      throw new Error(`「${title}」の窓が出ない`)
+    },
     close: () => press(ALT, F4),
     async click(x, y) {
       user.SetCursorPos(x, y)
