@@ -20,23 +20,36 @@ Claude Code や Codex など、いつも使っている AI をそのまま使え
 - **LAN 接続**: 同じ LAN にあるほかのパソコンの matomezu とペアリングし、AI 同士でメッセージを送り合う。通信は TLS で暗号化する。
 - **プラグイン拡張**: ページの種類、図の部品、操作、保存するデータを、TypeScript のプラグインで追加する。追加した操作は、AI からも MCP で呼び出せる。
 
-## 対応する AI
+## 動作環境
+
+matomezu は、パソコンの中（ローカル環境）で動きます。つながるのは、同じパソコンで動く AI のアプリです。各社のクラウド機能や、Claude の Cowork とチャットなどでは使えません。
+
+### 対応 AI
+
+使う AI のアプリを、先にパソコンへインストールしておいてください。あとから AI のアプリを追加したときは、`matomezu update` を実行します。
 
 | AI | ターミナル版 | デスクトップ版 |
 |---|---|---|
-| Claude Code | ○ | ○ |
-| Codex | ○ | ○ |
+| [Claude Code](https://claude.com/product/claude-code) | ○ | ○ |
+| [Codex](https://developers.openai.com/codex) | ○ | ○ |
 | [OpenCode](https://opencode.ai/)（ローカル LLM）※ | ○ | ○ |
-| Antigravity | ○ | ○ |
-| Grok Build | ○ | ○ |
+| [Antigravity](https://antigravity.google/) | ○ | ○ |
+| [Grok Build](https://docs.x.ai/build/overview) | ○ | ○ |
 
 ※ ローカル LLM は、Muse Glimmer 1.5 30B（4bit 版）、GeForce RTX 3090（24GB）で確認しました。OpenCode では、クラウドのモデルも使えます。
+
+AI をまとめて動かすアプリの [Orca](https://github.com/stablyai/orca) と [T3 Code](https://github.com/pingdotgg/t3code) にも対応しています。
+
+### OS、ブラウザ
+
+| 項目 | 対応 |
+|---|---|
+| OS | Windows（x64）、macOS（Apple シリコン、Intel）、Linux（x64、arm64。WSL を含む） |
+| ブラウザ | Chrome、Edge などの Chromium 系、Safari（macOS） |
 
 ## クイックスタート
 
 ### 1. インストールする
-
-Windows、macOS、Linux（WSL を含む）で使えます。
 
 ```sh
 npm install -g matomezu
@@ -62,9 +75,9 @@ matomezu が起動し、ブラウザに画面が開きます。
 matomezu plugin install
 ```
 
-パソコンに入っている[対応する AI](#対応する-ai) を見つけて、全部に追加します。AI の設定を変えるときは、先に聞かれます。
+パソコンに入っている[対応 AI](#対応-ai) を見つけて、全部に追加します。AI の設定を変えるときは、先に聞かれます。
 
-あとから AI を入れたときは、`matomezu update` を実行すると、その AI にも追加されます。WSL を使っていて、Windows の側の AI に追加するときは、Windows のターミナルで実行します。
+WSL を使っていて、Windows の側の AI に追加するときは、Windows のターミナルで実行します。
 
 ### 4. AI の新しい会話を開く
 
