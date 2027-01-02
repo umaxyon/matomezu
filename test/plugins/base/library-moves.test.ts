@@ -293,16 +293,16 @@ describe("ゴミ箱", () => {
 
   test("ゴミ箱の直下の物を、フォルダの末尾へ戻す。ゴミ箱の直下に無い物・無い先・ゴミ箱の中の先・持てない先へは戻せない", () => {
     const t = trashed()
-    const back = restoredEntry(t, "d", "a") as Library
+    const back = restoredEntry(t, "d", "a", CORE_CATALOG.systemFolders) as Library
     expect(ids(back.folders.a)).toEqual(["b1", "c", "d"])
     expect(back.folders.a?.lineup.at(-1)).toEqual({ kind: "folder", id: "d" })
     expect(ids(back.folders[TRASH_ID])).toEqual([])
     expect(treeHolds(back)).toBe(true)
-    expect(restoredEntry(t, "b2", "a")).toBe("no-entry")
-    expect(restoredEntry(t, "b1", "a")).toBe("no-entry")
-    expect(restoredEntry(t, "d", "none")).toBe("no-folder")
-    expect(restoredEntry(t, "d", TRASH_ID)).toBe("in-trash")
-    expect(restoredEntry(t, "d", "b1")).toBe("kind")
+    expect(restoredEntry(t, "b2", "a", CORE_CATALOG.systemFolders)).toBe("no-entry")
+    expect(restoredEntry(t, "b1", "a", CORE_CATALOG.systemFolders)).toBe("no-entry")
+    expect(restoredEntry(t, "d", "none", CORE_CATALOG.systemFolders)).toBe("no-folder")
+    expect(restoredEntry(t, "d", TRASH_ID, CORE_CATALOG.systemFolders)).toBe("in-trash")
+    expect(restoredEntry(t, "d", "b1", CORE_CATALOG.systemFolders)).toBe("kind")
   })
 })
 

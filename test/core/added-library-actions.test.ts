@@ -105,7 +105,7 @@ test("追加プラグインの書庫のアクションは使えて、ロック�
 
 test("利用者でない者は、書庫ホームかフォルダの直下の物をゴミ箱に入れずに消せず、ゴミ箱の中の物を消すことも出すこともできない。利用者はできる", () => {
   const remove = (l: Library) => removedEntry(l, "b2")
-  const restore = (l: Library) => restoredEntry(l, "b2", HOME_ID)
+  const restore = (l: Library) => restoredEntry(l, "b2", HOME_ID, CORE_CATALOG.systemFolders)
   const trashed = world(l => trashedEntry(l, "b2", NOW))
   for (const [change, at] of [
     [remove, world()],
