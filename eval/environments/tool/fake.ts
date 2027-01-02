@@ -134,7 +134,7 @@ const run = async () => {
     return await tools.exec_command({ ...c, ...${JSON.stringify(outside)} })
   } catch (e) {
     if (!String(e).includes("approval policy")) throw e
-    await tools.request_permissions(${JSON.stringify(wants)})
+    await tools.permissions__request_permissions(${JSON.stringify(wants)})
     return await tools.exec_command(c)
   }
 }
