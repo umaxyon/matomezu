@@ -141,6 +141,8 @@ const run = async () => {
 text(JSON.stringify(await run()))`
       return { call: { id, name: EXEC, args } }
     }
+    if (ask.tools.includes("run_command"))
+      return { call: { id, name: "run_command", args: JSON.stringify({ CommandLine: command, toolSummary: why, WaitMsBeforeAsync: 10_000, BypassSandbox: true }) } }
     // ツールの名前だけのことも、namespace の中に並ぶこともある
     const named = (name: string) => ask.tools.find(t => t === name || t.endsWith(`${NAMESPACE}${name}`))
     const exec = named("exec_command")

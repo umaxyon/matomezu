@@ -7,7 +7,7 @@ import { queueDir } from "../../scripts/merge-queue"
 import { writeAtomic } from "../../scripts/request-store"
 import { ensureBinary, startResident } from "../drawing/tool/resident"
 import { buildOnLoopback } from "../follow/tool/far"
-import { antigravityTerminal } from "./programs/antigravity"
+import { antigravityDesktop, antigravityTerminal } from "./programs/antigravity"
 import { opencodeDesktop, opencodeTerminal } from "./programs/opencode"
 import { claudeDesktop, claudeTerminal } from "./programs/claude"
 import { codexDesktop, codexTerminal } from "./programs/codex"
@@ -31,6 +31,7 @@ import { localRuns, RUNS } from "./updates/runs"
 
 const PROGRAMS: Record<string, EnvProgram> = {
   "antigravity-terminal": antigravityTerminal,
+  "antigravity-desktop": antigravityDesktop,
   "claude-terminal": claudeTerminal,
   "claude-desktop": claudeDesktop,
   "codex-desktop": codexDesktop,

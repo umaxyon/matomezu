@@ -369,6 +369,8 @@ test("Antigravity の形: 会話の id を system から、打った文を印の
     ToolName: "send_message",
     Arguments: { to: "tester" },
   })
+  const permit = JSON.parse(ask(order("permit", "yy")).data[0].choices[0].delta.tool_calls[0].function.arguments)
+  expect(permit).toMatchObject({ BypassSandbox: true }) // 閉じ込めの中では、聞かずに動く
   // 後ろに付いた文が混ざらず、決まり文だけで起こされたと分かる
   const wake = ask("matomezu: You have a notice. Call any matomezu tool to read it.")
   expect(JSON.parse(wake.data[0].choices[0].delta.tool_calls[0].function.arguments)).toMatchObject({
