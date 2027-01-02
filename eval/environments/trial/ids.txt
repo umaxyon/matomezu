@@ -1,0 +1,5 @@
+# 試しのワークフローが流す環境
+opencode-desktop-windows
+opencode-desktop-mac
+claude-desktop-windows
+claude-desktop-mac
