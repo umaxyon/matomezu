@@ -10,6 +10,7 @@ export interface Window {
   exe?(): string
   // 起動してから文を打てるまでの操作。again は、開き直した窓か
   opened(screen: Screen, place: Place, again: boolean): Promise<void>
+  stays?: boolean // Windows で、窓を閉じても裏に残るか
   // 窓を閉じる知らせのあとに出る問いに答える
   closing?(screen: Screen): Promise<void>
   permit?(screen: Screen): Promise<void> // 許可の問いに許すと答える。無ければ Enter
@@ -38,7 +39,7 @@ export function handsIn(screen: Screen, w: Window): Hands {
     },
     quit: async () => {
       await screen.settled()
-      await screen.close()
+      await screen.close(w.stays)
       await w.closing?.(screen)
       ready = false
       again = true

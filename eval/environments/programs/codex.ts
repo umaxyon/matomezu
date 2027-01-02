@@ -161,6 +161,7 @@ export const codexDesktop: EnvProgram = {
     on: ["linux", "windows", "mac"],
     title: "ChatGPT",
     exe: desktop,
+    stays: true,
     opened: async (s, _, again) => {
       if (OS === "mac") {
         await shownMac(s)

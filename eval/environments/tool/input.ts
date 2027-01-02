@@ -21,6 +21,7 @@ export interface Input {
   picture(): Picture // 大きさは size と違うことがある（画素の倍率）
   // 実行ファイルが exe のアプリの窓を前に出す。Windows では、題が title の窓を待って、決まった場所と大きさにそろえる
   arrange?(title: string, exe: string): Promise<void>
-  close(): Promise<void> // アプリを終わらせる、人と同じ操作（窓の ×・Alt+F4・Cmd+Q）
+  // アプリを終わらせる、人と同じ操作（窓の ×・Alt+F4・Cmd+Q）。stays は、窓を閉じても裏に残る Windows のアプリで、メニューの終了（Ctrl+Q）を使う
+  close(stays?: boolean): Promise<void>
   save(file: string): void // png
 }

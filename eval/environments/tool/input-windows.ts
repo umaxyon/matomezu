@@ -32,8 +32,10 @@ const load = () => ({
 })
 
 const ALT = 0x12
-const HELD = [0x11, 0x10] // Ctrl・Shift
 const F4 = 0x73
+const CTRL = 0x11
+const Q = 0x51
+const HELD = [CTRL, 0x10] // Ctrl・Shift
 const KEYS: Record<Key, number> = { enter: 0x0d, escape: 0x1b }
 const UP = 2
 const UNICODE = 4
@@ -143,7 +145,7 @@ export function windowsInput(): Input {
       }
       throw new Error(`「${title}」の窓が出ない`)
     },
-    close: () => press(ALT, F4),
+    close: stays => (stays ? press(CTRL, Q) : press(ALT, F4)),
     async click(x, y) {
       user.SetCursorPos(x, y)
       await Bun.sleep(50)
