@@ -147,9 +147,8 @@ async function answerWindows(s: Screen) {
   await s.clickUntil([[574, 494]], 850, 825, "dark")
   await s.clickUntil([[960, 825]], 960, 878, "dark")
   await s.clickUntil([[960, 825]], 890, 549, "dark")
-  await s.clickUntil([[1087, 549]], 960, 878, "light")
-  await s.settled()
-  await s.arrange?.("ChatGPT", desktop())
+  // 答え終わると、窓は寄せた所に戻る
+  await s.clickUntil([[1087, 549]], 300, 600, "light")
 }
 
 export const codexDesktop: EnvProgram = {
@@ -183,11 +182,11 @@ export const codexDesktop: EnvProgram = {
       await s.settled()
       // 開き直した窓は新しい会話を出すので、一覧のいちばん上の会話を開く
       if (again) {
-        await s.until(1264, 18, "light")
+        await (OS === "windows" ? s.until(300, 600, "light") : s.until(1264, 18, "light"))
         await s.click(120, 335)
         await s.settled()
       }
-      await (again ? s.click(760, 731) : s.click(700, 366))
+      await (OS === "windows" ? s.click(760, 760) : again ? s.click(760, 731) : s.click(700, 366))
     },
     closing: async s => {
       if (OS === "linux") await s.click(1264, 18)
