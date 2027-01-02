@@ -13,13 +13,30 @@ import (
 
 // matomezu run muse で、Muse Code を matomezu の疑似端末の中で起動するときの、Muse の事情
 
-// WakesInRun は、開いている会話を matomezu run の中でだけ起こせるか（Windows の Muse Code は、会話間の送信を断る）
-const WakesInRun = runtime.GOOS == "windows"
+// onlyInRun は、開いている会話を matomezu run の中でだけ起こせる OS。
+// Windows の Muse Code には会話間の送信が無く、macOS の Muse Code は、どの送り手からの送信も sender_unverified と断る
+var onlyInRun = []struct{ goos, name string }{{"windows", "Windows"}, {"darwin", "macOS"}}
 
-// CheckRun は、matomezu run muse で起動してよいかを確かめる（会話間の送信がある OS では、そのまま開いた端末を起こせる）
+func wakesInRun(goos string) bool {
+	return slices.ContainsFunc(onlyInRun, func(o struct{ goos, name string }) bool { return o.goos == goos })
+}
+
+// WakesInRun は、この OS では、開いている会話を matomezu run の中でだけ起こせるか
+var WakesInRun = wakesInRun(runtime.GOOS)
+
+// RunsOn は、matomezu run muse で起動できる OS の名前
+func RunsOn() string {
+	names := make([]string, 0, len(onlyInRun))
+	for _, o := range onlyInRun {
+		names = append(names, o.name)
+	}
+	return strings.Join(names, " and ")
+}
+
+// CheckRun は、matomezu run muse で起動してよいかを確かめる（会話間の送信で起こせる OS では、そのまま開いた端末を起こせる）
 func CheckRun() error {
 	if !WakesInRun {
-		return errors.New("matomezu run muse is only for Windows; here, open Muse Code with `muse`")
+		return errors.New("matomezu run muse is only for " + RunsOn() + "; here, open Muse Code with `muse`")
 	}
 	return nil
 }
