@@ -7,6 +7,7 @@ import { CONTROL_CENTER_UI } from "./control-center/ui"
 import { EMOJI_UI } from "./emoji/ui"
 import { FAVORITES_UI } from "./favorites/ui"
 import { ART_UI } from "./items/art/ui"
+import { BIRD_UI } from "./items/bird/ui"
 import { BOX_UI } from "./items/box/ui"
 import { BUNDLED_IMAGE_UI } from "./items/bundled-image/ui"
 import { CLASS_ER_UI } from "./items/class-er/ui"
@@ -60,6 +61,7 @@ export const BUILTIN_UI: readonly [
   typeof SLIDE_UI,
   typeof SHAPE_UI,
   typeof ART_UI,
+  typeof BIRD_UI,
   typeof SERVICE_ICON_UI,
   typeof AWS_ICONS_UI,
   typeof RATING_UI,
@@ -107,6 +109,7 @@ export const BUILTIN_UI: readonly [
   SLIDE_UI,
   SHAPE_UI,
   ART_UI,
+  BIRD_UI,
   SERVICE_ICON_UI,
   AWS_ICONS_UI,
   RATING_UI,

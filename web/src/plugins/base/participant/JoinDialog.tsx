@@ -7,10 +7,10 @@
 // ［キャンセル］は要求を終える（アクション participant-cancel。AI には、言われたら頼み直してよいと伝わる）。閉じる（Esc・×）だけなら要求は残る
 
 import { useId, useState } from "react"
-import { useMessages, useT } from "../../../ui/i18n"
+import { useMessages } from "../../../ui/i18n"
 import type { DialogProps } from "../../../ui/plugin"
 import { PROBE_ARG, useActions, useAllowedOn, useCoreCatalog, useSettings } from "../../../ui/view-hooks"
-import { type Bird, birdPool, birdsOf } from "../birds"
+import { type Bird, birdPool } from "../birds"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton, controlClass, Field, Form, Problem } from "../dialog-host/FormParts"
 import { kit } from "../kit"
@@ -22,13 +22,13 @@ import { useNow } from "../utils/useNow"
 import { useCanSend } from "../window-io/hooks"
 import { PARTICIPANT_ACCEPT, PARTICIPANT_CANCEL, WORKROOM_NAME_MAX, type Workroom } from "."
 import { BirdFaceView } from "./BirdFaceView"
+import { BirdKindPicks } from "./BirdKindPicks"
 import { BirdPalettePicks } from "./BirdPalettePicks"
 import { PARTICIPANT_WELCOME_DIALOG } from "./dialogs"
 import { useIsAlive, useParticipantLive, useParticipants, usePresenceOf, useWorkrooms } from "./hooks"
 import { shownModelText } from "./live"
 import { OwnBookContentsView } from "./OwnBookContentsView"
 import styles from "./Participant.module.css"
-import { Pick } from "./Pick"
 import { type JoinMode, joinChoice, NO_SUBMIT, occupantOf, START_NEW, takeable } from "./workroom"
 
 export function ParticipantJoinDialog({ args, onClose }: DialogProps<{ participant: string }>) {
@@ -61,8 +61,6 @@ function JoinForm({ participant, onClose }: { participant: string; onClose: () =
   // 確かめている途中の、引き継ぐワークルーム（無ければ、まだ確かめていない）
   const [confirming, setConfirming] = useState<{ target: Workroom; discardable: boolean } | undefined>(undefined)
   const [name, setName] = useState(first?.wantedName ?? first?.sessionName ?? "")
-  const titleOf = useT() // 鳥の種類の名前は、値を足したプラグインの文言の鍵
-  const kinds = birdsOf(catalog)
   const [bird, setBird] = useState<Bird>(birdPool(catalog)[0])
   const [palette, setPalette] = useState<string | undefined>(undefined)
   const trimmed = name.trim()
@@ -207,17 +205,7 @@ function JoinForm({ participant, onClose }: { participant: string; onClose: () =
               </>
             )}
           </Field>
-          <Field label={t("Bird")}>
-            {() => (
-              <fieldset className={`${styles.picks} ${styles.birdPicks}`} aria-label={t("Bird")}>
-                {kinds.map(({ id: b, title }) => (
-                  <Pick key={b} title={titleOf(title)} checked={b === bird} onPick={() => setBird(b)} group="bird">
-                    <BirdFaceView bird={b} {...(palette ? { palette } : {})} size={48} />
-                  </Pick>
-                ))}
-              </fieldset>
-            )}
-          </Field>
+          <Field label={t("Bird")}>{() => <BirdKindPicks bird={bird} palette={palette} onPick={setBird} />}</Field>
           <Field label={t("Palette")}>
             {() => <BirdPalettePicks bird={bird} palette={palette} onPick={setPalette} />}
           </Field>

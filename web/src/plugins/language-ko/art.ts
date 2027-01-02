@@ -3,6 +3,7 @@ import type { MessageKey } from "../../plugin-api"
 
 export const KO_ART = {
   "@matomezu/art:Stick figure": "막대 인간",
+  "@matomezu/art:Person": "사람",
   "@matomezu/art:Database": "데이터베이스",
   "@matomezu/art:Server": "서버",
   "@matomezu/art:Computer": "컴퓨터",

@@ -4,6 +4,7 @@ import type { MessageKey } from "../../plugin-api"
 import { FR_ART } from "./art"
 import { FR_AWS_ICONS } from "./aws-icons"
 import { FR_BASE } from "./base"
+import { FR_BIRD } from "./bird"
 import { FR_BOX } from "./box"
 import { FR_BUNDLED_IMAGE } from "./bundled-image"
 import { FR_CLASS_ER } from "./class-er"
@@ -44,6 +45,7 @@ import { FR_WORKROOM_NOTE } from "./workroom-note"
 export const FR_TEXTS: Readonly<Partial<Record<MessageKey, string>>> = {
   ...FR_CORE,
   ...FR_BASE,
+  ...FR_BIRD,
   ...FR_CONTROL_CENTER,
   ...FR_PAPER,
   ...FR_BOX,

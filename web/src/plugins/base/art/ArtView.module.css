@@ -32,7 +32,7 @@
 .picture *,
 .icon * {
   stroke: var(--art-line);
-  stroke-width: 1.3;
+  stroke-width: var(--art-line-width, 1.3);
   stroke-linejoin: round;
 }
 .picture [data-part="body"],
@@ -80,6 +80,9 @@
 }
 .icon [data-part="dark"] {
   fill: color-mix(in srgb, currentColor 36%, transparent);
+}
+.icon [data-part="fixed"] {
+  fill: color-mix(in srgb, currentColor 6%, transparent);
 }
 .icon [data-part="figure"] {
   fill: none;

@@ -615,10 +615,12 @@ export {
   ART_LOOK,
   ART_TOKENS,
   type ArtProps,
+  artLayout,
   defineArt,
   type FigureLayout,
   FigureSizeSchema,
   figureLayout,
+  figureParts,
   figureSized,
   minWrap,
   type Picture,
@@ -627,7 +629,7 @@ export {
 } from "./art"
 export { ASSET_ID, ASSET_MIME_TYPES, type PageFromFile, type PutAsset } from "./assets"
 // 鳥の種類と配色の列挙（ほかのプラグインが、鳥と配色の値の id を持つ所に印 enumRef を付ける）
-export { BIRD_KIND, BIRD_PALETTE } from "./birds"
+export { BIRD_KIND, BIRD_KIND_TSUNAGIDORI, BIRD_PALETTE } from "./birds"
 export {
   DIAGRAM_THEME_TYPE,
   DOCUMENT_THEME_TYPE,

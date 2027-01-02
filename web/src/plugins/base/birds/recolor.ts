@@ -14,6 +14,9 @@ export function parseHex(hex: string): Rgb {
 const tint = (value: number, shade: number) =>
   shade <= 1 ? value * shade : value + (255 - value) * Math.min(1, shade - 1)
 
+// 色 rgb に陰影 shade を掛けた色
+export const tinted = (rgb: Rgb, shade: number): Rgb => rgb.map(v => tint(v, shade)) as unknown as Rgb
+
 export function recolor(
   body: Uint8ClampedArray,
   mask: Uint8ClampedArray,

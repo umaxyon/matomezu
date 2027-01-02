@@ -4,6 +4,7 @@ import type { MessageKey } from "../../plugin-api"
 import { PT_BR_ART } from "./art"
 import { PT_BR_AWS_ICONS } from "./aws-icons"
 import { PT_BR_BASE } from "./base"
+import { PT_BR_BIRD } from "./bird"
 import { PT_BR_BOX } from "./box"
 import { PT_BR_BUNDLED_IMAGE } from "./bundled-image"
 import { PT_BR_CLASS_ER } from "./class-er"
@@ -44,6 +45,7 @@ import { PT_BR_WORKROOM_NOTE } from "./workroom-note"
 export const PT_BR_TEXTS: Readonly<Partial<Record<MessageKey, string>>> = {
   ...PT_BR_CORE,
   ...PT_BR_BASE,
+  ...PT_BR_BIRD,
   ...PT_BR_CONTROL_CENTER,
   ...PT_BR_PAPER,
   ...PT_BR_BOX,

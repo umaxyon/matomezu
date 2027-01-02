@@ -3,6 +3,7 @@ import type { MessageKey } from "../../plugin-api"
 
 export const VI_ART = {
   "@matomezu/art:Stick figure": "Người que",
+  "@matomezu/art:Person": "Người",
   "@matomezu/art:Database": "Cơ sở dữ liệu",
   "@matomezu/art:Server": "Máy chủ",
   "@matomezu/art:Computer": "Máy tính",

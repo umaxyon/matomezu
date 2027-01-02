@@ -3,6 +3,7 @@ import { defineMessages } from "../../../plugin-api"
 
 export const ART_MESSAGES = defineMessages({
   "Stick figure": { en: "Stick figure", ja: "スティックマン" },
+  Person: { en: "Person", ja: "人" },
   Database: { en: "Database", ja: "DB" },
   Server: { en: "Server", ja: "サーバー" },
   Computer: { en: "Computer", ja: "パソコン" },

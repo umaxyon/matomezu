@@ -1,11 +1,12 @@
 // シェイプの見た目: 絵ごとのビューとアイコン、追加のダイアログ（シェイプを作ったプラグインが、絵ごとの追加のダイアログに結ぶ）と、base の編集のダイアログ
 
-import { AddArtDialog, EditArtDialog } from "./ArtDialog"
+import { AddArtDialog, addArtDialogOf, EditArtDialog } from "./ArtDialog"
 import { artIcon, artView, FigureCaption } from "./ArtView"
 import { ART_EDIT_DIALOG } from "./art"
+import { FacingPicks } from "./FacingPicks"
 import type { Picture } from "./picture"
 
-export { AddArtDialog, artIcon, artView, FigureCaption }
+export { AddArtDialog, artIcon, artView, FacingPicks, FigureCaption }
 
 export const ART_DIALOG_VIEWS = { [ART_EDIT_DIALOG.id]: EditArtDialog } as const
 
@@ -17,9 +18,9 @@ export function artUiOf<const A extends { item: { id: string }; add: { id: strin
     items: Object.fromEntries(
       arts.map(a => [a.item.id, { view: artView(a.picture), icon: artIcon(a.picture) }]),
     ) as Record<A["item"]["id"], { view: ReturnType<typeof artView>; icon: ReturnType<typeof artIcon> }>,
-    dialogViews: Object.fromEntries(arts.map(a => [a.add.id, AddArtDialog])) as Record<
+    dialogViews: Object.fromEntries(arts.map(a => [a.add.id, addArtDialogOf(a.picture)])) as Record<
       A["add"]["id"],
-      typeof AddArtDialog
+      ReturnType<typeof addArtDialogOf>
     >,
   }
 }

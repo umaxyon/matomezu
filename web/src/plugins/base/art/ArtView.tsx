@@ -13,7 +13,18 @@ import type { FigureLayout } from "./size"
 
 // 絵の SVG（ビューとアイコンが共に使う）
 // size は描く大きさ（無ければピクトの決まった大きさ。縦横の比を保たずに伸ばす）
-function PictureSvg({ picture, className, size }: { picture: Picture; className?: string; size?: Size }) {
+// flipped なら左右を返す（左向き）
+function PictureSvg({
+  picture,
+  className,
+  size,
+  flipped,
+}: {
+  picture: Picture
+  className?: string | undefined
+  size?: Size
+  flipped?: boolean
+}) {
   const { w, h } = picture.size
   return (
     <svg
@@ -23,12 +34,15 @@ function PictureSvg({ picture, className, size }: { picture: Picture; className?
       height={size?.h ?? h}
       preserveAspectRatio="none"
       aria-hidden="true"
+      style={picture.lineWidth === undefined ? undefined : ({ "--art-line-width": picture.lineWidth } as CSSProperties)}
     >
-      {picture.parts.map(([part, tag, attrs], i) => {
-        const Tag = tag
-        // biome-ignore lint/suspicious/noArrayIndexKey: 部品は絵の描く順の並びで、並べ替えない
-        return <Tag key={i} data-part={part} {...attrs} />
-      })}
+      <g transform={flipped ? `translate(${w} 0) scale(-1 1)` : undefined}>
+        {picture.parts.map(([part, tag, attrs], i) => {
+          const Tag = tag
+          // biome-ignore lint/suspicious/noArrayIndexKey: 部品は絵の描く順の並びで、並べ替えない
+          return <Tag key={i} data-part={part} {...attrs} />
+        })}
+      </g>
     </svg>
   )
 }
@@ -36,10 +50,10 @@ function PictureSvg({ picture, className, size }: { picture: Picture; className?
 export function artView(picture: Picture) {
   // 描く大きさ size は枠（字に合わせて狭めた幅）で、その幅で折り返してもテキスト最大幅で折り返した行と同じになる
   return function ArtView({ props, size }: ItemViewProps<ArtProps>) {
-    const { figure, lines, align } = artLayout(picture, props, size.w)
+    const { figure, lines, align } = artLayout(picture.size, props, size.w)
     return (
-      <div className={styles.art} style={paintVars(props.color) as CSSProperties} data-color={props.color}>
-        <PictureSvg picture={picture} className={styles.picture} size={figure} />
+      <div className={styles.art} style={paintVars(picture, props.color) as CSSProperties} data-color={props.color}>
+        <PictureSvg picture={picture} className={styles.picture} size={figure} flipped={props.facing === "left"} />
         <FigureCaption lines={lines} align={align} />
       </div>
     )
@@ -58,6 +72,31 @@ export function FigureCaption({ lines, align }: Pick<FigureLayout, "lines" | "al
         </div>
       ))}
     </div>
+  )
+}
+
+// 向きを選ぶ並びに見せる、形の色 color を塗った絵（高さ height）
+export function FacingPicture({
+  picture,
+  color,
+  height,
+  flipped,
+}: {
+  picture: Picture
+  color: string | undefined
+  height: number
+  flipped: boolean
+}) {
+  const { w, h } = picture.size
+  return (
+    <span style={paintVars(picture, color) as CSSProperties}>
+      <PictureSvg
+        picture={picture}
+        className={styles.picture}
+        size={{ w: (height * w) / h, h: height }}
+        flipped={flipped}
+      />
+    </span>
   )
 }
 

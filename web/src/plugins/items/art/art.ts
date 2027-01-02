@@ -14,6 +14,7 @@ function art<const Name extends PictureName, const Title extends keyof typeof AR
 }
 
 export const PERSON = art("person", "Stick figure")
+export const HUMAN = art("human", "Person")
 export const DB = art("db", "Database")
 export const SERVER = art("server", "Server")
 export const PC = art("pc", "Computer")
@@ -45,6 +46,7 @@ export const FOOTPRINTS = art("footprints", "Footprints")
 
 export const ARTS = [
   PERSON,
+  HUMAN,
   DB,
   SERVER,
   PC,

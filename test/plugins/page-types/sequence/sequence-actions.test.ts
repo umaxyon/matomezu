@@ -1,9 +1,15 @@
 // シーケンス図のアクション（plugins/page-types/sequence/actions.ts・page-fields.ts）: 作る・足す・書き換える・消す・断り、ページの複製で from・to も新しい id に付け替わる
 import { expect, test } from "bun:test"
 import { z } from "zod"
-import { LOST_SIDE, pictureProps, pictureSize } from "../../../../web/src/plugins/page-types/sequence/picture"
+import { picturePaint } from "../../../../web/src/plugins/page-types/sequence/paint"
+import {
+  LOST_SIDE,
+  pictureProps,
+  pictureShapes,
+  pictureSize,
+} from "../../../../web/src/plugins/page-types/sequence/picture"
 import { flatSteps, isArrow, type Sequence, sequenceOf } from "../../../../web/src/plugins/page-types/sequence/steps"
-import { newStore } from "../../../support"
+import { CORE_CATALOG, newStore } from "../../../support"
 
 const SEQUENCE = "@matomezu/sequence:sequence"
 type Store = ReturnType<typeof newStore>
@@ -202,4 +208,13 @@ test("シェイプの絵は、項目の形を通して描く（既定の値が�
   expect(pictureProps(catalog, "x:needy")).toBeUndefined()
   expect(pictureSize(catalog, { shape: "x:plain" })).toEqual({ w: 9, h: 9 })
   expect(pictureSize(catalog, { shape: "x:gone" })).toEqual({ w: LOST_SIDE, h: LOST_SIDE })
+})
+
+test("人のシェイプも絵に選べ、AI に見せる色は、絵が自分で決める服と線の色（色を付ければ服だけ）。鳥は、選ばないと置けないので出ない", () => {
+  const ids = pictureShapes(CORE_CATALOG).map((d): string => d.id)
+  expect(ids).toContain("@matomezu/art:shape-human")
+  expect(ids).not.toContain("@matomezu/bird:shape-bird")
+  const paint = (color?: string) => picturePaint(CORE_CATALOG, "@matomezu/art:shape-human", color)
+  expect(paint()).toMatchObject({ "--art-fill": "#428afa", "--art-line": "#162e4a" })
+  expect(paint("#336699")).toMatchObject({ "--art-fill": "#336699", "--art-line": "#162e4a" })
 })
