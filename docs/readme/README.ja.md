@@ -26,11 +26,11 @@ Claude Code や Codex など、いつも使っている AI をそのまま使え
 |---|---|---|
 | Claude Code | ○ | ○ |
 | Codex | ○ | ○ |
-| [OpenCode](https://opencode.ai/)（ローカル LLM）[^local-llm] | ○ | ○ |
+| [OpenCode](https://opencode.ai/)（ローカル LLM）※ | ○ | ○ |
 | Antigravity | ○ | ○ |
 | Grok Build | ○ | ○ |
 
-[^local-llm]: Muse Glimmer 1.5 30B（4bit 版）を、GeForce RTX 3090（24GB）で動かして確認しました。OpenCode では、クラウドのモデルも使えます。
+※ ローカル LLM は、Muse Glimmer 1.5 30B（4bit 版）、GeForce RTX 3090（24GB）で確認しました。OpenCode では、クラウドのモデルも使えます。
 
 ## クイックスタート
 
