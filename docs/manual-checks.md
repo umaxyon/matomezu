@@ -116,7 +116,7 @@ Muse Code 1.5.5-R11585.1。Windows 11 の x86_64 と、macOS の Apple シリコ
 - 許可のファイルの場所は、3 つの OS で同じ決まり。`$XDG_CONFIG_HOME/muse/approval-policy.json`、`XDG_CONFIG_HOME` が無ければ `$HOME/.config/muse/` の下。Windows は、`HOME` が無ければ `%USERPROFILE%\.config\muse\` の下で、`HOME` があれば `HOME` が先。
 - 偽のモデル（Auto-review は切る）で確かめた: 許可が無いと送信に問いが出る。Muse の「Always allow this MCP tool」の保存は、matomezu が `approval-policy.lock` を持つ間は待ち、待つ間に加わった規則と `reason` を残す。matomezu が加えた許可で送信の問いが出なくなり、ほかの道具には問いが出る。matomezu の許可だけを消すと、開いたままの会話でも問いがまた出る。
 - 本物のモデル（muse-wonder-1.0、effort high、Auto-review は有効、シェルと書き込みは切る）の Windows の回: `matomezu plugin install muse` の問いに `y` と答えてから `matomezu run muse` で開いた（サンドボックスは切る）。待機中の知らせへの返信は 4.9 秒、`/clear` のあとの新しい会話では 7.0 秒で、どちらも送信に許可の問いも Auto-review の審査も出なかった。参加の `join` は Auto-review が審査し、問いを出さずに通した。`matomezu plugin remove muse` で許可が消えた。
-- 本物のモデルの macOS の回: 未確認。
+- 本物のモデルの macOS の回: 同じ流れで、サンドボックスは有効のまま。待機中の知らせへの返信は 4.3 秒、`/clear` のあとの新しい会話では 5.2 秒で、どちらも許可の問いは出なかった。参加の `join` にも問いは出なかった。`matomezu plugin remove muse` で許可が消えた。ホームを分けても、ふだんの `~/Library/Application Support/muse` に `model-catalog` の 2 ファイルができ、サインアウトのあとも残った（中身は見ていない）。
 - 未確認: Computer Use でアプリを許可した設定（`cua_` で始まる項目があると、許可を加えず、消すときも失敗を知らせる見込み）、ARM の Windows、Intel の Mac。
 
 **Windows の Muse Code の返信（M-1017、2026-12-29）**
