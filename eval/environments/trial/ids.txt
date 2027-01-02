@@ -3,3 +3,4 @@ opencode-desktop-windows
 opencode-desktop-mac
 claude-desktop-windows
 claude-desktop-mac
+codex-desktop-mac
