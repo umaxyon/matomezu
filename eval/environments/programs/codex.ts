@@ -146,8 +146,8 @@ async function answerWindows(s: Screen) {
   await s.settled()
   await s.clickUntil([[574, 494]], 850, 825, "dark")
   await s.clickUntil([[960, 825]], 960, 878, "dark")
-  await s.clickUntil([[960, 825]], 880, 551, "dark")
-  await s.clickUntil([[1084, 551]], 960, 878, "light")
+  await s.clickUntil([[960, 825]], 890, 549, "dark")
+  await s.clickUntil([[1087, 549]], 960, 878, "light")
   await s.settled()
   await s.arrange?.("ChatGPT", desktop())
 }
