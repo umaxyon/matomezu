@@ -44,6 +44,7 @@ const APPS = [
   ["opencode", "mac"],
   ["claude", "windows", "cli"],
   ["claude", "mac", "cli"],
+  ["codex", "mac"],
 ] as const
 export interface OnGithub {
   id: string

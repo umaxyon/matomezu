@@ -146,12 +146,16 @@ export const opencodeDesktop: EnvProgram = {
   ],
   window: {
     title: "OpenCode",
+    exe: desktop,
     opened: async (s, _, again) => {
-      if (OS !== "linux") {
+      if (!again && OS !== "linux") {
+        // 同じ問いの「Enable」→ 入力欄
+        const [x, y] = OS === "windows" ? [800, 606] : [673, 539]
+        await s.until(x, y, "dark", 120_000)
+        await s.clickUntil([[x + 20, y]], 100, 650, "light") // 問いの間は、後ろが暗い
         await s.settled()
-        return
-      }
-      if (!again) {
+        await (OS === "windows" ? s.click(560, 408) : s.click(400, 395))
+      } else if (!again) {
         // 「プラグイン「matomezu」を有効にしますか？」の「有効にする」
         await s.until(778, 588, "dark", 120_000)
         await s.click(815, 588)
@@ -161,6 +165,7 @@ export const opencodeDesktop: EnvProgram = {
     },
     // 「バックグラウンドで実行され続けます」の「終了」
     closing: async s => {
+      if (OS !== "linux") return
       await s.until(822, 475, "dark")
       await s.click(839, 475)
     },

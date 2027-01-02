@@ -62,7 +62,12 @@ export function screenOn(input: Input, pace = 500, shots = ""): Screen {
       await input.click(x, y)
     },
     arrange: input.arrange,
-    close: input.close,
+    async close() {
+      await input.close()
+      if (!shots) return
+      await Bun.sleep(1_500)
+      keep("closed")
+    },
     save: input.save,
     async settled() {
       let before = small(input.picture())

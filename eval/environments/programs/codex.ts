@@ -1,9 +1,9 @@
-// Codex の端末版（matomezu run の中）とデスクトップ版（ChatGPT のアプリ。WSL・Linux だけ）。サインインの代わりに、設定の model_providers で偽のモデルにつなぐ
+// Codex の端末版（matomezu run の中）とデスクトップ版（ChatGPT のアプリ。WSL と Mac）。サインインの代わりに、設定の model_providers で偽のモデルにつなぐ
 import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { entrance } from "../tool/place"
+import { entrance, OS, WHERE } from "../tool/place"
 import { closed } from "../tool/guard"
-import { baseEnv, type EnvProgram, type Launch, type Place } from "./program"
+import { APP_HOMES, appEnv, baseEnv, type EnvProgram, type Launch, type Place } from "./program"
 import { inTerminal } from "./terminal"
 
 const program = () => process.env.EVAL_CODEX ?? Bun.which("codex") ?? "codex"
@@ -63,10 +63,14 @@ default_tools_approval_mode = "approve"
 
 const desktop = () => {
   const dir = process.env.EVAL_CODEX_DESKTOP ?? "/usr/lib/chatgpt"
-  const found = ["usr/lib/chatgpt/ChatGPT", "ChatGPT"].map(f => join(dir, f)).find(f => existsSync(f))
-  if (!found) throw new Error("EVAL_CODEX_DESKTOP に、公式の deb を広げたフォルダを渡す")
+  const found = ["usr/lib/chatgpt/ChatGPT", "ChatGPT", "ChatGPT.app/Contents/MacOS/ChatGPT"].map(f => join(dir, f)).find(f => existsSync(f))
+  if (!found) throw new Error("EVAL_CODEX_DESKTOP に、公式の配布物を広げたフォルダを渡す")
   return found
 }
+
+const DATA = "codex-data" // Mac のアプリの画面の側の置き場
+const plist = (key: string) =>
+  Bun.spawnSync(["/usr/bin/plutil", "-extract", key, "raw", join(dirname(desktop()), "../Info.plist")]).stdout.toString().trim() || "不明"
 
 interface Hook {
   key: string
@@ -114,13 +118,19 @@ async function trustHooks(place: Place, env: Record<string, string>): Promise<vo
 }
 
 export const codexDesktop: EnvProgram = {
-  title: "WSL の Codex デスクトップ版（ChatGPT のアプリ）",
+  title: `${WHERE} の Codex デスクトップ版（ChatGPT のアプリ）`,
   plugin: "リポジトリの clients/codex の写しをマーケットプレイスとして足し、フックを承認した（アプリの画面からの導入と承認は確かめていない）",
   humanOpen: [],
   humanReopen: "アプリの窓を閉じる。道具がもう一度開いたら、前の会話を開く",
   limits: { unsupported: ["clear"] },
   window: {
+    title: "ChatGPT",
+    exe: desktop,
     opened: async (s, _, again) => {
+      if (OS === "mac") {
+        await s.settled()
+        return
+      }
       if (!again) {
         // 仕事の種類の 1 つ → 「続ける」。外につながらない回の画面で、つながる回とは配置も言葉も違う
         await s.until(538, 670, "dark", 120_000)
@@ -144,20 +154,22 @@ export const codexDesktop: EnvProgram = {
     compact: ["/compact"],
   },
   version: () => {
+    if (OS === "mac") return plist("CFBundleShortVersionString")
     const file = join(dirname(desktop()), "resources/linux-package-metadata.json")
     return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")).version ?? "不明") : "不明"
   },
-  started: async place => existsSync(join(place.dir, "user/.config/Codex")),
+  started: async place => existsSync(join(place.dir, OS === "mac" ? DATA : "user/.config/Codex")),
   prepare: async (place, model): Promise<Launch> => {
     if (!("fake" in model)) throw new Error("本物のモデルは、サインインが要るので道具では流さない（README の「道具の無い環境」）")
-    symlinkSync(join(dirname(desktop()), "resources/codex"), join(place.bin, "codex"))
-    const env = baseEnv(place)
+    symlinkSync(join(dirname(desktop()), OS === "mac" ? "../Resources/codex" : "resources/codex"), join(place.bin, "codex"))
+    const env = appEnv(baseEnv(place))
     mkdirSync(env.HOME as string, { recursive: true })
     const own = configure(place, model.fake, (cmd, more) => {
       const r = Bun.spawnSync(cmd, { cwd: place.work, env: { ...env, ...closed(), ...more }, stdin: "ignore", stdout: "pipe", stderr: "pipe" })
       if (r.exitCode !== 0) throw new Error(`${cmd.join(" ")}: ${(r.stderr.toString() || r.stdout.toString()).trim()}`)
     })
     await trustHooks(place, { ...env, ...own })
+    if (OS === "mac") return { cmd: () => [desktop()], env: { ...env, ...own, CODEX_ELECTRON_USER_DATA_PATH: join(place.dir, DATA) }, own: [...APP_HOMES, "MATOMEZU_HOME", "CODEX_HOME", "CODEX_ELECTRON_USER_DATA_PATH"] }
     return { cmd: () => [desktop(), "--no-sandbox", "--disable-gpu"], env: { ...env, ...own }, own: ["HOME", "MATOMEZU_HOME", "CODEX_HOME"] }
   },
 }

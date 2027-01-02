@@ -51,12 +51,12 @@ const desktop = () => {
 let gateway = "" // 今の通しの、偽のモデルの所
 const data = (place: Place) => join(place.dir, "user", { linux: ".config", windows: "AppData/Local", mac: "Library/Application Support" }[OS], "Claude-3p")
 
-// Mac では、ホームを替えるとキーチェーンが無く、作るかを聞く窓で止まる。試しのホームに空の物を作っておく
+// Mac では、ホームを替えるとキーチェーンが無く、作るかを聞く窓で止まる。試しのホームに空の物を作っておく（空のパスワードでは開けられない）
 function makeKeychain(env: Record<string, string>): void {
   mkdirSync(join(env.HOME as string, "Library/Keychains"), { recursive: true })
   mkdirSync(join(env.HOME as string, "Library/Preferences"), { recursive: true })
   const at = join(env.HOME as string, "Library/Keychains/login.keychain-db")
-  for (const args of [["create-keychain", "-p", "", at], ["list-keychains", "-d", "user", "-s", at], ["default-keychain", "-d", "user", "-s", at], ["unlock-keychain", "-p", "", at], ["set-keychain-settings", at]]) {
+  for (const args of [["create-keychain", "-p", "fake", at], ["list-keychains", "-d", "user", "-s", at], ["default-keychain", "-d", "user", "-s", at], ["unlock-keychain", "-p", "fake", at], ["set-keychain-settings", at]]) {
     const r = Bun.spawnSync(["/usr/bin/security", ...args], { env, stdout: "ignore", stderr: "pipe" })
     if (r.exitCode !== 0) throw new Error(`security ${args[0]}: ${r.stderr}`)
   }
@@ -71,6 +71,7 @@ export const claudeDesktop: EnvProgram = {
   needs: ["downloads.claude.ai"], // アプリが、中で使う Claude Code を取りに行く
   window: {
     title: "Claude",
+    exe: desktop,
     opened: async (s, _, again) => {
       if (OS === "mac") {
         await s.settled()
@@ -126,9 +127,7 @@ export const claudeDesktop: EnvProgram = {
       if (r.exitCode !== 0) throw new Error(`claude plugin ${args.join(" ")}: ${(r.stderr.toString() || r.stdout.toString()).trim()}`)
     }
     gateway = provider.inferenceGatewayBaseUrl
-    // 画面の側は、プロキシの環境変数を見ない OS がある
-    const shut = ["--proxy-server=http://127.0.0.1:9", "--proxy-bypass-list=downloads.claude.ai"]
-    return { cmd: () => [desktop(), ...(OS === "linux" ? ["--no-sandbox", "--disable-gpu"] : shut)], env, own: [...APP_HOMES, "MATOMEZU_HOME"] }
+    return { cmd: () => [desktop(), ...(OS === "linux" ? ["--no-sandbox", "--disable-gpu"] : [])], env, own: [...APP_HOMES, "MATOMEZU_HOME"] }
   },
   // 窓の一覧に前の会話は出ないので、同じ会話を CLI で開き直して送る
   resume: async (place, session, text) => {
