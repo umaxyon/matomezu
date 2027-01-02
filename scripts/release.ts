@@ -1,6 +1,7 @@
 // リリース（matomezu の版を npm に出し、GitHub Releases を作る）の git のタグを付ける。流すのは main_manager で、手順は規約の「作業の進め方」の「リリース」。
 //   bun scripts/release.ts --draft
 //     origin/main の先頭が次の版に入れるチケット（前の版のタグからの、Done: true の取り込みのチケット）と、次の版（前の版の Z を 1 上げた物）と、公開の npm の一番新しい SDK から消えた id と文言の鍵を出す。
+//     配布中のデスクトップ版のうち、人の確認記録と違う物・記録が無い物・版が読めない物を出す
 //     初めての版（前の版のタグが無い）はチケットを出さない（リリースの本文は初めての版の紹介だけ）
 //   bun scripts/release.ts vX.Y.Z --notes-page <ページの id> [--raise-reason <訳>] [--accept-vuln <脆弱性の番号>=<訳>]...
 //     ユーザーが確かめたリリースの本文のページ（main の worktree の開発の常駐のマークダウンのページ）の文で、origin/main の先頭に注釈付きのタグを付けて push する。
@@ -8,6 +9,7 @@
 //     配る物の既知の脆弱性（release/scan-vulns.ts）があるか、調べられなければ止める。開発だけに使う外のライブラリの物は知らせるだけ。ユーザーがその回のリリースで名指しで認めた物だけを --accept-vuln で通す（--draft でも調べて知らせる）
 //     入れる・更新する・取り外すで利用者の pnpm・npm・bun の設定が変わるか、調べられなければ止める（settings-watch.ts。Linux でだけ調べられるので、WSL で流す。--draft でも調べて知らせる）
 //     npm に出す README を作れなければ止める（npm-pack/readme.ts。--draft でも調べて知らせる）
+//     デスクトップ版に人の確認記録と違う物・記録が無い物・版が読めない物があれば止める
 //     GitHub の environment release に承認者が無ければ止める（release/environment.ts）
 //     push で .github/workflows/release.yml が動く（npm に出す前に environment release でユーザーの承認を待つ）
 //   bun scripts/release.ts --check <タグ> --main <ref> / --check-form <タグ>
@@ -20,6 +22,7 @@ import { buildNpmReadme, readmeRef } from "./npm-pack/readme"
 import { npmAt, publishedSdk, publishedSdkVersions } from "./npm-pack/registry"
 import { buildPluginSdk, pluginApiVersion, sdkDifferences } from "./plugin-sdk"
 import { goneIds, messageKeysOfSdk, publicIdsOfSdk } from "./public-ids"
+import { desktopProblem } from "./release/desktop-versions"
 import { approvalProblem, readEnvironments } from "./release/environment"
 import { readNotesPage } from "./release/notes-page"
 import { scanVulns } from "./release/scan-vulns"
@@ -115,6 +118,7 @@ if (process.argv.includes("--draft")) {
   if (untested) console.log(`注意: ${untested}`)
   console.log(`前の版: ${previous ?? "無し（初めての版）"}`)
   console.log(`次の版（言われなければ）: ${nextPatchTag(previous)}`)
+  console.log((await desktopProblem(repo, tip)) ?? "人の確認が必要なデスクトップ版: 無し")
   // 直しは integration とテスターを通るので、タグを付ける前より早く知らせる
   if (gitOk(repo, "diff", "--quiet", tip)) {
     const found = await scanVulns(repo, NPM_REGISTRY)
@@ -213,6 +217,9 @@ for (const v of vulns.shipped) console.log(`${v.id} は、ユーザーが認め�
 
 const settings = settingsProblem(await watchSettings(repo))
 if (settings) fail(settings)
+
+const desktops = await desktopProblem(repo, tip)
+if (desktops) fail(desktops)
 
 tagRelease(repo, tag as string, tip, text)
 git(repo, "push", "origin", `refs/tags/${tag}`)
