@@ -32,7 +32,7 @@ export const codexTerminal = inTerminal({
 const HOME = "codex" // 試しの場所の中の CODEX_HOME
 
 // 偽のモデルと matomezu のプラグインを、試しの CODEX_HOME に入れる
-function configure(place: Place, url: string, run: (cmd: string[], env: Record<string, string>) => void, more = ""): Record<string, string> {
+function configure(place: Place, url: string, run: (cmd: string[], env: Record<string, string>) => void): Record<string, string> {
   const home = join(place.dir, HOME)
   mkdirSync(home, { recursive: true })
   writeFileSync(
@@ -50,7 +50,7 @@ screen_reader_detection_done = true
 trust_level = "trusted"
 [plugins."matomezu@matomezu".mcp_servers.matomezu]
 default_tools_approval_mode = "approve"
-${more}`,
+`,
   )
   const plugin = join(place.dir, "plugin")
   cpSync(join(place.repo, "clients/codex"), plugin, { recursive: true })
@@ -67,12 +67,6 @@ const desktop = () => {
   if (!found) throw new Error("EVAL_CODEX_DESKTOP に、公式の配布物を広げたフォルダを渡す")
   return found
 }
-
-// アプリの会話は、コマンドごとの許可の頼みを断り、request_permissions だけを利用者に聞く。
-// そのツールは Codex の既定では出ないので、許可の問いを見るために出す
-const ASKS = `[features]
-request_permissions_tool = true
-`
 
 // アプリの画面の側の置き場
 const DATA = OS === "mac" ? "user/Library/Application Support/Codex" : "user/.config/Codex"
@@ -176,7 +170,7 @@ export const codexDesktop: EnvProgram = {
     const own = configure(place, model.fake, (cmd, more) => {
       const r = Bun.spawnSync(cmd, { cwd: place.work, env: { ...env, ...closed(), ...more }, stdin: "ignore", stdout: "pipe", stderr: "pipe" })
       if (r.exitCode !== 0) throw new Error(`${cmd.join(" ")}: ${(r.stderr.toString() || r.stdout.toString()).trim()}`)
-    }, ASKS)
+    })
     await trustHooks(place, { ...env, ...own })
     if (OS === "mac") return { cmd: () => [desktop()], env: { ...env, ...own }, own: [...APP_HOMES, "MATOMEZU_HOME", "CODEX_HOME"] }
     return { cmd: () => [desktop(), "--no-sandbox", "--disable-gpu"], env: { ...env, ...own }, own: ["HOME", "MATOMEZU_HOME", "CODEX_HOME"] }
