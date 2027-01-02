@@ -33,7 +33,7 @@ type museDeliverCmd struct{}
 
 // museRun は、matomezu run muse の事情
 var museRun = &ptyProgram{
-	onlyOn:         "Windows",
+	onlyOn:         museprogram.RunsOn(),
 	check:          museprogram.CheckRun,
 	command:        museprogram.RunCommand,
 	watch:          museprogram.RunWatchArgs,
@@ -67,7 +67,7 @@ func museMCP(session string, run runPlace) mcpCmd {
 }
 
 // museRunPlace は、この Muse を動かしている matomezu run（中でなければゼロ値）。
-// 会話間の送信がある OS では、ほかの AI の matomezu run の中で開いた Muse がその run に触れないよう、いつもゼロ値
+// 会話間の送信で起こせる OS では、ほかの AI の matomezu run の中で開いた Muse がその run に触れないよう、いつもゼロ値
 func museRunPlace() runPlace {
 	if !museprogram.WakesInRun {
 		return runPlace{}

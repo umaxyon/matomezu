@@ -1,5 +1,5 @@
 // npm のレジストリを見る部品: パッケージの版がもう出ているか、出ているプラグインSDK を取って開く所。npm-pack.ts（出す回）と release.ts（git のタグを付ける前の確かめ）が使う
-import { mkdtempSync, readdirSync } from "node:fs"
+import { mkdtempSync, readdirSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { PLUGIN_SDK_NAME } from "./manifest"
@@ -22,6 +22,22 @@ export function isPublished(npm: Npm, spec: string): boolean {
   if (!view.ok) throw new Error(`npm view ${spec} failed:\n${view.err}`)
   return view.out !== ""
 }
+
+/** spec（名前@版）がレジストリから取れるか。版の情報が見えても tgz がまだ無いことがあるので、実際に取ってみる */
+export function arrival(npm: Npm, spec: string): { ok: boolean; err: string } {
+  const dir = mkdtempSync(join(tmpdir(), "npm-arrival-"))
+  try {
+    const { ok, err } = npm(["pack", spec, "--pack-destination", dir])
+    return { ok, err }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+/** npm publish が、同じ版がもうあるために断られたか。番号（403・409）では、権限の無いときや処理の途中のときと見分けられないので、文で見る
+ * （npm とその公開のレジストリは publish over、Verdaccio は already present） */
+export const isAlreadyPublishedError = (err: string) =>
+  /cannot publish over|EPUBLISHCONFLICT|this package is already present/i.test(err)
 
 /** レジストリにある、版 version のプラグインSDK を取って開いたフォルダ（無ければ undefined。ほかの失敗では止まる） */
 export function publishedSdk(npm: Npm, version: string): string | undefined {
