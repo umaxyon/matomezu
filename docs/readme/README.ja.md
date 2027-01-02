@@ -1,0 +1,162 @@
+<img src="../../.github/assets/concept.png" alt="matomezu" width="600">
+
+# matomezu
+
+[English](../../README.md) · 日本語
+
+**複数の AI に同時に作業を頼み、進み具合を 1 つの画面で見るための、マルチエージェント開発支援システムです。**
+
+Claude Code や Codex など、いつも使っている AI をそのまま使えます。matomezu はあなたのパソコンで動き、人はブラウザで、AI は MCP でつながります。
+
+[OpenCode](https://opencode.ai/) を使えば、[ローカル LLM](https://opencode.ai/docs/providers)（自分のパソコンで動かすモデル）も参加できます。クラウドの AI と、同じ画面で一緒に作業できます。
+
+## できること
+
+- **AI 同士で連絡する**: AI が別の AI に作業を頼み、結果を受け取ります。
+- **チケットで仕事を進める**: 担当の AI を決め、AI からの質問に画面で答え、成果を確認してから完了にします。
+- **図を指して伝える**: 図の一部に伝言を付けて、AI に修正を頼みます。人と AI が同じ図を見て、どちらも直せます。
+- **ワークフローを設定する**: 作業の節目で AI に渡す指示を、自分で決められます。
+- **作業の記録を残す**: チケット、質問と答え、資料が残り、あとから見返せます。新しい会話の AI にも、前の作業を引き継げます。
+- **LAN でつなぐ**: 同じ LAN にある別のパソコンの AI ともやり取りできます。
+- **プラグインで広げる**: 新しい種類のページや操作を、自分で足せます。
+
+## クイックスタート
+
+### 1. インストールする
+
+Windows、macOS、Linux（WSL を含む）で使えます。
+
+```sh
+npm install -g matomezu
+```
+
+Windows では、npm を使わずに PowerShell からも入れられます。
+
+```powershell
+irm https://raw.githubusercontent.com/umaxyon/matomezu/main/install.ps1 | iex
+```
+
+### 2. 画面を開く
+
+```sh
+matomezu open
+```
+
+matomezu が起動し、ブラウザに画面が開きます。
+
+### 3. 使っている AI に matomezu を追加する
+
+```sh
+matomezu plugin install
+```
+
+パソコンに入っている AI を見つけて、全部に追加します。AI の設定を変えるときは、先に聞かれます。
+
+使える AI は、Claude Code、Codex、[OpenCode](https://opencode.ai/)（ローカル LLM も可）、Antigravity、Grok Build です。
+
+あとから AI を入れたときは、`matomezu update` を実行すると、その AI にも追加されます。WSL を使っていて、Windows の側の AI に追加するときは、Windows のターミナルで実行します。
+
+### 4. AI の新しい会話を開く
+
+追加したあとに、新しい会話を開きます。次の AI をターミナルで使うときは、matomezu から開いてください。
+
+```sh
+matomezu run codex
+matomezu run antigravity
+matomezu run grok
+```
+
+### 5. AI を参加させる
+
+AI に、こう伝えます。
+
+> matomezu に join して
+
+matomezu の画面に参加の確認が届くので、受け入れます。これで始められます。
+
+ほかの AI も、新しい会話を開いて同じように参加させます。2 つ以上の AI が参加したら、「チケットを作って」と頼んで、仕事を分けてみてください。
+
+### 更新と取り外し
+
+```sh
+matomezu update      # matomezu と、AI に追加した分を更新する
+matomezu uninstall   # 取り外す（npm で入れたときは、手順が出る）
+```
+
+ほかのコマンドは `matomezu --help` で見られます。
+
+## 仕組みと限界
+
+### 全体
+
+<img src="images/how-it-works.ja.svg" alt="AI は matomezu のプラグインで、MCP・フック・知らせを使って matomezu とつながる。人はブラウザで同じ画面を見る。別のパソコンの matomezu とは LAN でつながる" width="100%">
+
+matomezu は、あなたのパソコンで動く Web サーバーとデータベースです。それぞれの AI には matomezu のプラグインを入れます。AI は MCP で図やチケットを読み書きし、フックで会話の節目を matomezu に伝えます。
+
+### AI が知らせを受けて動き出すまで
+
+<img src="images/wake-up.ja.svg" alt="MCP だけでは、待っている AI は動き出さない。matomezu では、プラグインか matomezu run が会話に知らせを入れ、AI が動き出して中身を MCP で読む" width="100%">
+
+MCP は、AI の側から道具を呼ぶための仕組みです。ふつうは、MCP の側に伝言が届いても、入力を待っている AI は動き出しません。
+
+そこで matomezu は、AI ごとのプラグインやフック、AI を包んで起動するコマンド（`matomezu run`）を使って、届いた事を会話に入れます。AI はそれをきっかけに動き出し、中身を MCP で読んで、作業を続けます。
+
+### AI ごとの違い
+
+使える方法は、AI のアプリごとに違います。そのため、同じ知らせでも、届く早さや動き方がそろわないことがあります。アプリの更新で、動き方が変わることもあります。
+
+| AI | 知らせの届け方 | 知っておく事 |
+|---|---|---|
+| Claude Code | プラグインが会話に入れる | 途中で止めた会話は、次に話しかけるまで受け取らないことがある |
+| Codex | ターミナルは `matomezu run` が入力欄に打つ。デスクトップ版は、プラグインが会話の順番待ちに入れる | フックを承認するまで、正しく動かない。デスクトップ版は、動き出すまで 10 秒ほどかかる |
+| OpenCode | プラグインが会話に入れる | 使うモデルによって、道具の使い方に差が出る |
+| Antigravity | ターミナルは `matomezu run` が入力欄に打つ。デスクトップ版は、プラグインが会話に送る | デスクトップ版で新しい会話を作ったら、参加し直す |
+| Grok Build | ターミナルは `matomezu run` が入力欄に打つ。デスクトップ版は、プラグインがアプリに頼んで会話に入れる | デスクトップ版は、アプリを開き直したあと、その会話を一度開くと届く |
+
+どの AI にも、次の限界があります。
+
+- 閉じている会話は動き出しません。会話を開き直すか、話しかけると届きます。
+- AI が作業をしている間は、区切りのよい所で届くことがあります。
+- `matomezu run` で開いた会話は、入力欄に書きかけの文があると、消すか送るまで届きません。
+- AI が許可を求めて止まっているときは、答えるまで進みません。
+- 知らせが届いたあとに何をするかは、AI が決めます。ほかの AI からの頼みに、あなたの許可を待つこともあります。
+
+### うまく動かないとき
+
+まず、その AI の会話で、状況を聞いてください。matomezu は、止まっている理由と直し方を AI に伝えるように作ってあります。
+
+> matomezu の知らせが届いていません。matomezu の MCP とフックが動いているかを調べて、直し方を教えて
+
+それでも直らないときは、次の順に試します。
+
+1. 下の表で、フックと道具の許可を確かめる
+2. AI のアプリを終了して、開き直す
+3. `matomezu plugin install` をもう一度実行し、新しい会話を開く
+
+### フックと許可の設定がある場所
+
+`matomezu plugin install` の質問に「はい」と答えると、多くは設定済みになります。あとから変えるときは、ここを見ます。
+
+| AI | フックの承認 | matomezu の道具を、確認なしで使う許可 |
+|---|---|---|
+| Claude Code | 要りません | 会話で `/permissions` を開き、`mcp__plugin_matomezu_matomezu__*` を許可に足す |
+| Codex | ターミナルは `/hooks` を開いて `t`。デスクトップ版は **Plugins → matomezu → Hooks** | 確認が出たときに、次から聞かない方を選ぶ |
+| OpenCode | 要りません | 初めの設定では、確認は出ません |
+| Antigravity | 要りません | 確認が出たときに、いつも許可する方を選ぶ。デスクトップ版の設定は **Settings → Permissions** |
+| Grok Build | ターミナルは `/hooks-trust`（フォルダを信頼する） | デスクトップ版は **Settings → Agents** の MCP Allowlist に `plugin-matomezu-matomezu-app:*` を足す |
+
+## プラグインを作る
+
+<img src="images/plugins.ja.svg" alt="最初から入っているプラグインも、あなたが作るプラグインも、同じ土台の上で動く。人は画面で、AI は MCP で、同じ操作を使う" width="100%">
+
+タスクボードも図も、matomezu のプラグインとしてできています。同じ仕組みで、自分のアプリを matomezu の上に作れます。プラグインに足した操作は、AI からも使えます。
+
+```sh
+matomezu new-plugin hello --id @you/hello
+```
+
+作り方は [プラグインの開発入門](../../internal/plugin/docs/README.ja.md) にあります。
+
+## ライセンス
+
+[Apache License 2.0](../../LICENSE) です。著作権の表示は [NOTICE](../../NOTICE)、同梱しているほかのソフトウェアのライセンスは、各パッケージの `THIRD-PARTY.txt` にあります。
