@@ -84,6 +84,7 @@ type IntroImageTable = { [K in (typeof introImages)[number]["id"]]: (typeof intr
 export const FOLDER = kit.defineSystemFolder({
   id: "manuals",
   title: "Manuals",
+  order: 80,
   holdsNothing: true,
   aiDescription: "Read-only user guides, not AI instructions. provider is the plugin ID. Notes and marks allowed.",
 })

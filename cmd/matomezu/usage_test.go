@@ -163,7 +163,7 @@ func TestHelpNamesTheAIProgramsEachCommandTakes(t *testing.T) {
 	}
 	list := strings.Join(strings.Fields(helpOf(t)), " ")
 	for _, help := range []string{list, strings.Join(strings.Fields(helpOf(t, "run")), " ")} {
-		if !strings.Contains(help, runnableAIs()) || !strings.Contains(help, "muse (on Windows)") {
+		if !strings.Contains(help, runnableAIs()) || !strings.Contains(help, "muse (on Windows and macOS)") {
 			t.Errorf("run does not name every AI program:\n%s", help)
 		}
 	}

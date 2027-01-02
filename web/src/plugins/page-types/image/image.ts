@@ -103,6 +103,7 @@ export const IMAGE = kit.definePageType({
 export const IMAGES = kit.defineSystemFolder({
   id: "images",
   title: "Images",
+  order: 50,
   holdsPageType: IMAGE.id,
   aiDescription: `Only image pages, which are only here and in subfolders. Import an image with import_image, then make its page with @matomezu/base:page-create (type ${IMAGE.id}, fields {asset, width, height} as import_image answers them). To see what an image shows, call read_image with its page's id.`,
 })

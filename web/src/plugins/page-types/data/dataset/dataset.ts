@@ -140,6 +140,7 @@ export const DATASET = kit.definePageType({
 export const DATASETS = kit.defineSystemFolder({
   id: "datasets",
   title: "Datasets",
+  order: 60,
   holdsPageType: DATASET.id,
   aiDescription: `Only dataset pages (tables of data that charts show), which are only here and in subfolders. Make a dataset here with @matomezu/base:page-create (type ${DATASET.id}, fields {columns, rows}); change its table with @matomezu/base:page-update (fields: the whole table, or setRows, addRows and removeRows).`,
 })

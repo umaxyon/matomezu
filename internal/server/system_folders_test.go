@@ -190,17 +190,24 @@ func TestSystemFoldersAreAddedAtStartAndWhenPluginsChange(t *testing.T) {
 		t.Fatalf("the log at start:\n%s", logged)
 	}
 	docs := documentsOf(t, hub)
-	if len(docs) != baseSystemFolders || hub.folders[storage.HomeID].entries[0] != docs[0] {
+	if len(docs) != baseSystemFolders || !slices.Equal(hub.folders[storage.HomeID].entries[:baseSystemFolders], docs) {
 		t.Fatalf("system folders %v in home %v", docs, hub.folders[storage.HomeID].entries)
 	}
 	if b := hub.Book("b9"); b == nil || !strings.Contains(string(b.Body), `"title":"Documents 2"`) {
 		t.Fatalf("the book with the same title = %+v", b)
 	}
 	got := hub.AIFolder("", "")
-	if got == nil || got.Lineup[0].Title != "Documents" || got.Lineup[0].SystemFolder != "@matomezu/base:documents" {
-		t.Fatalf("read_folder = %+v", got)
+	if got == nil {
+		t.Fatal("read_folder answered nothing")
 	}
-	if inner := hub.AIFolder(docs[0], ""); inner == nil || inner.Title != "Documents" || inner.SystemFolder != "@matomezu/base:documents" {
+	order := []string{}
+	for _, e := range got.Lineup[:baseSystemFolders] {
+		order = append(order, e.Title)
+	}
+	if want := []string{"Workrooms", "Project info", "Favorites", "Documents", "Images", "Datasets", "Scrap tray", "Manuals", "Samples"}; !slices.Equal(order, want) {
+		t.Fatalf("read_folder = %v; want %v", order, want)
+	}
+	if inner := hub.AIFolder(docs[3], ""); inner == nil || inner.Title != "Documents" || inner.SystemFolder != "@matomezu/base:documents" {
 		t.Fatalf("read_folder of the documents = %+v", inner)
 	}
 	// 起動し直しても足さない
@@ -208,7 +215,7 @@ func TestSystemFoldersAreAddedAtStartAndWhenPluginsChange(t *testing.T) {
 	if now := documentsOf(t, again); !slices.Equal(now, docs) {
 		t.Fatalf("after a restart = %v; want %v", now, docs)
 	}
-	// システムフォルダを足す追加プラグインを入れると、その行を印の順の所（@matomezu/base の物の後）に足す。アンインストールしても行は残り、名前は空になる
+	// システムフォルダを足す追加プラグインを入れると、その行をビルトインの物の後（order を書いていないため）に足す。アンインストールしても行は残り、名前は空になる
 	dir := pluginDir(t, "a", map[string]string{
 		"index.ts": `export default { id: "a", messages: { id: "a:messages", messages: { "a:Extra": { en: "Extra" } } }, ` +
 			`systemFolders: [{ id: "a:extra", title: "a:Extra", aiDescription: "x" }] }`,

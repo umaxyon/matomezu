@@ -734,15 +734,15 @@ describe("書庫を整える: 足りないシステムフォルダを足し、�
     expect(done.numbered).toEqual([{ kind: "folder", id: "u", title: "Documents 2" }])
     const after = applied(rows, done)
     expect(folderOf(after, HOME_ID).lineup.map(r => r.id)).toEqual([
-      "docs",
-      "examples",
-      "scraps",
       "rooms",
-      "datasets",
-      "favorites",
-      "images",
-      "manuals",
       "info",
+      "favorites",
+      "docs",
+      "images",
+      "datasets",
+      "scraps",
+      "manuals",
+      "examples",
       "b1",
       "u",
     ])
@@ -758,6 +758,42 @@ describe("書庫を整える: 足りないシステムフォルダを足し、�
       [],
       { pages: {}, folders: {}, removedPages: [], removedFolders: [] },
     ])
+  })
+
+  test("印の順に並んでいた書庫のシステムフォルダを、決めた順に並べ直す。中身とほかのエントリは変えず、2 回目は何も書かない", () => {
+    const rows = withHome(worldRows([testBook("b1", "B", [drawingPage("p1")])]), { id: "u", title: "U" })
+    const settled = applied(rows, full(rows))
+    const home = folderOf(settled, HOME_ID)
+    const byMark = ["docs", "examples", "scraps", "rooms", "datasets", "favorites", "images", "manuals", "info"]
+    const lineup = [
+      ...byMark.map(id => ({ kind: "folder", id })),
+      ...home.lineup.slice(byMark.length).filter(r => r.id !== "u"),
+    ]
+    const old: Rows = {
+      pages: settled.pages,
+      folders: settled.folders.map(f => {
+        const { id } = f as { id: string }
+        if (id === HOME_ID) return { ...home, lineup }
+        return id === "docs" ? { ...(f as object), lineup: [{ kind: "folder", id: "u" }] } : f
+      }),
+    }
+    const done = full(old, LATER) as Settled
+    expect([done.added, Object.keys(done.writes.folders), done.writes.pages]).toEqual([[], [HOME_ID], {}])
+    const after = applied(old, done)
+    expect(folderOf(after, HOME_ID).lineup.map(r => r.id)).toEqual([
+      "rooms",
+      "info",
+      "favorites",
+      "docs",
+      "images",
+      "datasets",
+      "scraps",
+      "manuals",
+      "examples",
+      "b1",
+    ])
+    expect(folderOf(after, "docs").lineup.map(r => r.id)).toEqual(["u"])
+    expect((full(after, LATER) as Settled).writes.folders).toEqual({})
   })
 
   test("定義が在って行の無いバックヤードを、どこにも入れない空の行で足す。2 回目は何も書かない", () => {

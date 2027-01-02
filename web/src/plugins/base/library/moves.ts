@@ -20,7 +20,13 @@ import {
   type TrashRef,
   type WorkKey,
 } from "../../../core/folders"
-import { foldersOver, inTrash, systemFolderIndex, systemFolderOf } from "../../../core/folders-tree"
+import {
+  foldersOver,
+  inTrash,
+  type SystemFolderOrders,
+  systemFolderIndex,
+  systemFolderOf,
+} from "../../../core/folders-tree"
 import type { LineupEntry } from "../../../core/schema/book"
 import { isMoveRefusal, placedEntry, withFolders } from "../utils/placed-entry"
 
@@ -121,7 +127,12 @@ export function trashedEntry(library: Library, entry: string, at: string): Libra
 
 // ゴミ箱の直下のエントリ entry を、フォルダ into の末尾へ戻した書庫。ゴミ箱の直下に無い（no-entry）・先のフォルダが無い（no-folder）・
 // 先がゴミ箱かその中（in-trash）・先のフォルダが持てない種類（kind）なら、その訳
-export function restoredEntry(library: Library, entry: string, into: string): Library | MoveRefusal {
+export function restoredEntry(
+  library: Library,
+  entry: string,
+  into: string,
+  defs: SystemFolderOrders,
+): Library | MoveRefusal {
   const { folders } = library
   const trash = folders[TRASH_ID]
   const ref = trashRefOf(folders, entry)
@@ -131,9 +142,9 @@ export function restoredEntry(library: Library, entry: string, into: string): Li
   if (to.folderRole === "trash" || inTrash(folders, into)) return "in-trash"
   if (!canHold(to, ref.kind)) return "kind"
   const back = { kind: ref.kind, id: entry } as AnyEntryRef
-  // システムフォルダは、書庫ホームの先頭の、印の順の所へ戻る（ほかの物は末尾）
+  // システムフォルダは、書庫ホームの先頭の、決めた順（defs は機能台帳の systemFolders）の所へ戻る（ほかの物は末尾）
   const mark = systemFolderOf(folders[entry])
-  const at = mark === undefined || to.id !== HOME_ID ? to.lineup.length : systemFolderIndex(folders, mark)
+  const at = mark === undefined || to.id !== HOME_ID ? to.lineup.length : systemFolderIndex(folders, mark, defs)
   return withFolders(library, {
     [TRASH_ID]: { ...trash, lineup: trash.lineup.filter(r => r.id !== entry) } as Folder,
     [to.id]: { ...to, lineup: [...to.lineup.slice(0, at), back, ...to.lineup.slice(at)] } as Folder,
