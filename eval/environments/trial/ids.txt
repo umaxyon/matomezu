@@ -1,4 +1,3 @@
 # 試しのワークフローが流す環境
-claude-desktop-windows
 claude-desktop-mac
 codex-desktop-mac

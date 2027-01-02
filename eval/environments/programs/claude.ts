@@ -79,10 +79,14 @@ export const claudeDesktop: EnvProgram = {
           await s.until(380, 396, "dark", 120_000)
           await s.clickUntil([[512, 396]], 380, 396, "light")
           await s.settled()
-          await s.clickUntil([[512, 380], [400, 425]], 380, 449, "dark")
-          await s.clickUntil([[512, 449]], 380, 449, "light")
+          // 一覧は上に開く
+          await s.clickUntil([[512, 382], [342, 84]], 380, 452, "dark")
+          await s.clickUntil([[512, 452]], 380, 452, "light")
         }
         await s.settled()
+        await s.click(262, 52)
+        await s.settled()
+        if (!again) await s.click(656, 385)
         return
       }
       if (!again) {

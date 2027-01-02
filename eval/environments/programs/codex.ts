@@ -119,6 +119,18 @@ async function trustHooks(place: Place, env: Record<string, string>): Promise<vo
   }
 }
 
+// Mac の窓が出るまで、開き直しを繰り返す。出る前に押すと、壁紙を押したことになり、ほかの窓まで隠れる
+async function shownMac(s: Screen) {
+  for (let i = 0; ; i++) {
+    try {
+      return await s.until(250, 600, "light", 5_000)
+    } catch (e) {
+      if (i === 10) throw e
+      await s.arrange?.("ChatGPT", desktop())
+    }
+  }
+}
+
 // Mac の初めの質問（3 枚）。下の「続ける」は、選ぶまで灰色で押せない
 async function answerMac(s: Screen) {
   const shade = (want: "dark" | "light", limit: number) =>
@@ -147,6 +159,7 @@ export const codexDesktop: EnvProgram = {
     exe: desktop,
     opened: async (s, _, again) => {
       if (OS === "mac") {
+        await shownMac(s)
         if (!again) await answerMac(s)
         await s.settled()
         return
