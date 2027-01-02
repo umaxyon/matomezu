@@ -99,6 +99,29 @@ Use `defineWidget` to specify the slot and component. Bind the widget to the plu
 
 For the slots that put a frame on the task board, the values they give and how to show it only for chosen projects, see [step 5 of the tutorial](README.md).
 
+### Still picture of a bird
+
+A bird added to `@matomezu/base:bird-kind` is drawn from its walking sheet wherever it stands still, such as in the bird shape, so it blurs when enlarged. To keep it sharp, put `still.json` in the folder named by `dir` and write `still: true` in the value. If the file cannot be read or has another form, the walking sheet is drawn.
+
+```json
+{
+  "front": {
+    "outline": "M100 200C140 200 180 240 180 300Z",
+    "faces": [
+      { "part": "feather", "shade": 1, "d": "M100 200C140 200 180 240 180 300Z" },
+      { "fill": "#1b1b1b", "d": "M120 220C124 220 124 226 120 226Z" }
+    ]
+  },
+  "left": { "outline": "…", "faces": [] },
+  "right": { "outline": "…", "faces": [] }
+}
+```
+
+- All three facings, `front`, `left` and `right`, are required.
+- `outline` is the outer edge of the bird. `faces` are painted in order, only inside it.
+- A face takes either `part` (`feather`, `inner` or `flag`) with `shade`, or a fixed `fill` (`#rrggbb`, in lowercase). A `part` takes its color from the chosen palette, and `shade` (0 to 2) is its brightness.
+- Paths use only `M`, `C` and `Z`. Coordinates are pixels of one 448 × 448 frame, and the part shown is x 82 to 410 and y 135 to 383.
+
 ## matomezu/testing
 
 `createMatomezu` builds a test library with the supplied plugins enabled. Since this call targets no existing record, `run` receives `"none"` for the current record.
