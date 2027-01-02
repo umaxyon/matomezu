@@ -67,32 +67,39 @@ async function take(t: OnGithub, url: string, dir: string): Promise<string> {
   return exe
 }
 
+// インストーラ（exe）に、画面を出さずに dir へ入れさせる引数。効く引数はアプリごとに違う
+const SILENT: Record<string, (dir: string) => string[]> = {
+  opencode: dir => ["--silent", "--dir", dir],
+  antigravity: dir => ["/S", `/D=${dir.replaceAll("/", "\\")}`], // NSIS。/D は最後に、囲まずに渡す
+}
+
 // デスクトップ版の公式の配布物を dir に取って広げる。インストーラだけの物は、画面を出さずに入れ、その断りを答える
 async function takeApp(ai: string, url: string, dir: string): Promise<string | undefined> {
-  mkdirSync(dir, { recursive: true })
   const kind = /\.(\w+)$/.exec(new URL(url).pathname)?.[1] ?? ""
+  const silent = SILENT[ai]
+  if (kind === "exe" && !silent) throw new Error(`${ai} のインストーラを、画面を出さずに動かす引数が分からない`)
+  if (!["exe", "nupkg", "zip", "dmg"].includes(kind)) throw new Error(`広げ方の分からない配布物: ${url}`)
+  mkdirSync(dir, { recursive: true })
   const file = `${dir}.${kind}`
   await download(url, file)
-  const tar = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe")
-  // dmg は、窓を出さずにつなぎ、中のアプリを写す
-  if (kind === "dmg") {
-    const disk = `${dir}-disk`
-    const from = (...cmd: string[]) => {
-      const r = Bun.spawnSync(cmd, { stdout: "pipe", stderr: "pipe" })
-      if (r.exitCode !== 0) throw new Error(`配布物を広げられない: ${r.stderr}${r.stdout}`)
-    }
-    from("/usr/bin/hdiutil", "attach", file, "-nobrowse", "-readonly", "-mountpoint", disk)
-    for (const app of readdirSync(disk).filter(n => n.endsWith(".app"))) from("/usr/bin/ditto", join(disk, app), join(dir, app))
-    from("/usr/bin/hdiutil", "detach", disk, "-force")
-    return undefined
+  const run = (...cmd: string[]) => {
+    const r = Bun.spawnSync(cmd, { stdout: "pipe", stderr: "pipe" })
+    if (r.exitCode !== 0) throw new Error(`配布物を広げられない: ${r.stderr}${r.stdout}`)
   }
-  // Antigravity のインストーラは NSIS。入れる所は最後に、囲まずに渡す
-  const silent = ai === "antigravity" ? ["/S", `/D=${dir.replaceAll("/", "\\")}`] : ["--silent", "--dir", dir]
+  if (kind === "exe" && silent) {
+    run(file, ...silent(dir))
+    return "公式のインストーラを、画面を出さずに GitHub の機械で動かした"
+  }
+  if (kind === "dmg") {
+    // 窓を出さずにつなぎ、中のアプリを写す
+    const disk = `${dir}-disk`
+    run("/usr/bin/hdiutil", "attach", file, "-nobrowse", "-readonly", "-mountpoint", disk)
+    for (const app of readdirSync(disk).filter(n => n.endsWith(".app"))) run("/usr/bin/ditto", join(disk, app), join(dir, app))
+    run("/usr/bin/hdiutil", "detach", disk, "-force")
+  } else if (process.platform === "win32") run(join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe"), "-xf", file, "-C", dir)
   // Mac は、署名とリンクを壊さない OS の道具で広げる
-  const cmd = kind === "exe" ? [file, ...silent] : process.platform === "win32" ? [tar, "-xf", file, "-C", dir] : ["/usr/bin/ditto", "-x", "-k", file, dir]
-  const r = Bun.spawnSync(cmd, { stdout: "pipe", stderr: "pipe" })
-  if (r.exitCode !== 0) throw new Error(`配布物を広げられない: ${r.stderr}${r.stdout}`)
-  return kind === "exe" ? "公式のインストーラを、画面を出さずに GitHub の機械で動かした" : undefined
+  else run("/usr/bin/ditto", "-x", "-k", file, dir)
+  return undefined
 }
 
 // 合否は結果に書き、終わりのコードは 0。結果を出せなかったときと、合格したのに起動した物を止めきれなかったときは投げる
