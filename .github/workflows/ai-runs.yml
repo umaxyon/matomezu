@@ -1,4 +1,4 @@
-# AI のプログラムの端末版を、Windows と Mac で通しで流す（eval/environments の README の「GitHub での通し」）。
+# AI のプログラムの端末版とデスクトップ版を、Windows と Mac で通しで流す（eval/environments の README の「GitHub での通し」）。
 # 毎朝の見回り（ai-updates.yml）のあとに、新しい版が出たか、つながりに関わる所が変わった環境だけを流す。手で始めたときは全部。
 # 偽のモデルにつなぐので、サインインも秘密も要らない。配布物は残さない
 name: ai-runs
@@ -112,10 +112,15 @@ jobs:
           name: matomezu
           path: built
       - name: 通し
+        timeout-minutes: 20 # ジョブの上限より短くし、切れても結果と写しを残す
         run: |
           here=$PWD
           tool=matomezu
-          if [ "$RUNNER_OS" = Windows ]; then here=$(cygpath -m "$PWD"); tool=matomezu.exe; fi
+          if [ "$RUNNER_OS" = Windows ]; then
+            here=$(cygpath -m "$PWD"); tool=matomezu.exe
+            # デスクトップ版の押す場所は、この大きさの画面で決めてある
+            powershell -Command "Set-DisplayResolution -Width 1920 -Height 1080 -Force"
+          fi
           chmod +x "built/$tool"
           export EVAL_MATOMEZU="$here/built/$tool"
           export EVAL_MATOMEZU_COMMIT=$(git rev-parse --short=9 HEAD)

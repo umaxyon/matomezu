@@ -1,8 +1,10 @@
-// Claude Code の端末版と、Claude デスクトップ版の Code タブ（WSL・Linux だけ）。サインインの代わりに、端末版は ANTHROPIC_BASE_URL、デスクトップ版は 3P の設定で偽のモデルにつなぐ
+// Claude Code の端末版と、Claude デスクトップ版の Code タブ。サインインの代わりに、端末版は ANTHROPIC_BASE_URL、デスクトップ版は 3P の設定で偽のモデルにつなぐ
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
-import { baseEnv, type EnvProgram, type Launch, type Place } from "./program"
+import { makeKeychain } from "../tool/keychain"
+import { OS, WHERE } from "../tool/place"
+import { APP_HOMES, appEnv, baseEnv, type EnvProgram, HOMES, type Launch, type Place } from "./program"
 import { inTerminal } from "./terminal"
 
 const program = () => process.env.EVAL_CLAUDE ?? Bun.which("claude") ?? "claude"
@@ -15,6 +17,7 @@ export const claudeTerminal = inTerminal({
     [program(), "--permission-mode", "default", "--plugin-dir", join(place.dir, "plugin"), "--allowedTools", "mcp__plugin_matomezu_matomezu", ...(session ? ["--resume", session] : [])],
   ready: screen => /^❯/m.test(screen) && /\? for shortcuts| mode on/.test(screen) && !screen.includes("esc to interrupt"),
   quit: "/exit",
+  permit: { asks: "Do you want to proceed?", label: "Yes" },
   own: ["CLAUDE_CONFIG_DIR"],
   prepare: (place, url) => {
     const config = join(place.dir, "claude")
@@ -42,22 +45,41 @@ export const claudeTerminal = inTerminal({
 
 const desktop = () => {
   const dir = process.env.EVAL_CLAUDE_DESKTOP ?? ""
-  const found = ["usr/lib/claude-desktop/claude-desktop", "claude-desktop"].map(f => join(dir, f)).find(f => dir && existsSync(f))
-  if (!found) throw new Error("EVAL_CLAUDE_DESKTOP に、公式の deb を広げたフォルダを渡す")
+  const found = ["usr/lib/claude-desktop/claude-desktop", "claude-desktop", "lib/net45/claude.exe", "Claude.app/Contents/MacOS/Claude"].map(f => join(dir, f)).find(f => dir && existsSync(f))
+  if (!found) throw new Error("EVAL_CLAUDE_DESKTOP に、公式の配布物を広げたフォルダを渡す")
   return found
 }
 let gateway = "" // 今の通しの、偽のモデルの所
-const data = (place: Place) => join(place.dir, "user/.config/Claude-3p")
+const data = (place: Place) => join(place.dir, "user", { linux: ".config", windows: "AppData/Local", mac: "Library/Application Support" }[OS], "Claude-3p")
 
 // Claude のデスクトップ版の Code。サインインの代わりに、公式の、claude.ai でない推論サーバーにつなぐ設定（Claude-3p の configLibrary）で偽のモデルにつなぐ
 export const claudeDesktop: EnvProgram = {
-  title: "WSL の Claude デスクトップ版（Code）",
+  title: `${WHERE} の Claude デスクトップ版（Code）`,
   plugin: "リポジトリの clients/claude-code の写しを、claude plugin で入れた（公開のマーケットプレイスからの導入は確かめていない）",
   humanOpen: ["Continue を押し、仕事の種類を選び、左上の </> を押す"],
   humanReopen: "アプリの窓を閉じる。道具がもう一度開いたら、左上の </> を押して、前の会話を開く",
   needs: ["downloads.claude.ai"], // アプリが、中で使う Claude Code を取りに行く
   window: {
+    on: ["linux", "windows", "mac"],
+    title: "Claude",
+    exe: desktop,
     opened: async (s, _, again) => {
+      if (OS === "mac") {
+        if (!again) {
+          // 下と同じ順。窓の大きさが違う
+          await s.until(380, 396, "dark", 120_000)
+          await s.clickUntil([[512, 396]], 380, 396, "light")
+          await s.settled()
+          // 一覧は上に開く
+          await s.clickUntil([[512, 382], [342, 84]], 380, 452, "dark")
+          await s.clickUntil([[512, 452]], 380, 452, "light")
+        }
+        await s.settled()
+        await s.click(262, 52)
+        await s.settled()
+        if (!again) await s.click(656, 385)
+        return
+      }
       if (!again) {
         // 「続ける」（文の行数で位置が少し動く）→ 仕事の種類の 1 つ目 → 「続ける」
         await s.until(500, 502, "dark", 120_000)
@@ -72,7 +94,11 @@ export const claudeDesktop: EnvProgram = {
       if (!again) await s.click(700, 441)
     },
     // 閉じる知らせでは閉じないので、右上の × を押す
-    closing: s => s.click(1218, 47),
+    closing: async s => {
+      if (OS === "linux") await s.click(1218, 47)
+    },
+    // 「常に許可」のキー。ボタンの場所は、左の一覧が開いているかで変わる
+    permit: s => s.key("enter", true),
     compact: ["/compact", ""], // 1 回目の Enter は候補を選ぶだけ
   },
   version: place => {
@@ -82,7 +108,10 @@ export const claudeDesktop: EnvProgram = {
   started: async place => existsSync(join(data(place), "config.json")),
   prepare: async (place, model): Promise<Launch> => {
     if (!("fake" in model)) throw new Error("本物のモデルは、サインインが要るので道具では流さない（README の「道具の無い環境」）")
-    const env = baseEnv(place)
+    const env = appEnv(baseEnv(place))
+    // Windows のアプリは、一時フォルダ（TEMP）が無いと、何も書かずに閉じる
+    for (const k of HOMES) mkdirSync(env[k] as string, { recursive: true })
+    if (OS === "mac") makeKeychain(env)
     const home = env.HOME as string
     const library = join(data(place), "configLibrary")
     for (const d of [library, join(home, ".claude")]) mkdirSync(d, { recursive: true })
@@ -100,14 +129,15 @@ export const claudeDesktop: EnvProgram = {
     writeFileSync(join(data(place), "claude_desktop_config.json"), JSON.stringify({ preferences: { menuBarEnabled: false } }))
     const plugin = join(place.dir, "plugin")
     cpSync(join(place.repo, "clients/claude-code"), plugin, { recursive: true })
-    const settings = { permissions: { allow: ["mcp__plugin_matomezu_matomezu"] } }
+    // 既定の自動モードは、利用者に聞かずに判定する。許可の問いを見るために、毎回聞かせる
+    const settings = { permissions: { allow: ["mcp__plugin_matomezu_matomezu"], defaultMode: "default", disableAutoMode: "disable" } }
     writeFileSync(join(home, ".claude/settings.json"), JSON.stringify(settings))
     for (const args of [["marketplace", "add", plugin], ["install", "matomezu@matomezu"]]) {
       const r = Bun.spawnSync([program(), "plugin", ...args], { cwd: place.work, env, stdin: "ignore", stdout: "pipe", stderr: "pipe" })
       if (r.exitCode !== 0) throw new Error(`claude plugin ${args.join(" ")}: ${(r.stderr.toString() || r.stdout.toString()).trim()}`)
     }
     gateway = provider.inferenceGatewayBaseUrl
-    return { cmd: () => [desktop(), "--no-sandbox", "--disable-gpu"], env, own: ["HOME", "MATOMEZU_HOME"] }
+    return { cmd: () => [desktop(), ...(OS === "linux" ? ["--no-sandbox", "--disable-gpu"] : [])], env, own: [...APP_HOMES, "MATOMEZU_HOME"] }
   },
   // 窓の一覧に前の会話は出ないので、同じ会話を CLI で開き直して送る
   resume: async (place, session, text) => {

@@ -131,7 +131,7 @@ func TestGrokRunKeepsTheFront(t *testing.T) {
 		{"/compact", ptyrun.VerdictType}, {"/context", ptyrun.VerdictType}, {"/model", ptyrun.VerdictType},
 		{"/resume", ptyrun.VerdictWait}, {"/fork", ptyrun.VerdictWait}, {"/always-approve", ptyrun.VerdictWait},
 	} {
-		g := &ptyrun.Gate{Clears: grokRun.clears, Keeps: grokRun.keeps, ManyConversations: grokRun.many}
+		g := &ptyrun.Gate{Clears: grokRun.pty.clears, Keeps: grokRun.pty.keeps, ManyConversations: grokRun.pty.many}
 		g.Note(ptyrun.EventSession, "before")
 		g.Note(ptyrun.EventSession, "front")
 		g.Shown(ptyrun.ScreenPrompt)

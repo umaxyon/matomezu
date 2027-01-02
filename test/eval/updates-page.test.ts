@@ -65,6 +65,12 @@ test("今の版の通しは、全部合格なら緑、落ちた段があれば�
     "r v2.0<br>通し: 「クリアのあと」「開き直しのあと」が不合格<br>人: 記録なし",
   )
   expect(cell("1.9", ["clear"])).toBe("b v2.0<br>通し: 1.9 で「クリアのあと」が不合格<br>人: 記録なし")
+  const known = cellsOf(
+    [found({ version: "v2.0" })],
+    {},
+    { "grok-desktop-mac": { version: "2.0", failed: [], unsupported: ["clear"], at: "", commit: "c" } },
+  ).at(-1)
+  expect(known).toBe("g v2.0<br>通し: ほかは合格、「クリアのあと」は未対応<br>人: 記録なし")
   expect(cell("2.0", [], { state: "missing", missing: ["a"] })).toStartWith("r ")
 })
 

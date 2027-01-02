@@ -42,11 +42,32 @@ type conChild struct {
 // 中の AI が動かすコマンドにも継がれる（Claude Code は、起動したときに自分で同じ物を入れる）
 const noCurrentDir = "NoDefaultCurrentDirectoryInExePath"
 
+func setNoCurrentDir() error {
+	if _, set := os.LookupEnv(noCurrentDir); set {
+		return nil
+	}
+	return os.Setenv(noCurrentDir, "1")
+}
+
+// Unwrapped は、args の AI のプログラムを、疑似端末で包まずに起動する物（起動の書き方は、疑似端末の中で起動するときと同じ。このプロセスの環境に noCurrentDir を入れる）
+func Unwrapped(args []string) (*exec.Cmd, error) {
+	if err := setNoCurrentDir(); err != nil {
+		return nil, err
+	}
+	line, err := commandLine(args)
+	if err != nil {
+		return nil, err
+	}
+	words, err := windows.DecomposeCommandLine(line)
+	if err != nil {
+		return nil, err
+	}
+	return &exec.Cmd{Path: words[0], SysProcAttr: &syscall.SysProcAttr{CmdLine: line}}, nil
+}
+
 func startChild(args []string, cols, rows int) (child, error) {
-	if _, set := os.LookupEnv(noCurrentDir); !set {
-		if err := os.Setenv(noCurrentDir, "1"); err != nil {
-			return nil, err
-		}
+	if err := setNoCurrentDir(); err != nil {
+		return nil, err
 	}
 	line, err := commandLine(args)
 	if err != nil {

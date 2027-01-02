@@ -1,5 +1,6 @@
 // 環境ごとに違う所: 起動の仕方と、有れば会話への文の送り方。ほかは run.ts が同じ順で流す
 import { dirname, join } from "node:path"
+import type { Limits } from "../tool/steps"
 import type { Window } from "./window"
 
 export interface Place {
@@ -24,6 +25,8 @@ export interface Hands {
   type(place: Place, text: string): Promise<void> // 窓に打って送る
   shows(place: Place, text: string): Promise<void> // 窓に出るまで待つ
   quit(place: Place, session: string): Promise<void> // 窓を閉じる。session は、次に開き直す会話
+  permit?(place: Place): Promise<void> // 窓に出たツールの許可の問いに、許すと答える
+  dismiss?(place: Place): Promise<void> // 出たままの問いを、答えずに閉じる
   compact?: string[] // 要約のために窓に順に打つ文（program.compact があれば使わない）
   screen(place: Place): Promise<string> // 今の窓の字（落ちたときに残す）
 }
@@ -52,6 +55,9 @@ export const baseEnv = (place: Place): Record<string, string> => {
 }
 // HOME のほかに、Windows でふだんの設定の場所を指す環境変数
 export const HOMES = process.platform === "win32" ? ["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP"] : ["HOME"]
+// Mac のアプリは、HOME でなくこれで設定の置き場を決める
+export const APP_HOMES = process.platform === "darwin" ? [...HOMES, "CFFIXED_USER_HOME"] : HOMES
+export const appEnv = (env: Record<string, string>): Record<string, string> => (process.platform === "darwin" ? { ...env, CFFIXED_USER_HOME: env.HOME as string } : env)
 
 const posixEnv = (place: Place) => ({
   USER: process.env.USER ?? "user",
@@ -69,6 +75,7 @@ export interface EnvProgram {
   humanOpen: string[] // 起動してから文を打つまでに、人がする事
   humanReopen: string // 閉じて開き直すときに、人がする事
   version(place: Place): string // 起動したあとに読む
+  limits?: Limits
   needs?: string[] // 偽のモデルの回でも、つなぐのを許す所（起動のときに製品が自分の部品を取る配布元）
   // 設定を試しのフォルダに書き、起動のコマンドを答える
   prepare(place: Place, model: Model): Promise<Launch>

@@ -6,7 +6,7 @@ import { spawn } from "node:child_process"
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { STEPS } from "../eval/environments/tool/steps"
+import { named } from "../eval/environments/tool/steps"
 import type { Found, Report } from "../eval/environments/updates/check"
 import { readChecked, tableOf } from "../eval/environments/updates/page"
 import { cleanRuns, localRuns, mergeRuns, ON_GITHUB, RUNS, type Runs } from "../eval/environments/updates/runs"
@@ -72,22 +72,26 @@ function runProblems(f: Found, state: WatchState, now: number): Problem[] {
   if (!ON_GITHUB.some(t => t.id === f.id)) return []
   const run = state.runs?.[f.id]
   if (run && run.failed.length > 0) {
-    const steps = run.failed.map(s => `「${STEPS[s].replace(/^\d /, "")}」`).join("")
     return [
       {
         key: `${f.id}|${run.version}|run|${run.failed.join(",")}`,
-        line: `${nameOf({ ...f, version: run.version })}: 通しで${steps}が不合格（matomezu ${run.commit}。GitHub Actions の ${RUNS_WORKFLOW}）`,
+        line: `${nameOf({ ...f, version: run.version })}: 通しで${named(run.failed)}が不合格（matomezu ${run.commit}。GitHub Actions の ${RUNS_WORKFLOW}）`,
       },
     ]
   }
+  const out: Problem[] = []
+  if (run?.works?.length)
+    out.push({
+      key: `${f.id}|works|${run.works.join(",")}`,
+      line: `${nameOf({ ...f, version: run.version })}: 未対応と見ていた${named(run.works)}が、通しで通った。programs の limits から外せるかを見る`,
+    })
   const from = Math.max(Date.parse(f.since), Date.parse(state.runsSince ?? new Date(now).toISOString()))
-  if (f.version === undefined || run?.version === f.version || now - from < NO_RUN_MS) return []
-  return [
-    {
-      key: `${f.id}|${f.version}|no-run`,
-      line: `${nameOf(f)}: 3 日たっても通しの結果が無い。GitHub Actions の ${RUNS_WORKFLOW} を見る`,
-    },
-  ]
+  if (f.version === undefined || run?.version === f.version || now - from < NO_RUN_MS) return out
+  out.push({
+    key: `${f.id}|${f.version}|no-run`,
+    line: `${nameOf(f)}: 3 日たっても通しの結果が無い。GitHub Actions の ${RUNS_WORKFLOW} を見る`,
+  })
+  return out
 }
 
 // まだ知らせていない事の文と、新しい印。印は、今も続いている事の分だけを残す。

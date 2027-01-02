@@ -25,12 +25,26 @@ const (
 	AllowManually   = `If Muse Code asks before sending a message, review the recipient and message. Choose "Always allow this MCP tool" only if you want to skip these checks for future sends.`
 )
 
-func ApprovalPath() string {
-	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
+// approvalOn は、場所・保存時の排他・reason の保持を実物で確かめた OS と CPU。
+var approvalOn = []string{"linux/amd64", "darwin/arm64", "windows/amd64"}
+
+// ApprovalPath は、Muse の許可ファイルの場所。確かめていない環境では空。
+func ApprovalPath() string { return approvalPath(runtime.GOOS, runtime.GOARCH, os.Getenv) }
+
+// Muse はどの OS でも .config の下に置く。os.UserConfigDir は macOS と Windows で別の場所を返すので使わない。
+func approvalPath(goos, goarch string, getenv func(string) string) string {
+	if !slices.Contains(approvalOn, goos+"/"+goarch) {
 		return ""
 	}
-	dir, err := os.UserConfigDir()
-	if err != nil || !filepath.IsAbs(dir) {
+	dir := getenv("XDG_CONFIG_HOME")
+	if dir == "" {
+		home := getenv("HOME")
+		if home == "" && goos == "windows" {
+			home = getenv("USERPROFILE")
+		}
+		dir = filepath.Join(home, ".config")
+	}
+	if !filepath.IsAbs(dir) {
 		return ""
 	}
 	return filepath.Join(dir, "muse", "approval-policy.json")

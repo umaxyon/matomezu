@@ -185,3 +185,16 @@ test("見回りの結果が読めなくても、通しの結果は残す", async
   await updatesWatch(common, "/main", [look], NOW + HOUR)
   expect(seen).toEqual([3])
 })
+
+test("未対応の段が落ちても知らせず、通るようになったら 1 回だけ知らせる", () => {
+  const with_ = (over: object) => ({ "codex-terminal-windows": { ...ran([])["codex-terminal-windows"], ...over } })
+  expect(untold(state([windows()], { runs: with_({ unsupported: ["clear"] }) }), NOW).text).toBeUndefined()
+  const first = untold(state([windows()], { runs: with_({ works: ["clear"] }) }), NOW)
+  expect(first.text).toContain("未対応と見ていた「クリアのあと」が、通しで通った")
+  expect(untold(state([windows()], { runs: with_({ works: ["clear"] }), told: first.told }), NOW).text).toBeUndefined()
+  // そのあとの新しい版の結果が出なければ、それは知らせる
+  const old = with_({ works: ["clear"], version: "0.180.0" })
+  expect(
+    untold(state([windows({ since: ago(73) })], { runsSince: ago(500), runs: old, told: first.told }), NOW).text,
+  ).toContain("通しの結果が無い")
+})

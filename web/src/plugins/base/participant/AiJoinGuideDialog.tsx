@@ -62,6 +62,7 @@ export function AiJoinGuideDialog({ onClose }: DialogProps) {
                 <li>
                   {t("In a terminal in the folder you work in, open {name} with this command", { name: shown.title })}
                   <CopyLine text={shown.open} />
+                  <p className={styles.note}>{t("In the desktop app, open a new conversation in the app")}</p>
                 </li>
               ) : null}
               <li>

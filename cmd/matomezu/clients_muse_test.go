@@ -4,11 +4,11 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
 
+	museprogram "github.com/umaxyon/matomezu/clients/muse/program"
 	"github.com/umaxyon/matomezu/internal/ptyrun"
 )
 
@@ -58,12 +58,19 @@ func TestMuseJoinIsRefusedOutsideRun(t *testing.T) {
 }
 
 func TestMuseInstallPermission(t *testing.T) {
-	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
-		t.Skip("Linux amd64 only")
-	}
 	dir := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", dir)
+	// 利用者の本物の許可ファイルに触らない
+	for _, name := range []string{"XDG_CONFIG_HOME", "HOME", "USERPROFILE"} {
+		t.Setenv(name, dir)
+	}
 	path := filepath.Join(dir, "muse", "approval-policy.json")
+	switch got := museprogram.ApprovalPath(); got {
+	case path:
+	case "":
+		t.Skip("Muse Code permissions are not set on this system")
+	default:
+		t.Fatalf("outside the test folder: %s", got)
+	}
 	run := func(args ...string) ([]byte, error) {
 		switch strings.Join(args, " ") {
 		case "--version":

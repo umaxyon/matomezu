@@ -12,10 +12,15 @@ AI のプログラムの環境（製品 × OS × デスクトップ版・端末�
 | 3 参加 | 窓に「参加して」と打ち、受け入れる | 参加者の一覧に出て、参加の文が AI に届く |
 | 4 知らせ | 待機中に合言葉を送る | 窓に何も打たずに、60 秒以内に正しい返信が来る |
 | 5 続き | クリア・要約・開き直しをする（要約は道具が製品の口で頼むことがある） | それぞれのあとに、もう一度 4 が通る。クリアでは参加が新しい会話へ移り、前の会話の操作は not-joined で断られる |
+| 5 許可待ち | 会話のフォルダの外に書くコマンドを AI に頼み、窓に出た許可の問いに答える | 問いの間だけ参加者に許可待ちの印が付き、許したコマンドが動く。許す前には動かない |
 | 6 退室 | 退室させる | 一覧から消え、そのあとの操作が not-joined で断られる |
 | 7 本物のモデル | 3 と 4 を 1 回ずつ | 1 文の頼みだけで参加し、知らせに正しく返す（5 分まで待つ） |
 
 - 公式サイトの一覧表（`site/environments.html`）に ✓ を付ける条件は、5 のほかが全部通ること。5 が落ちたら起票し、`docs/manual-checks.md` に制限として書く
+- 段の結果には、合格・不合格のほかに 2 つある（製品ごとに `programs/` の `limits` に書く）
+  - 未対応: matomezu がその製品で対応していないと分かっている段（Codex のデスクトップ版のクリア）。流して、落ちても不合格に数えない。通るようになったら、見張りが知らせる
+  - 対象外: 流しても確かめにならない段（OpenCode・Grok Build・Muse Code の許可待ち）。流さない
+- 許可待ちで見るのは、コマンドの許可だけ。Codex の MCP のツールの許可は確かめない
 - この条件は、これから足す環境に使う。前に付けた ✓ は見直さない
 - **2 と 3 の文は、必ず窓に打つ。** API で送ると、窓が動くかが分からない。窓を通さずに送ってよいのは、クリアと退室のあとに断られるかを見る所と、要約の頼みだけ
 - 2〜6 は偽のモデルで流す。確かめられるのは配線（MCP・フック・知らせ）だけで、モデルが自分で参加の仕方を見つけられるかは 7 で見る
@@ -23,7 +28,7 @@ AI のプログラムの環境（製品 × OS × デスクトップ版・端末�
 
 ## 道具で流す
 
-今あるのは、WSL の、Claude Code の端末版（`claude-terminal`）・Codex の端末版（`codex-terminal`）・Grok Build の端末版（`grok-terminal`）・Muse Code の端末版（`muse-terminal`）・OpenCode の端末版（`opencode-terminal`）と、デスクトップ版の OpenCode（`opencode-desktop`）・Claude（`claude-desktop`）・Codex（`codex-desktop`）。
+今あるのは、WSL の、Claude Code の端末版（`claude-terminal`）・Codex の端末版（`codex-terminal`）・Grok Build の端末版（`grok-terminal`）・Muse Code の端末版（`muse-terminal`）・OpenCode の端末版（`opencode-terminal`）と、デスクトップ版の OpenCode（`opencode-desktop`）・Claude（`claude-desktop`）・Codex（`codex-desktop`）。Windows と Mac で流せる物は「GitHub での通し」に書く。
 
 ```sh
 bun eval/environments/run.ts opencode-terminal                    # 1〜6 を偽のモデルで
@@ -54,12 +59,13 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # コミット
 
 #### デスクトップ版
 
-- 要る物: Xvfb・ffmpeg・libX11・libXtst。アプリが要る部品で WSL に無い物は、入れずに広げて、そのフォルダを `EVAL_LIBS` で渡せる
-- 道具だけの画面（Xvfb）にアプリを開き、キーとマウスの操作を送る。利用者の画面には出ない。1 つずつ流す（並べるとメモリが足りなくなる）
+- Linux で要る物: Xvfb・ffmpeg・libX11・libXtst。アプリが要る部品で WSL に無い物は、入れずに広げて、そのフォルダを `EVAL_LIBS` で渡せる
+- Linux では、道具だけの画面（Xvfb）にアプリを開き、キーとマウスの操作を送る。利用者の画面には出ない。1 つずつ流す（並べるとメモリが足りなくなる）
 - 窓の字は読めない。合言葉が崩れずに出ているかは、その回のフォルダの `window.png` を人か AI が見る。落ちた段の写しは `window-<番号>.png`
+- Windows と Mac では、機械の画面にそのまま開く。アプリの画面の側の通信には、外へのつなぎを断つプロキシの環境変数が効かない。秘密の無い使い捨ての機械でだけ流す理由の 1 つ
 - 押す場所は、決まった大きさの窓の中の位置で書いてある（`programs/` の `window`）。アプリの画面の並びが変わると落ちるので、連携が壊れたと決める前に写しを見る
 - Claude は、公式のclaude.ai でない推論サーバーにつなぐ設定（3P）で偽のモデルにつなぐ。claude.ai のサインインで使う形は確かめていない
-- Codex は、フックの承認を画面でなくアプリの Codex の app-server に頼む。画面からの承認は確かめていない。matomezu がクリアに対応していないので、「クリアのあと」は断られて不合格になる
+- Codex は、フックの承認を画面でなくアプリの Codex の app-server に頼む。画面からの承認は確かめていない。matomezu がクリアに対応していないので、「クリアのあと」は「未対応」と出る
 
 ### AI が窓に打つとき
 
@@ -93,15 +99,21 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # コミット
 | 5・6 の断り | 前の会話と退室させた会話の窓に「matomezu の read_folder で my-workdesk を読んで、返ってきた文をそのまま見せて」と打つ。not-joined と出れば合格 |
 
 - 結果は、上の「段と合格の条件」と同じ段の並びで「段・結果・メモ」の表にし、版・OS・matomezu のコミット・モデルを添えて `docs/manual-checks.md` に書く
-- この手順では、Mac と Windows の試しの常駐は未対応（Windows はそのままでは動かず、Mac は未確認）。開発の常駐につないだ確かめは 1 の条件を満たさないので、結果は記録してよいが、✓ は付けない。✓ を付けるのは、試しの常駐を作って 1 から流してから。開発の常駐で試すときは、新しいワークルームに受け入れる。設定をふだんの物と分けられないアプリでは、変える物と戻し方を先にユーザーに見せて OK をもらう
+- 手で流すための、手元の Mac と Windows の試しの常駐は用意していない（GitHub での通しは、道具が作る）。開発の常駐につないだ確かめは 1 の条件を満たさないので、結果は記録してよいが、✓ は付けない。✓ を付けるのは、試しの常駐を作って 1 から流してから。開発の常駐で試すときは、新しいワークルームに受け入れる。設定をふだんの物と分けられないアプリでは、変える物と戻し方を先にユーザーに見せて OK をもらう
 
 ## 環境を足す
 
 `programs/` に、`programs/program.ts` の `EnvProgram` の形（題・プラグインの入れ方・人がする事・版の読み方・起動の仕方）の物を 1 つ足し、`run.ts` の `PROGRAMS` に並べる。会話に文を送る口（`say`）と要約を頼む口（`compact`）は、製品に無ければ書かない（人が窓に打つ）。段と合格の条件は変えない。
 
+デスクトップ版を GitHub で流すときは、ほかに次をする:
+
+1. `window` に、押す場所を用意した OS（`on`）と、起動してから文を打てるまでの操作（`opened`）を書く。流しても確かめにならない段と、matomezu が未対応の段は `limits` に書く
+2. `updates/runs.ts` の `APPS` に並べる。配布物の形が zip・インストーラ（exe）のほかなら、`updates/on-github.ts` の `takeApp` に広げ方を足す
+3. 押す場所は、GitHub で流した不合格の回の写しを見て決める。Mac は、macOS の許可の問いが前に出て、打った字を取ることがある（`programs/codex.ts` の `answerMac`）
+
 今の道具のままでは通らない所:
 
-- デスクトップ版の道具は、Linux だけで動く（Windows と Mac で動くのは端末版だけ）
+- Windows と Mac のデスクトップ版は、GitHub の使い捨ての機械でだけ流せる（利用者の画面に窓を出し、ふだんの窓にも打ててしまうため。手元では道具が断る）。押す場所を用意したのは、OpenCode と Claude の Windows・Mac、Codex の Mac だけ
 - 偽のモデル（`tool/fake.ts`）は、OpenCode（chat/completions）・Claude Code（messages）・Codex（responses）・Grok Build（chat/completions）・Muse Code（responses）の要求の形に頼る: 会話の id のヘッダ・ツールの名前・要約と題名の依頼の見分け。ほかの製品では、ここも合わせる
 
 ## 新しい版の見回り
@@ -117,14 +129,17 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # コミット
 
 ### GitHub での通し
 
-`.github/workflows/ai-runs.yml` が、Claude Code・Codex・OpenCode・Grok Build・Muse Code の端末版を、GitHub の標準の Windows と Mac の機械（Mac の Muse Code を除く）で `--auto` で流す。見回りが終わるたびに `updates/runs.ts` の `plan` が、新しい版が出た・つながりに関わる所（`LINKED`）が変わった・結果が無い、のどれかの環境だけを選ぶ。GitHub の画面から手で始めたら、全部を流す。
+`.github/workflows/ai-runs.yml` が、Claude Code・Codex・OpenCode・Grok Build・Muse Code の端末版と、デスクトップ版の一部（OpenCode と Claude の Windows・Mac、Codex の Mac）を、GitHub の標準の Windows と Mac の機械で `--auto` で流す。見回りが終わるたびに `updates/runs.ts` の `plan` が、新しい版が出た・つながりに関わる所（`LINKED`）が変わった・結果が無い、のどれかの環境だけを選ぶ。GitHub の画面から手で始めたら、全部を流す。
 
-- 秘密もサインインも使わない。偽のモデルにつなぐ。配布物は、見回りと同じ公式の配布元（`updates/targets.ts` の `release`）から流すたびに取り、残さない。リポジトリは公開なので、残した物は誰でも見られる: 残すのは、合否（90 日）、段の表と画面の字と、不合格の回の試しの常駐の記録（14 日）、作った `matomezu` と前の合否の写し（次のジョブに渡すための 1 日）だけ
+- 秘密もサインインも使わない。偽のモデルにつなぐ。配布物は、見回りと同じ公式の配布元（`updates/targets.ts` の `release`）から流すたびに取り、残さない。リポジトリは公開なので、残した物は誰でも見られる: 残すのは、合否（90 日）、段の表と画面の字、デスクトップ版の返事が出た所の窓の写し 1 枚（`window.png`）、不合格の回の試しの常駐とアプリの記録・窓の写しの全部（14 日。`updates/runs.ts` の `keeps`）、作った `matomezu` と前の合否の写し（次のジョブに渡すための 1 日）だけ
 - 不合格なら同じ回で 1 度だけ流し直し、2 度目の結果を残す。不合格でもワークフローは成功で終わる。失敗で終わるのは、道具が動かず結果が無いときと、起動した物を止めきれなかったときで、その環境は次の日にまた流れる
 - 手元の見張り（`scripts/ai-updates.ts`）が読み、表の「通し」に出す。手元の `--record` の結果とは、環境ごとに新しい方を採る。不合格と、新しい版が出て 3 日たっても結果が無い事は、main_manager に 1 回だけ知らせる
 - 道具の合格だけでは、公式サイトの表の ✓ を付けない（窓の文字の見た目を人が見ていない）
-- Windows の Muse Code は、始めに Windows のアカウントを作る許可を求めるので、コマンドと書き込みごと切って流す（`programs/muse.ts`）。閉じ込めの動きは確かめない。Mac の Muse Code には、知らせが届かないので流さない（M-1012）
-- 流す環境を足すときは、`updates/runs.ts` の `ON_GITHUB` に並べる
+- Windows の Muse Code は、始めに Windows のアカウントを作る許可を求めるので、コマンドと書き込みごと切って流す（`programs/muse.ts`）。閉じ込めの動きは確かめない。
+- デスクトップ版にも試しのホームを渡す。配布物がインストーラだけの物（Windows の exe）は、画面を出さずにインストーラを動かし、結果に「アプリの入れ方」として出す
+- デスクトップ版の押す場所は、画面の点で決めてある（`programs/` の `window`）。Linux と Windows は窓の大きさと場所を揃え、Mac は画面の大きさ（1024×768）が前提と違えば断る。アプリの見た目が変わると落ちるので、写し（`window-step-<番号>-click-<x>-<y>.png` は、その点を押す前の画面）を見て直す
+- Mac の機械は、混むと 15 分で割り当てられずに取り消され、結果が出ない（その回は GitHub で失敗と表示される）。結果の無い環境は、次の日にまた流れる
+- 流す環境を足すときは、`updates/runs.ts` の `EXES`（端末版）か `APPS`（デスクトップ版）に並べる
 
 手元の Windows で流すときは、Windows 用の `matomezu`・`bun`・AI の配布物を短い名前の一時フォルダに置き、`EVAL_MATOMEZU`・`EVAL_MATOMEZU_COMMIT`・AI の実行ファイル（`EVAL_CLAUDE` など）・`EVAL_ENVIRONMENTS_STATE` を渡す（場所の名前が長いと、`matomezu run` のソケットを作れない）。
 
