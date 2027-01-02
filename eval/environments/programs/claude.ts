@@ -2,6 +2,7 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
+import { makeKeychain } from "../tool/keychain"
 import { OS, WHERE } from "../tool/place"
 import { APP_HOMES, appEnv, baseEnv, type EnvProgram, HOMES, type Launch, type Place } from "./program"
 import { inTerminal } from "./terminal"
@@ -50,17 +51,6 @@ const desktop = () => {
 }
 let gateway = "" // 今の通しの、偽のモデルの所
 const data = (place: Place) => join(place.dir, "user", { linux: ".config", windows: "AppData/Local", mac: "Library/Application Support" }[OS], "Claude-3p")
-
-// Mac では、ホームを替えるとキーチェーンが無く、作るかを聞く窓で止まる。試しのホームに空の物を作っておく（作ったばかりの物は開いている）
-function makeKeychain(env: Record<string, string>): void {
-  mkdirSync(join(env.HOME as string, "Library/Keychains"), { recursive: true })
-  mkdirSync(join(env.HOME as string, "Library/Preferences"), { recursive: true })
-  const at = join(env.HOME as string, "Library/Keychains/matomezu.keychain-db")
-  for (const args of [["create-keychain", "-p", "fake", at], ["list-keychains", "-d", "user", "-s", at], ["default-keychain", "-d", "user", "-s", at], ["set-keychain-settings", at]]) {
-    const r = Bun.spawnSync(["/usr/bin/security", ...args], { env, stdout: "ignore", stderr: "pipe" })
-    if (r.exitCode !== 0) throw new Error(`security ${args[0]}: ${r.stderr}`)
-  }
-}
 
 // Claude のデスクトップ版の Code。サインインの代わりに、公式の、claude.ai でない推論サーバーにつなぐ設定（Claude-3p の configLibrary）で偽のモデルにつなぐ
 export const claudeDesktop: EnvProgram = {

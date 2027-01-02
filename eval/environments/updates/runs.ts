@@ -36,7 +36,7 @@ const EXES = [
   ["codex", "package/vendor/x86_64-pc-windows-msvc/bin/codex.exe", "package/vendor/aarch64-apple-darwin/bin/codex"],
   ["opencode", "opencode.exe", "opencode"],
   ["grok", "grok.exe", "grok"],
-  ["muse", "muse.exe", ""], // Mac の Muse Code には、知らせが届かない（M-1012）ので流さない
+  ["muse", "muse.exe", "muse"],
 ] as const
 // GitHub で流すデスクトップ版。アプリのほかに端末版も要る物は cli
 const APPS = [
