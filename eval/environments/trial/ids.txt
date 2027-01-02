@@ -1,4 +1,0 @@
-# 試しのワークフローが流す環境
-codex-desktop-mac
-claude-desktop-windows
-opencode-desktop-windows

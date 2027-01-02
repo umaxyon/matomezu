@@ -1,15 +1,18 @@
 package main
 
-// matomezu run <AI の名前>: AI のプログラムを matomezu の疑似端末の中で起動する（中身は internal/ptyrun、AI ごとの事情は clients/<AI の名前>）。
-// 中のフックは、matomezu run にターンの様子を知らせ、渡すコマンドは、起こす知らせを matomezu run に頼んでCLIプロンプトに打たせる
+// matomezu run <AI の名前>: AI のプログラムを起動する（AI ごとの事情は clients/<AI の名前>）。
+// プラグインが起こす知らせを会話に直に渡せる AI のプログラムは、そのまま起動する（startDirect）。ほかは matomezu の疑似端末の中で起動する（中身は internal/ptyrun）。
+// 疑似端末の中のフックは、matomezu run にターンの様子を知らせ、渡すコマンドは、起こす知らせを matomezu run に頼んでCLIプロンプトに打たせる
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -24,9 +27,24 @@ type runCmd struct {
 	Args    []string `arg:"" optional:"" passthrough:"" help:"The AI program's own options and arguments, passed to it as they are."`
 }
 
-// Run は、AI のプログラムを疑似端末の中で起動し、終わったらその終わりの値で終える。
-// 中のフックが AI のプログラムのプロセス id を知らせたら、その起こす知らせの watch（watch に --host を足したコマンド）を子として立てる。
-// 利用者が許可の問いに答えるキーを押したら、常駐に知らせる（鳥の許可待ちの印を下ろす。AI のプログラムのフックには、許したときの物が無い）
+// endRunFlags は、matomezu run の AI の名前のあとに、引数の区切り -- を足す。
+// 足さないと、AI のプログラムに渡す --help と --version を、matomezu の物と読む。足した区切りは AfterApply が外す
+func endRunFlags(args []string) []string {
+	if len(args) < 3 || args[0] != "run" || strings.HasPrefix(args[1], "-") {
+		return args
+	}
+	return slices.Insert(slices.Clone(args), 2, "--")
+}
+
+// AfterApply は、endRunFlags が足した区切りを外す（利用者が書いた -- は、そのあとに残る）
+func (c *runCmd) AfterApply() error {
+	if len(c.Args) > 0 && c.Args[0] == "--" {
+		c.Args = c.Args[1:]
+	}
+	return nil
+}
+
+// Run は、AI のプログラムを起動し、終わったらその終わりの値で終える。疑似端末の中で起動する物は ptyProgram の start、そのまま起動する物は startDirect
 func (c runCmd) Run() error {
 	client, ok := aiClientNamed(c.Program)
 	if !ok || client.run == nil {
@@ -37,6 +55,32 @@ func (c runCmd) Run() error {
 		if err := run.check(); err != nil {
 			return err
 		}
+	}
+	command := run.command(c.Args)
+	start := startDirect
+	if run.pty != nil {
+		start = run.pty.start
+	}
+	if err := start(command); !errors.Is(err, exec.ErrNotFound) {
+		return err
+	}
+	return fmt.Errorf("the command %s was not found. Install %s for the terminal. If you use its desktop app, open a new conversation in the app", command[0], client.title)
+}
+
+// dropEntryEnv は、matomezu の npm の入口がこのプロセスに伝えた環境変数を外す。
+// AI のプログラムに継がれると、その中で動く別の matomezu が、自分の入口の物と取り違える
+func dropEntryEnv() {
+	for _, name := range []string{entryPIDEnv, packageDirEnv} {
+		_ = os.Unsetenv(name)
+	}
+}
+
+// start は、コマンド command の AI のプログラムを疑似端末の中で起動し、終わったらその終わりの値で終える。
+// 中のフックが AI のプログラムのプロセス id を知らせたら、その起こす知らせの watch（watch に --host を足したコマンド）を子として立てる。
+// 利用者が許可の問いに答えるキーを押したら、常駐に知らせる（鳥の許可待ちの印を下ろす。AI のプログラムのフックには、許したときの物が無い）
+func (run *ptyProgram) start(command []string) error {
+	if _, err := lookOwnPath(command[0]); errors.Is(err, exec.ErrNotFound) {
+		return err
 	}
 	dir, err := home.RunDir()
 	if err != nil {
@@ -51,7 +95,8 @@ func (c runCmd) Run() error {
 			return session
 		}
 	}
-	code, err := ptyrun.Run(run.command(c.Args), dir, ptyrun.Options{
+	dropEntryEnv()
+	code, err := ptyrun.Run(command, dir, ptyrun.Options{
 		Clears:            run.clears,
 		Keeps:             run.keeps,
 		PromptShown:       run.promptShown,
@@ -75,14 +120,24 @@ func (c runCmd) Run() error {
 	return nil
 }
 
-// ptyProgram は、matomezu run が疑似端末の中で起動する AI のプログラムの事情: 起動する実行ファイルと引数（command。args は利用者が続けて書いた引数）、
-// 起こす知らせの watch の、matomezu の実行ファイルに続く引数（watch。--host を足す）、会話を空にするコマンド（clears）、会話を替えないコマンド（keeps）、画面から CLIプロンプトが空かの読み方（promptShown）、中のフックの知らせの読み方（notice）、割り込みにフックが来ないか（interruptIdles）
-type ptyProgram struct {
+// aiRun は、matomezu run での AI のプログラムの起動の仕方: 起動する実行ファイルと引数（command。args は利用者が続けて書いた引数）
+type aiRun struct {
 	// onlyOn は、matomezu run で起動できる OS の名前（どの OS でも起動できるなら空。help に書く）
 	onlyOn string
-	// check は、疑似端末を開く前に、この OS で使えるかと部品を確かめる（nil なら調べない）
-	check       func() error
-	command     func(args []string) []string
+	// check は、起動する前に、この OS で使えるかと部品を確かめる（nil なら調べない）
+	check   func() error
+	command func(args []string) []string
+	// pty は、疑似端末の中で起動するときの事情（nil なら、疑似端末で包まず、そのまま起動する）
+	pty *ptyProgram
+}
+
+// asTyped は、利用者が続けて書いた引数のほかに何も足さない、コマンド name の起動（aiRun の command）
+func asTyped(name string) func(args []string) []string {
+	return func(args []string) []string { return append([]string{name}, args...) }
+}
+
+// ptyProgram は、matomezu run が疑似端末の中で起動する AI のプログラムの事情: 起こす知らせの watch の、matomezu の実行ファイルに続く引数（watch。--host を足す）、会話を空にするコマンド（clears）、会話を替えないコマンド（keeps）、画面から CLIプロンプトが空かの読み方（promptShown）、中のフックの知らせの読み方（notice）、割り込みにフックが来ないか（interruptIdles）
+type ptyProgram struct {
 	watch       []string
 	clears      []string
 	keeps       []string

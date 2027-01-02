@@ -31,7 +31,7 @@ func cliOptions() []kong.Option {
 		kong.Help(printHelp),
 		kong.PostBuild(func(k *kong.Kong) error {
 			for _, c := range k.Model.Children {
-				c.Detail = c.Tag.Get("detail")
+				c.Detail = strings.NewReplacer("${wrappedAIs}", runTitles(true), "${unwrappedAIs}", runTitles(false)).Replace(c.Tag.Get("detail"))
 				c.Hidden = c.Hidden || c.Tag.Has("part")
 			}
 			return nil
@@ -74,9 +74,10 @@ func firstSteps(typed func(string) string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "1. Open the screen in your browser (this also starts matomezu):\n     %s open\n", matomezu)
 	fmt.Fprintf(&b, "2. Add matomezu to your AI programs (once; it finds %s), then open a new session in them:\n     %s plugin install\n", joinWords(titlesOf(installs), "and"), matomezu)
+	b.WriteString("   In a terminal, open the session with one of these (in a desktop app, open it in the app):\n")
 	for _, p := range installs {
 		if p.open != "" {
-			fmt.Fprintf(&b, "   Open %s with this command:\n     %s\n", p.title, p.open)
+			fmt.Fprintf(&b, "     %s\n", p.open)
 		}
 	}
 	b.WriteString("3. Tell your AI \"Join matomezu\", then accept it on the screen.\n")
@@ -102,7 +103,7 @@ func aiInstalls(typed func(string) string) []aiInstall {
 			continue
 		}
 		i := aiInstall{name: c.name, title: c.title, command: typed("matomezu") + " plugin install", asksHookTrust: c.asksHookTrust, trustTip: c.trustTip, tips: c.tips}
-		if c.opensInRun {
+		if withRun(c) {
 			i.open = typed("matomezu") + " run " + c.typed
 		}
 		if withPlugin(c) {

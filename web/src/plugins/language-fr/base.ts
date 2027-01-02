@@ -814,6 +814,8 @@ export const FR_BASE = {
     "Ouvrez une nouvelle session dans le programme d'IA et demandez-lui ceci",
   "@matomezu/base:In a terminal in the folder you work in, open {name} with this command":
     "Dans un terminal ouvert dans votre dossier de travail, ouvrez {name} avec cette commande",
+  "@matomezu/base:In the desktop app, open a new conversation in the app":
+    "Dans l'application de bureau, ouvrez une nouvelle conversation dans l'application",
   "@matomezu/base:Ask the {name} you opened this": "Demandez ceci au {name} que vous avez ouvert",
   "@matomezu/base:Join matomezu": "Rejoins matomezu",
   "@matomezu/base:Accept the join request that arrives on this screen":

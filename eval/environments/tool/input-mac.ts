@@ -19,9 +19,6 @@ const load = () =>
     CGEventCreateMouseEvent: { args: [pointer, u32, f64, f64, u32], returns: pointer },
     CGEventPost: { args: [u32, pointer], returns: none },
     CFRelease: { args: [pointer], returns: none },
-    AXIsProcessTrusted: { args: [], returns: bool },
-    CGPreflightPostEventAccess: { args: [], returns: bool },
-    CGPreflightScreenCaptureAccess: { args: [], returns: bool },
   }).symbols
 
 const COMMAND = 0x100000n
@@ -50,12 +47,6 @@ export function readBmp(b: Buffer): Picture {
     }
   }
   return { w, h, gray }
-}
-
-// この道具に OS の許しがあるか
-export const macAllows = (): Record<string, boolean> => {
-  const c = load()
-  return { accessibility: c.AXIsProcessTrusted(), post: c.CGPreflightPostEventAccess(), capture: c.CGPreflightScreenCaptureAccess() }
 }
 
 export function macInput(): Input {
