@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1360 642" width="1360" height="642" font-family="&#x27;Noto Sans JP&#x27;,&#x27;Noto Sans CJK JP&#x27;,&#x27;Yu Gothic UI&#x27;,&#x27;Hiragino Sans&#x27;,sans-serif">
+<defs>
+<marker id="t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+<path d="M0 0L10 5L0 10z" fill="#0f766e"/>
+</marker>
+<marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+<path d="M0 0L10 5L0 10z" fill="#2563a8"/>
+</marker>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+<path d="M0 0L10 5L0 10z" fill="#a15c07"/>
+</marker>
+<marker id="s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+<path d="M0 0L10 5L0 10z" fill="#5b6878"/>
+</marker>
+</defs>
+<rect width="1360" height="642" fill="#fff"/>
+<rect x="20" y="20" width="1320" height="190" rx="16" fill="#f6f8fa" stroke="#c9d2dc" stroke-width="1.5"/>
+<text x="44" y="48" font-size="20.7" fill="#1f2a37" font-weight="700" text-anchor="start" dominant-baseline="central">MCP だけのとき</text>
+<text x="224" y="48" font-size="17.1" fill="#5b6878" font-weight="400" text-anchor="start" dominant-baseline="central">AI から呼ぶ一方通行。matomezu の側から、待っている AI を動かせない</text>
+<rect x="60" y="84" width="300" height="96" rx="12" fill="#fff" stroke="#0f766e" stroke-width="2"/>
+<text x="210" y="118" font-size="20.7" fill="#0f766e" font-weight="700" text-anchor="middle" dominant-baseline="central">matomezu</text>
+<text x="210" y="148" font-size="17.1" fill="#1f2a37" font-weight="400" text-anchor="middle" dominant-baseline="central">伝言やチケットが届いた</text>
+<line x1="376" y1="132" x2="640" y2="132" stroke="#5b6878" stroke-width="2.5" stroke-dasharray="6 6"/>
+<circle cx="508" cy="132" r="17" fill="#fff" stroke="#b4232a" stroke-width="2.5"/>
+<path d="M501 125L515 139M515 125L501 139" stroke="#b4232a" stroke-width="2.5"/>
+<text x="508" y="98" font-size="16.5" fill="#b4232a" font-weight="700" text-anchor="middle" dominant-baseline="central">動き出すきっかけが無い</text>
+<rect x="656" y="84" width="300" height="96" rx="10" fill="#fff" stroke="#c9d2dc" stroke-width="1.5"/>
+<text x="806" y="118" font-size="20.7" fill="#1f2a37" font-weight="700" text-anchor="middle" dominant-baseline="central">AI</text>
+<text x="806" y="148" font-size="17.1" fill="#1f2a37" font-weight="400" text-anchor="middle" dominant-baseline="central">入力を待ったまま</text>
+<text x="976" y="118" font-size="17.1" fill="#5b6878" font-weight="400" text-anchor="start" dominant-baseline="central">人が「続けて」などと打つまで、</text>
+<text x="976" y="144" font-size="17.1" fill="#5b6878" font-weight="400" text-anchor="start" dominant-baseline="central">届いた事に気づけない</text>
+<rect x="20" y="230" width="1320" height="190" rx="16" fill="#e6f4f2" stroke="#0f766e" stroke-width="2"/>
+<text x="44" y="258" font-size="20.7" fill="#0f766e" font-weight="700" text-anchor="start" dominant-baseline="central">matomezu を入れたとき</text>
+<text x="304" y="258" font-size="17.1" fill="#1f2a37" font-weight="400" text-anchor="start" dominant-baseline="central">届ける役が間に入り、届いた事を AI の会話に入れる</text>
+<rect x="44.0" y="294" width="284" height="96" rx="12" fill="#fff" stroke="#0f766e" stroke-width="2"/>
+<text x="186.0" y="328" font-size="20.7" fill="#0f766e" font-weight="700" text-anchor="middle" dominant-baseline="central">matomezu</text>
+<text x="186.0" y="358" font-size="17.1" fill="#1f2a37" font-weight="400" text-anchor="middle" dominant-baseline="central">伝言やチケットが届いた</text>
+<line x1="332.0" y1="342" x2="369.0" y2="342" stroke="#a15c07" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="373.33" y="294" width="284" height="96" rx="12" fill="#fdf3e1" stroke="#a15c07" stroke-width="2"/>
+<text x="515.3299999999999" y="328" font-size="20.7" fill="#a15c07" font-weight="700" text-anchor="middle" dominant-baseline="central">届ける役</text>
+<text x="515.3299999999999" y="358" font-size="17.1" fill="#1f2a37" font-weight="400" text-anchor="middle" dominant-baseline="central">プラグイン・matomezu run</text>
+<line x1="661.3299999999999" y1="342" x2="698.3299999999999" y2="342" stroke="#a15c07" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="702.66" y="294" width="284" height="96" rx="12" fill="#fff" stroke="#c9d2dc" stroke-width="1.5"/>
+<text x="844.66" y="328" font-size="20.7" fill="#1f2a37" font-weight="700" text-anchor="middle" dominant-baseline="central">AI が動き出す</text>
+<text x="844.66" y="358" font-size="17.1" fill="#1f2a37" font-weight="400" text-anchor="middle" dominant-baseline="central">会話に知らせが入る</text>
+<line x1="990.66" y1="342" x2="1027.6599999999999" y2="342" stroke="#a15c07" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="1031.99" y="294" width="284" height="96" rx="12" fill="#fff" stroke="#c9d2dc" stroke-width="1.5"/>
+<text x="1173.99" y="328" font-size="20.7" fill="#1f2a37" font-weight="700" text-anchor="middle" dominant-baseline="central">MCP で中身を読む</text>
+<text x="1173.99" y="358" font-size="17.1" fill="#1f2a37" font-weight="400" text-anchor="middle" dominant-baseline="central">作業を続け、返事を送る</text>
+<text x="44" y="452" font-size="20.7" fill="#1f2a37" font-weight="700" text-anchor="start" dominant-baseline="central">届け方は、AI と開き方で違う</text>
+<rect x="20" y="476" width="424" height="146" rx="12" fill="#fff" stroke="#c9d2dc" stroke-width="1.5"/>
+<text x="232" y="504" font-size="19.5" fill="#a15c07" font-weight="700" text-anchor="middle" dominant-baseline="central">プラグインが会話に入れる</text>
+<text x="232" y="538" font-size="17.1" fill="#1f2a37" font-weight="400" text-anchor="middle" dominant-baseline="central">Claude Code</text>
+<text x="232" y="564" font-size="17.1" fill="#1f2a37" font-weight="400" text-anchor="middle" dominant-baseline="central">OpenCode</text>
+<text x="232" y="590" font-size="17.1" fill="#1f2a37" font-weight="400" text-anchor="middle" dominant-baseline="central">デスクトップ版の Codex・Antigravity・Grok Build</text>
+<rect x="468" y="476" width="424" height="146" rx="12" fill="#fff" stroke="#c9d2dc" stroke-width="1.5"/>
+<text x="680" y="504" font-size="19.5" fill="#a15c07" font-weight="700" text-anchor="middle" dominant-baseline="central">matomezu run が入力欄に打つ</text>
+<text x="680" y="551" font-size="17.1" fill="#1f2a37" font-weight="400" text-anchor="middle" dominant-baseline="central">ターミナルの Codex・Antigravity・Grok Build</text>
+<text x="680" y="577" font-size="17.1" fill="#1f2a37" font-weight="400" text-anchor="middle" dominant-baseline="central">（matomezu run で開いた会話だけ）</text>
+<rect x="916" y="476" width="424" height="146" rx="12" fill="#fff" stroke="#c9d2dc" stroke-width="1.5"/>
+<text x="1128" y="504" font-size="19.5" fill="#2563a8" font-weight="700" text-anchor="middle" dominant-baseline="central">フックが節目に渡す</text>
+<text x="1128" y="551" font-size="17.1" fill="#1f2a37" font-weight="400" text-anchor="middle" dominant-baseline="central">すぐに起こせなかった知らせを、</text>
+<text x="1128" y="577" font-size="17.1" fill="#1f2a37" font-weight="400" text-anchor="middle" dominant-baseline="central">次に道具を使うときやターンの節目に渡す</text>
+</svg>
