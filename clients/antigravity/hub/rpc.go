@@ -2,7 +2,7 @@
 //
 // ハブがサイドカーに渡すローカルの口（ANTIGRAVITY_LS_ADDRESS・ANTIGRAVITY_CSRF_TOKEN）を使う:
 //   - 公式組み込みスキル conversations 記載の口（x-antigravity-csrf-token）:
-//     product.v1.ConversationService/GetConversation・CreateConversation
+//     product.v1.ConversationService/GetConversation・ListConversations・CreateConversation
 //   - 非公開の口（x-codeium-csrf-token）:
 //     exa.language_server_pb.LanguageServerService/GetCascadeTrajectorySteps（許可待ちの定期監視と、会話のコンパクトが済んだかの確かめ）・
 //     SendUserCascadeMessage（会話のコンパクトのコマンドを送る）
@@ -33,6 +33,7 @@ const (
 	// maxResponseBytes は、ハブからの 1 回の応答を読む上限（長い会話の初回 8MB 程度は通し、際限なく読まない）
 	maxResponseBytes = 32 << 20
 
+	listConversationsPath  = "product.v1.ConversationService/ListConversations"
 	getConversationPath    = "product.v1.ConversationService/GetConversation"
 	createConversationPath = "product.v1.ConversationService/CreateConversation"
 	getStepsPath           = "exa.language_server_pb.LanguageServerService/GetCascadeTrajectorySteps"
