@@ -75,7 +75,8 @@ export const mainPackageJson = (version: string, targets: Target[] = TARGETS) =>
   version,
   license: "Apache-2.0",
   repository: REPOSITORY,
-  description: "A diagram editor where AI and people look at the same book and fix it together",
+  description:
+    "A multi-agent development tool for giving work to several AIs at once and following their progress on one screen.",
   bin: { matomezu: "bin/matomezu.js" },
   files: ["bin", ...PLUGIN_DIRS, ...LICENSE_FILES],
   optionalDependencies: Object.fromEntries(targets.map(t => [platformPackageName(t), version])),

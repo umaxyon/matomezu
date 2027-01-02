@@ -7,6 +7,7 @@
 //     プラグイン API の版の上げ方が公開の npm の一番新しい SDK から 1 つだけでなければ止める。その SDK から名指してよい id が消えたのに壊す変更の上げ方でないときと、消えた文言の鍵が本文に載っていないときも止める。型が同じなのに上げた回（意味だけを変えた）は --raise-reason で訳を言うと通る。
 //     配る物の既知の脆弱性（release/scan-vulns.ts）があるか、調べられなければ止める。開発だけに使う外のライブラリの物は知らせるだけ。ユーザーがその回のリリースで名指しで認めた物だけを --accept-vuln で通す（--draft でも調べて知らせる）
 //     入れる・更新する・取り外すで利用者の pnpm・npm・bun の設定が変わるか、調べられなければ止める（settings-watch.ts。Linux でだけ調べられるので、WSL で流す。--draft でも調べて知らせる）
+//     npm に出す README を作れなければ止める（npm-pack/readme.ts。--draft でも調べて知らせる）
 //     GitHub の environment release に承認者が無ければ止める（release/environment.ts）
 //     push で .github/workflows/release.yml が動く（npm に出す前に environment release でユーザーの承認を待つ）
 //   bun scripts/release.ts --check <タグ> --main <ref> / --check-form <タグ>
@@ -15,6 +16,7 @@ import { join } from "node:path"
 import { git, gitOk, mainWorktree } from "./git-main"
 import { INTEGRATION_REF } from "./integration"
 import { PLUGIN_SDK_NAME } from "./npm-pack/manifest"
+import { buildNpmReadme, readmeRef } from "./npm-pack/readme"
 import { npmAt, publishedSdk, publishedSdkVersions } from "./npm-pack/registry"
 import { buildPluginSdk, pluginApiVersion, sdkDifferences } from "./plugin-sdk"
 import { goneIds, messageKeysOfSdk, publicIdsOfSdk } from "./public-ids"
@@ -55,6 +57,15 @@ const tellDevVulns = (dev: readonly Vuln[]) => {
     `知らせ: 開発だけに使う外のライブラリに既知の脆弱性が ${dev.length} 件ある（リリースは止めない。チケットにする）`,
   )
   for (const l of vulnLines(dev)) console.log(l)
+}
+
+// 今の worktree の中身から npm に出す README を作れない訳（作れれば undefined）
+const readmeProblem = (tag: string) => {
+  try {
+    buildNpmReadme(readmeRef(tag.slice(1)))
+  } catch (e) {
+    return errorText(e)
+  }
 }
 
 const form = arg("--check-form")
@@ -112,6 +123,8 @@ if (process.argv.includes("--draft")) {
     if (!shipped && found.failed.length === 0)
       console.log("配る物の既知の脆弱性（Go・JS の外のライブラリ・third_party の Go の写し）: 無し")
     tellDevVulns(found.dev)
+    const readme = readmeProblem(nextPatchTag(previous))
+    if (readme) console.log(`注意: ${readme}`)
     const settings = settingsProblem(await watchSettings(repo))
     console.log(settings ? `注意: ${settings}` : "入れる・更新する・取り外すで変わる、利用者の設定: 無し")
     const sdk = await sdkChanges().catch((e: unknown) => {
@@ -128,7 +141,7 @@ if (process.argv.includes("--draft")) {
       )
   } else
     console.log(
-      `注意: この worktree の中身が ${MAIN} と違うので、既知の脆弱性と、利用者の設定が変わるかと、消えた id と文言の鍵を調べていない`,
+      `注意: この worktree の中身が ${MAIN} と違うので、既知の脆弱性と、利用者の設定が変わるかと、消えた id と文言の鍵と、npm に出す README を調べていない`,
     )
   if (previous === undefined) {
     console.log("初めての版なので、リリースの本文は初めての版の紹介だけにする（チケットの行は載せない）")
@@ -180,6 +193,8 @@ const text = readNotesPage(join(main as string, ".dev-home"), page as string)
 // 下で組むプラグインSDK はこの worktree の中身から作るので、タグを付ける origin/main の先頭と git が追うファイルが違えば止める（追わないファイルは見ない）
 if (!gitOk(repo, "diff", "--quiet", tip))
   fail(`this worktree differs from ${MAIN} (${tip.slice(0, 8)}): check it out here first`)
+const readme = readmeProblem(tag as string)
+if (readme) fail(readme)
 
 // プラグインSDK は npm で同じ版を出し直せず、タグを付けたあとではその版の番号を使い直せないので、プラグイン API の版の上げ方を、
 // 公開の npm に出ている一番新しい SDK と比べて、git のタグを付ける前に確かめる（上げ方は規約の「プラグイン」の「プラグインどうしの関係」。公開の npm にまだ無ければ確かめない）

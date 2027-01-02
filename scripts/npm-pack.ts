@@ -4,7 +4,7 @@
 // 同じ版がもうあるパッケージは出さずに進むので、途中で落ちた回は同じ版で流し直せる。
 // ただし --target で一部の OS だけを出すときは、dist-tag partial で出して latest を動かさない（入れるときは版を書く: npm install -g matomezu@<版>）。
 // 実行ファイルは、画面（web/dist）を埋め込む（ビルドタグ embed）。
-// 作る物: <out>/matomezu（本体。bin/matomezu.js と、Claude Code のプラグイン plugin/ と Codex のプラグイン codex-plugin/ と Antigravity のプラグイン antigravity-plugin/ と Grok Build のプラグイン grok-plugin/ と Muse Code のプラグイン muse-plugin/）と <out>/cli-<os>-<cpu>（OS ごとの実行ファイル）と <out>/opencode（opencode のプラグイン matomezu-opencode）と
+// 作る物: <out>/matomezu（本体。bin/matomezu.js と README.md（npm-pack/readme.ts）と、Claude Code のプラグイン plugin/ と Codex のプラグイン codex-plugin/ と Antigravity のプラグイン antigravity-plugin/ と Grok Build のプラグイン grok-plugin/ と Muse Code のプラグイン muse-plugin/）と <out>/cli-<os>-<cpu>（OS ごとの実行ファイル）と <out>/opencode（opencode のプラグイン matomezu-opencode）と
 // <out>/plugin-sdk（開発者プロジェクトに配る @matomezu/plugin-sdk。scripts/plugin-sdk.ts）。
 import { chmodSync, cpSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
@@ -26,6 +26,7 @@ import {
   selectTargets,
   withPluginVersion,
 } from "./npm-pack/manifest"
+import { buildNpmReadme, readmeRef } from "./npm-pack/readme"
 import { isPublished, npmAt, publishedSdk } from "./npm-pack/registry"
 import { notGoPackage } from "./plugin-copy"
 import { buildPluginSdk, pluginApiVersion, sdkDifferences } from "./plugin-sdk"
@@ -117,6 +118,7 @@ if (!process.argv.includes("--built")) {
   const codexManifest = ".codex-plugin/plugin.json"
   writeFileSync(join(codexPlugin, codexManifest), withContentVersion(codexPlugin, codexManifest))
   writeLicenses(main)
+  writeFileSync(join(main, "README.md"), buildNpmReadme(readmeRef(arg("--version"))))
   writeJson(join(main, "package.json"), mainPackageJson(version, targets))
   for (const t of targets.filter(t => t.os === "win32"))
     for (const d of PLUGIN_DIRS) cpSync(join(main, d), join(out, `cli-${t.os}-${t.cpu}`, d), { recursive: true })
