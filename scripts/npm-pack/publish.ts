@@ -9,7 +9,7 @@ export type Package = { dir: string; name: string; version: string }
 /** 届くのを待つ間隔と上限と、時計 */
 type Wait = { intervalMs: number; limitMs: number; now: () => number; sleep: (ms: number) => Promise<unknown> }
 
-/** 公開の npm は、v0.1.0 のとき最長で約 25 分かかった */
+/** 公開の npm は、届くまで 30 分近くかかることがあるので、上限はそれより長く取る */
 export const WAIT: Wait = { intervalMs: 20_000, limitMs: 60 * 60_000, now: Date.now, sleep: ms => Bun.sleep(ms) }
 
 const spec = (p: Package) => `${p.name}@${p.version}`
