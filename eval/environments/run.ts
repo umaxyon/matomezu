@@ -76,7 +76,10 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
   const user = new EnvUser(resident)
   const residentPid = (JSON.parse(readFileSync(join(place.home, "server.json"), "utf8")) as { pid: number }).pid
   const watched = OS === "linux" ? undefined : new Watched(place.dir)
-  const script = new Script(newWord(), undefined, code => join(place.dir, `permitted-${code}`))
+  // Codex のアプリは、自分のホームの外に書く許可の頼みを、利用者に聞かずに断る
+  const permitted = join(place.dir, "user/permitted")
+  mkdirSync(permitted, { recursive: true })
+  const script = new Script(newWord(), undefined, code => join(permitted, code))
   let fake: Fake | undefined
   let app: Bun.Subprocess | undefined
   let participant = ""
