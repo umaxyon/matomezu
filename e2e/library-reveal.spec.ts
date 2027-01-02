@@ -3,6 +3,7 @@
 
 import { expect, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
+import { afterFrames } from "./helpers/frames"
 import { openLibraryScreen } from "./helpers/library"
 import { stillBox } from "./helpers/motion"
 import { menuOf } from "./helpers/stage-menu"
@@ -274,7 +275,7 @@ test("左右のステージを切り替えて前に追った物へ戻っても�
   const switchTo = async (i: number) => {
     for (let n = 0; n < 4 && urlCurrentScreen(page) !== BOOK_SCREEN_DEF; n++) {
       await page.goBack()
-      await page.waitForTimeout(700)
+      await afterFrames(page)
     }
     await expect.poll(() => urlCurrentScreen(page)).toBe(BOOK_SCREEN_DEF)
     const paper = page
@@ -290,7 +291,7 @@ test("左右のステージを切り替えて前に追った物へ戻っても�
     await stillBox(tree)
     expect(current()).toBe(i)
     // 開き直さない事を見るので、追う動きが走る間を待つ
-    await page.waitForTimeout(700)
+    await afterFrames(page)
   }
   await toLibrary(0)
   await openLibraryScreen(page)
@@ -302,5 +303,51 @@ test("左右のステージを切り替えて前に追った物へ戻っても�
   await switchTo(0)
   await expect(row("b1")).toHaveCount(0)
   await switchTo(1)
+  await expect(row("b1")).toHaveCount(0)
+})
+
+test("ブックスクリーンを切り替えて前に追った物へ戻っても、閉じたフォルダは開き直さない", async ({ page }) => {
+  await page.goto(CONTROL_CENTER_URL)
+  await page.bringToFront()
+  const made = await aiPerform(page, {
+    action: "@matomezu/base:folder-create",
+    args: { title: "閉じる所", into: "library-home" },
+  })
+  const folder = (made.result as { folder: string }).folder
+  expect(
+    await aiPerform(page, { action: "@matomezu/base:entry-move", args: { entry: "b1", into: folder } }),
+  ).toMatchObject({ ok: true })
+  // b1 を開いた c2 と、b2 を開いた c4 を後ろに置き、コントロールセンター c1 をカレントにする（いちばん最近のブックスクリーンは c2）
+  const second = { ...bookScreen([{ book: "b2", page: "b2-p1" }]), i: "c4" }
+  await page.goto(placeUrl([controlCenterScreen, bookScreen([{ book: "b1", page: "p1" }]), second], ["c4", "c2", "c1"]))
+  await openLibraryScreen(page)
+  const tree = page.getByRole("navigation", { name: "フォルダ" })
+  const row = (id: string) => tree.locator(`[data-library-row="${id}"]`)
+  const fold = tree.locator(`[data-library-row^="${folder}"]`).locator("xpath=preceding-sibling::button[1]")
+  // ブックスクリーン id をカレントにしてから、コントロールセンターをカレントにする。ブラウザの戻る・進むと同じく、URL の場所を当てはめる
+  const switchTo = async (id: string) => {
+    for (const screen of [id, "c1"]) {
+      await page.evaluate(last => {
+        const url = new URL(location.href)
+        const place = JSON.parse(url.searchParams.get("sc") ?? "null") as { o: string[] }
+        place.o = [...place.o.filter(x => x !== last), last]
+        url.searchParams.set("sc", JSON.stringify(place))
+        history.pushState(null, "", url)
+        dispatchEvent(new PopStateEvent("popstate"))
+      }, screen)
+      await expect.poll(() => urlPlace(page)?.o.at(-1)).toBe(screen)
+      await afterFrames(page)
+    }
+    await stillBox(tree)
+  }
+
+  await expect(row("p1")).toBeVisible()
+  await switchTo("c4")
+  await expect(row("b2-p1")).toBeVisible()
+  await fold.click()
+  await expect(row("b1")).toHaveCount(0)
+  await switchTo("c2")
+  await expect(row("b1")).toHaveCount(0)
+  await switchTo("c4")
   await expect(row("b1")).toHaveCount(0)
 })
