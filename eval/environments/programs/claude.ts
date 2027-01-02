@@ -103,7 +103,7 @@ export const claudeDesktop: EnvProgram = {
       if (OS === "linux") await s.click(1218, 47)
     },
     // 問いの右下の「常に許可」。Enter だけでは答えにならない
-    permit: s => (OS === "windows" ? s.click(740, 720) : s.click(690, 703)),
+    permit: s => (OS === "windows" ? s.click(410, 720) : s.click(690, 703)),
     compact: ["/compact", ""], // 1 回目の Enter は候補を選ぶだけ
   },
   version: place => {
