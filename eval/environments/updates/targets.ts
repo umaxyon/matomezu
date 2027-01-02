@@ -329,7 +329,7 @@ const MUSE: Depends[] = [
   { file: "clients/muse/program/hook.go", names: ["session_message", "submit_reminder_decision", "PreLLMCall"] },
   { file: "clients/muse/program/run.go", names: ["can't run while a turn is active"] },
 ]
-// Windows の Muse は会話間の送信を断るので、matomezu は使わない（M-1013）
+// Windows と Mac の Muse は会話間の送信を断るので、matomezu は使わない（M-1013・M-1012）
 const MUSE_SEND: Depends = { file: "clients/muse/program/program.go", names: ["session-message", "target_gone"] }
 const museKnown = (repo: string) =>
   need(
@@ -492,7 +492,7 @@ export const TARGETS: Target[] = [
       os,
       release: muse(artifact),
       open: plain,
-      depends: os === "windows" ? MUSE : [...MUSE, MUSE_SEND],
+      depends: os === "linux" ? [...MUSE, MUSE_SEND] : MUSE,
       ...(known ? { known } : {}),
     }),
   ),
