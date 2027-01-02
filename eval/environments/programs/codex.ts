@@ -131,17 +131,17 @@ async function shownMac(s: Screen) {
   }
 }
 
-// Mac の初めの質問（3 枚）。下の 3 つの点の、どれが濃いかで、今の枚を見る
+// Mac の初めの質問。1 枚目に答え、2 枚目の「Skip」で残りを飛ばす。下の 3 つの点の、どれが濃いかで、今の枚を見る
 async function answerMac(s: Screen) {
-  const next: [number, number][] = [[512, 637]] // 「続ける」か「Skip」
   // macOS が、機械の道具に Codex Computer Use の操作を許すかを聞く窓を前に出し、打った字を取る。「許可しない」の所を押しておく（窓が無ければ、何も無い所）
   const refuse = () => s.click(453, 361)
   await s.clickUntil([[126, 389]], 400, 637, "dark")
   await refuse()
-  await s.clickUntil(next, 512, 690, "dark")
+  await s.clickUntil([[512, 637]], 512, 690, "dark")
   await refuse()
-  await s.clickUntil(next, 541, 690, "dark")
-  await s.clickUntil(next, 541, 690, "light")
+  // 「Skip」→ 確かめの窓の「Go to ChatGPT」
+  await s.clickUntil([[512, 637]], 432, 403, "dark")
+  await s.clickUntil([[636, 403]], 512, 690, "light")
 }
 
 export const codexDesktop: EnvProgram = {

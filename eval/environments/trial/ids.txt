@@ -1,8 +1,7 @@
 # 試しのワークフローが流す環境
 codex-desktop-mac
-muse-terminal-mac
-claude-terminal-windows
-codex-terminal-windows
-opencode-terminal-windows
+claude-terminal-mac
+codex-terminal-mac
+opencode-terminal-mac
+grok-terminal-mac
 grok-terminal-windows
-muse-terminal-windows
