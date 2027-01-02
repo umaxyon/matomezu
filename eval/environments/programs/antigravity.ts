@@ -90,6 +90,12 @@ export const antigravityDesktop: EnvProgram = {
     on: ["linux", "windows", "mac"],
     title: "Antigravity",
     exe: desktop,
+    // Mac は、終わらせてよいかを聞く窓を出す。その「Quit」
+    closing: async s => {
+      if (OS !== "mac") return
+      await Bun.sleep(2_000)
+      await s.click(571, 408)
+    },
     opened: async (s, _, again) => {
       await Bun.sleep(3_000)
       await s.settled()
