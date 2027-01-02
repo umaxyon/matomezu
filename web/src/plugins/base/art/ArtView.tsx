@@ -4,6 +4,8 @@
 import type { CSSProperties, ReactNode } from "react"
 import type { Size } from "../../../core/geom"
 import type { ItemViewProps } from "../../../ui/plugin"
+import { useSkinScheme } from "../../../ui/skins/scheme"
+import { usePageDark } from "../book-look/use-dark-scheme"
 import { RichText } from "../text/RichText"
 import styles from "./ArtView.module.css"
 import { type ArtProps, artLayout } from "./art"
@@ -14,18 +16,26 @@ import type { FigureLayout } from "./size"
 // 絵の SVG（ビューとアイコンが共に使う）
 // size は描く大きさ（無ければピクトの決まった大きさ。縦横の比を保たずに伸ばす）
 // flipped なら左右を返す（左向き）
+// dark（暗い所に描く）なら、線の色を自分で決める絵は、線が地に沈まないように、同じ部品を明るく太く描いた縁を下に敷く
 function PictureSvg({
   picture,
   className,
   size,
   flipped,
+  dark,
 }: {
   picture: Picture
   className?: string | undefined
   size?: Size
   flipped?: boolean
+  dark?: boolean
 }) {
   const { w, h } = picture.size
+  const parts = picture.parts.map(([part, tag, attrs], i) => {
+    const Tag = tag
+    // biome-ignore lint/suspicious/noArrayIndexKey: 部品は絵の描く順の並びで、並べ替えない
+    return <Tag key={i} data-part={part} {...attrs} />
+  })
   return (
     <svg
       className={className}
@@ -37,11 +47,8 @@ function PictureSvg({
       style={picture.lineWidth === undefined ? undefined : ({ "--art-line-width": picture.lineWidth } as CSSProperties)}
     >
       <g transform={flipped ? `translate(${w} 0) scale(-1 1)` : undefined}>
-        {picture.parts.map(([part, tag, attrs], i) => {
-          const Tag = tag
-          // biome-ignore lint/suspicious/noArrayIndexKey: 部品は絵の描く順の並びで、並べ替えない
-          return <Tag key={i} data-part={part} {...attrs} />
-        })}
+        {dark && picture.colors && <g className={styles.rim}>{parts}</g>}
+        {parts}
       </g>
     </svg>
   )
@@ -70,10 +77,17 @@ export function CaptionedFigure({
 export function artView(picture: Picture) {
   // 描く大きさ size は枠（字に合わせて狭めた幅）で、その幅で折り返してもテキスト最大幅で折り返した行と同じになる
   return function ArtView({ props, size }: ItemViewProps<ArtProps>) {
+    const dark = usePageDark()
     const { figure, lines, align } = artLayout(picture.size, props, size.w)
     return (
       <CaptionedFigure lines={lines} align={align} vars={paintVars(picture, props.color)} color={props.color}>
-        <PictureSvg picture={picture} className={styles.picture} size={figure} flipped={props.facing === "left"} />
+        <PictureSvg
+          picture={picture}
+          className={styles.picture}
+          size={figure}
+          flipped={props.facing === "left"}
+          dark={dark}
+        />
       </CaptionedFigure>
     )
   }
@@ -94,7 +108,7 @@ export function FigureCaption({ lines, align }: Pick<FigureLayout, "lines" | "al
   )
 }
 
-// 向きを選ぶ並びに見せる、形の色 color を塗った絵（高さ height）
+// 向きを選ぶ並びに見せる、形の色 color を塗った絵（高さ height。ダイアログの明暗で描く）
 export function FacingPicture({
   picture,
   color,
@@ -107,6 +121,7 @@ export function FacingPicture({
   flipped: boolean
 }) {
   const { w, h } = picture.size
+  const dark = useSkinScheme() === "dark"
   return (
     <span style={paintVars(picture, color) as CSSProperties}>
       <PictureSvg
@@ -114,6 +129,7 @@ export function FacingPicture({
         className={styles.picture}
         size={{ w: (height * w) / h, h: height }}
         flipped={flipped}
+        dark={dark}
       />
     </span>
   )
