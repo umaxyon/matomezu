@@ -84,7 +84,7 @@
 
 ## リリース
 
-- リリースは、git のタグ `vX.Y.Z` で始まる。タグは、ユーザーに「出して」と言われた main_manager が `scripts/release.ts` で、全部のテストを通した main の先頭に付けて push する。公開の npm への publish・GitHub Releases の作成・リリースの git のタグの push を手でしない。npm に出す前の GitHub の承認（environment `release`）はユーザーがし、AI はしない
+- リリースは、git のタグ `vX.Y.Z` で始まる。タグは、ユーザーに「出して」と言われた main_manager が `scripts/release.ts` で、全部のテストを通した main の先頭に付けて push する。公開の npm への publish・GitHub Releases の作成・リリースの git のタグの push を手でしない。npm に出す前の GitHub の承認（environment `release`）はユーザーがし、AI はしない。npm に届くのを待ち切れずに止まった回は、main_manager が、届いたのを見てから GitHub の Re-run failed jobs で流し直す
 - リリースの git のタグを付ける前に、main_manager は、AI のプログラムのデスクトップ版のうち、確かめた記録が今の版に無い物を、ユーザーに確かめてもらい、確かめた版を記録する
 - 配る物（実行ファイル（埋め込む画面も）とプラグインSDK）と、それが使う外のライブラリ（写しも）に既知の脆弱性があれば、直してから出す（`scripts/release.ts` が調べて止める。何を数えるかもそこで決める）。配る物に入らない、開発だけに使う外のライブラリの物は、止めずに知らせ、main_manager がチケットにする。直さずに出すのは、ユーザーがその回のリリースで、その脆弱性を名指しで認めたときだけ（「出して」だけでは認めたことにしない）
 - pnpm・npm・bun で matomezu を入れる・`matomezu update` で更新する・外すときに、利用者のホームにあるそれらの設定ファイルが変わる（足される・消えるも）版は出さない（`scripts/release.ts` が調べ、変わるか、調べられなければ止める）
