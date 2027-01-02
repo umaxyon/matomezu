@@ -4,7 +4,7 @@ import { homedir } from "node:os"
 import { join } from "node:path"
 import { makeKeychain } from "../tool/keychain"
 import { OS, WHERE } from "../tool/place"
-import { APP_HOMES, appEnv, baseEnv, type EnvProgram, HOMES, type Launch, type Place } from "./program"
+import { APP_HOMES, appEnv, baseEnv, type EnvProgram, HOMES, type Launch, type Place, fakeUrl, unpacked } from "./program"
 import { inTerminal } from "./terminal"
 
 const program = () => process.env.EVAL_CLAUDE ?? Bun.which("claude") ?? "claude"
@@ -43,12 +43,7 @@ export const claudeTerminal = inTerminal({
   },
 })
 
-const desktop = () => {
-  const dir = process.env.EVAL_CLAUDE_DESKTOP ?? ""
-  const found = ["usr/lib/claude-desktop/claude-desktop", "claude-desktop", "lib/net45/claude.exe", "Claude.app/Contents/MacOS/Claude"].map(f => join(dir, f)).find(f => dir && existsSync(f))
-  if (!found) throw new Error("EVAL_CLAUDE_DESKTOP に、公式の配布物を広げたフォルダを渡す")
-  return found
-}
+const desktop = () => unpacked("EVAL_CLAUDE_DESKTOP", ["usr/lib/claude-desktop/claude-desktop", "claude-desktop", "lib/net45/claude.exe", "Claude.app/Contents/MacOS/Claude"])
 let gateway = "" // 今の通しの、偽のモデルの所
 const data = (place: Place) => join(place.dir, "user", { linux: ".config", windows: "AppData/Local", mac: "Library/Application Support" }[OS], "Claude-3p")
 
@@ -107,7 +102,7 @@ export const claudeDesktop: EnvProgram = {
   },
   started: async place => existsSync(join(data(place), "config.json")),
   prepare: async (place, model): Promise<Launch> => {
-    if (!("fake" in model)) throw new Error("本物のモデルは、サインインが要るので道具では流さない（README の「道具の無い環境」）")
+    const url = fakeUrl(model)
     const env = appEnv(baseEnv(place))
     // Windows のアプリは、一時フォルダ（TEMP）が無いと、何も書かずに閉じる
     for (const k of HOMES) mkdirSync(env[k] as string, { recursive: true })
@@ -119,7 +114,7 @@ export const claudeDesktop: EnvProgram = {
     writeFileSync(join(library, "_meta.json"), JSON.stringify({ appliedId: id, entries: [{ id, name: "fake" }] }))
     const provider = {
       inferenceProvider: "gateway",
-      inferenceGatewayBaseUrl: model.fake.replace(/\/v1$/, ""),
+      inferenceGatewayBaseUrl: url.replace(/\/v1$/, ""),
       inferenceGatewayApiKey: "fake",
       inferenceModels: ["claude-sonnet-5"],
       disableAutoUpdates: true,

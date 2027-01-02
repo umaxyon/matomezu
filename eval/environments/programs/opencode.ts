@@ -6,7 +6,7 @@ import { dirname, join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { OS, STATE, WHERE } from "../tool/place"
 import { howToOpen, inWindow, screenOf, shows, typeIn } from "../tool/terminal-window"
-import { APP_HOMES, appEnv, baseEnv, type EnvProgram, HOMES, type Launch, type Model, type Place } from "./program"
+import { APP_HOMES, appEnv, baseEnv, type EnvProgram, HOMES, type Launch, type Model, type Place, unpacked } from "./program"
 
 const DENIED = ["shell", "read", "grep", "glob", "edit", "write", "patch", "webfetch", "websearch", "subagent"]
 const OWN = [...HOMES, "MATOMEZU_HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"]
@@ -14,12 +14,7 @@ const OWN = [...HOMES, "MATOMEZU_HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XD
 // 端末版の実行ファイル
 const terminal = () => process.env.EVAL_OPENCODE ?? join(homedir(), ".opencode/bin/opencode")
 // 広げた配布物の中の、起動する物。Linux は AppRun（AppImage）か opt/OpenCode の実行ファイル（deb）
-const desktop = () => {
-  const dir = process.env.EVAL_OPENCODE_DESKTOP ?? ""
-  const found = ["AppRun", "opt/OpenCode/ai.opencode", "opencode-desktop.exe", "OpenCode.app/Contents/MacOS/OpenCode"].map(f => join(dir, f)).find(f => dir && existsSync(f))
-  if (!found) throw new Error("EVAL_OPENCODE_DESKTOP に、公式の配布物を広げたフォルダを渡す")
-  return found
-}
+const desktop = () => unpacked("EVAL_OPENCODE_DESKTOP", ["AppRun", "opt/OpenCode/ai.opencode", "opencode-desktop.exe", "OpenCode.app/Contents/MacOS/OpenCode"])
 
 function config(model: Model, plugin: string): object {
   const fake = "fake" in model

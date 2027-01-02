@@ -4,7 +4,7 @@ import { dirname, join } from "node:path"
 import { entrance, OS, WHERE } from "../tool/place"
 import { closed } from "../tool/guard"
 import type { Screen } from "../tool/screen"
-import { APP_HOMES, appEnv, baseEnv, type EnvProgram, HOMES, type Launch, type Place } from "./program"
+import { APP_HOMES, appEnv, baseEnv, type EnvProgram, HOMES, type Launch, type Place, fakeUrl, unpacked } from "./program"
 import { inTerminal } from "./terminal"
 
 const program = () => process.env.EVAL_CODEX ?? Bun.which("codex") ?? "codex"
@@ -62,12 +62,7 @@ default_tools_approval_mode = "approve"
   return env
 }
 
-const desktop = () => {
-  const dir = process.env.EVAL_CODEX_DESKTOP ?? "/usr/lib/chatgpt"
-  const found = ["usr/lib/chatgpt/ChatGPT", "ChatGPT", "ChatGPT.app/Contents/MacOS/ChatGPT"].map(f => join(dir, f)).find(f => existsSync(f))
-  if (!found) throw new Error("EVAL_CODEX_DESKTOP に、公式の配布物を広げたフォルダを渡す")
-  return found
-}
+const desktop = () => unpacked("EVAL_CODEX_DESKTOP", ["usr/lib/chatgpt/ChatGPT", "ChatGPT", "ChatGPT.app/Contents/MacOS/ChatGPT"], "/usr/lib/chatgpt")
 
 // アプリの画面の側の置き場
 const DATA = OS === "mac" ? "user/Library/Application Support/Codex" : "user/.config/Codex"
@@ -192,13 +187,13 @@ export const codexDesktop: EnvProgram = {
   },
   started: async place => existsSync(join(place.dir, DATA)),
   prepare: async (place, model): Promise<Launch> => {
-    if (!("fake" in model)) throw new Error("本物のモデルは、サインインが要るので道具では流さない（README の「道具の無い環境」）")
+    const url = fakeUrl(model)
     // Mac の codex は、自分の隣を探すシェルの文なので、リンクにしない
     if (OS === "mac") entrance(place.bin, "codex", join(dirname(desktop()), "../Resources/codex-cli/bin/codex"))
     else symlinkSync(join(dirname(desktop()), "resources/codex"), join(place.bin, "codex"))
     const env = appEnv(baseEnv(place))
     for (const k of HOMES) mkdirSync(env[k] as string, { recursive: true })
-    const own = configure(place, model.fake, (cmd, more) => {
+    const own = configure(place, url, (cmd, more) => {
       const r = Bun.spawnSync(cmd, { cwd: place.work, env: { ...env, ...closed(), ...more }, stdin: "ignore", stdout: "pipe", stderr: "pipe" })
       if (r.exitCode !== 0) throw new Error(`${cmd.join(" ")}: ${(r.stderr.toString() || r.stdout.toString()).trim()}`)
     })

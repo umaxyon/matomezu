@@ -1,4 +1,5 @@
 // 環境ごとに違う所: 起動の仕方と、有れば会話への文の送り方。ほかは run.ts が同じ順で流す
+import { existsSync } from "node:fs"
 import { dirname, join } from "node:path"
 import type { Limits } from "../tool/steps"
 import type { Window } from "./window"
@@ -13,6 +14,20 @@ export interface Place {
 
 // 使うモデル。偽のモデルなら url
 export type Model = { fake: string } | { real: string }
+
+// 偽のモデルの url。サインインの要る製品は、本物のモデルでは流さない
+export const fakeUrl = (model: Model): string => {
+  if ("fake" in model) return model.fake
+  throw new Error("本物のモデルは、サインインが要るので道具では流さない（README の「道具の無い環境」）")
+}
+
+// 環境変数 name のフォルダ（無ければ usual）に広げた、デスクトップ版の起動する物。files は、OS ごとの配布物の中の場所
+export const unpacked = (name: string, files: string[], usual = ""): string => {
+  const dir = process.env[name] ?? usual
+  const found = files.map(f => join(dir, f)).find(f => dir && existsSync(f))
+  if (!found) throw new Error(`${name} に、公式の配布物を広げたフォルダを渡す`)
+  return found
+}
 
 export interface Launch {
   cmd(): string[] // 開くたびに呼ぶ（開き直すと、前の会話を開くコマンドになる物がある）

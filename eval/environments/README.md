@@ -18,7 +18,7 @@ AI のプログラムの環境（製品 × OS × デスクトップ版・端末�
 
 - 公式サイトの一覧表（`site/environments.html`）に ✓ を付ける条件は、5 のほかが全部通ること。5 が落ちたら起票し、`docs/manual-checks.md` に制限として書く
 - 段の結果には、合格・不合格のほかに 2 つある（製品ごとに `programs/` の `limits` に書く）
-  - 未対応: matomezu がその製品で対応していないと分かっている段（Codex のデスクトップ版のクリア）。流して、落ちても不合格に数えない。通るようになったら、見張りが知らせる
+  - 未対応: matomezu がその製品で対応していないと分かっている段（Codex のデスクトップ版のクリア、Antigravity の端末版の許可待ち）。流して、落ちても不合格に数えない。通るようになったら、見張りが知らせる
   - 対象外: 流しても確かめにならない段（OpenCode・Grok Build・Muse Code の許可待ち）。流さない
 - 許可待ちで見るのは、コマンドの許可だけ。Codex の MCP のツールの許可は確かめない
 - この条件は、これから足す環境に使う。前に付けた ✓ は見直さない
@@ -37,7 +37,7 @@ bun eval/environments/run.ts opencode-terminal --auto             # 人の代わ
 bun eval/environments/run.ts opencode-terminal --rebuild          # コミットする前の Go・アクションの直しを試すとき（アクションを変えたら、先に bun run build:engine）
 ```
 
-- 要る物: Linux（WSL）、Go と bun、Claude Code・Codex・Grok Build・Muse Code の端末版と tmux、OpenCode の端末版（既定の置き場は `~/.opencode/bin/opencode`）と tmux、またはデスクトップ版の配布物（公式の配布元から取り、空のフォルダに広げる。AppImage は `--appimage-extract`、deb は `dpkg-deb -x`）
+- 要る物: Linux（WSL）、Go と bun、Claude Code・Codex・Grok Build・Muse Code・Antigravity（`agy`）の端末版と tmux、OpenCode の端末版（既定の置き場は `~/.opencode/bin/opencode`）と tmux、またはデスクトップ版の配布物（公式の配布元から取り、空のフォルダに広げる。AppImage は `--appimage-extract`、deb は `dpkg-deb -x`）
 - 試しの常駐の実行ファイルは、コミットが変わると自動で作り直す
 - デスクトップ版は、広げたフォルダを `EVAL_OPENCODE_DESKTOP`・`EVAL_CLAUDE_DESKTOP`・`EVAL_CODEX_DESKTOP`・`EVAL_ANTIGRAVITY_DESKTOP` で渡す（Codex だけは、渡さなければ `/usr/lib/chatgpt` の物を使う）。端末版の実行ファイルは `EVAL_ANTIGRAVITY`・`EVAL_CLAUDE`・`EVAL_CODEX`・`EVAL_GROK`・`EVAL_MUSE`・`EVAL_OPENCODE` で変えられる
 - 道具が「▶ 人がする事」を出したら、その操作をする。受け入れ・退室・送信・判定は道具がする。人の操作は 20 分まで待つ
@@ -53,8 +53,9 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # コミット
 - 新しい版を、ふだんの物を更新せずに試すときは、配布物を一時フォルダに広げて、上の環境変数で渡す
 - 落ちた段の画面は、その回のフォルダの `screen-<段>.txt` に残る。起動の画面の言葉が変わって落ちることもあるので、連携が壊れたと決める前に見る
 - Codex と Grok Build は、クリアのあとも窓が前の会話を開いたままにする。前の会話が参加から外れたかは、窓を閉じてから「開き直しのあと」の段で見る
-- 起動のときの問いは、名前を知っている物（Codex のフックの承認・Grok Build のフォルダの信頼・Muse Code の配色）だけに答える。知らない問いが出たら、そこで落ちる
+- 起動のときの問いは、名前を知っている物（Codex のフックの承認・Grok Build のフォルダの信頼・Muse Code の配色・Antigravity の配色と利用規約とフォルダの信頼）だけに答える。Antigravity の利用規約を進めてよいのは、使い捨てのホームに限る（ユーザーの決め）。知らない問いが出たら、そこで落ちる
 - Muse Code は、matomezu からクリアを頼めないので、窓に /clear と打つ。人の打った文が無い会話は要約を断るので、先に一言打つ
+- Antigravity は、端末版もデスクトップ版も、企業向けの口（Enterprise Gateway）の環境変数で偽のモデルにつなぐ。Google のサインインで使う形は確かめていない
 - 色や並びなどの見た目は見ていない。初めて足す環境は、`--auto` なしで人が 1 回流す
 
 #### デスクトップ版
@@ -86,7 +87,6 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # コミット
 
 同じ段を、同じ条件で、手で流す。
 
-- Antigravity は、端末版もデスクトップ版も、企業向けの口（Enterprise Gateway）の環境変数で偽のモデルにつなぐ。Google のサインインの形は確かめていない。端末版を初めて開くと出る利用規約の画面は、使い捨てのホームに限り、道具が進めてよい（ユーザーの決め）
 - 偽のモデルに差し替えられない製品は、本物のモデルで 2〜6 を 1 回流し、7 は省く（3 を 1 文だけで頼むので、3 と 4 が 7 を兼ねる）。4 と 5 の返信は 5 分まで待つ
 - 流す AI は、開発の常駐に参加している自分のワークルームから確かめる。受け入れと退室は、matomezu の画面で利用者がする
 
@@ -109,13 +109,13 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # コミット
 デスクトップ版を GitHub で流すときは、ほかに次をする:
 
 1. `window` に、押す場所を用意した OS（`on`）と、起動してから文を打てるまでの操作（`opened`）を書く。流しても確かめにならない段と、matomezu が未対応の段は `limits` に書く
-2. `updates/runs.ts` の `APPS` に並べる。配布物の形が zip・インストーラ（exe）のほかなら、`updates/on-github.ts` の `takeApp` に広げ方を足す
-3. 押す場所は、GitHub で流した不合格の回の写しを見て決める。Mac は、macOS の許可の問いが前に出て、打った字を取ることがある（`programs/codex.ts` の `answerMac`）
+2. `updates/runs.ts` の `APPS` に並べる。インストーラ（exe）なら、`updates/on-github.ts` の `SILENT` に、画面を出さずに入れる引数を足す。zip・nupkg・dmg のほかの形なら、`takeApp` に広げ方を足す
+3. 押す場所は、GitHub で流した不合格の回の写しを見て決める。Mac は、macOS の許可の問いが前に出て、打った字を取ることがある（`programs/codex.ts` の `answerMac`、`programs/antigravity.ts` の `opened`）
 
 今の道具のままでは通らない所:
 
-- Windows と Mac のデスクトップ版は、GitHub の使い捨ての機械でだけ流せる（利用者の画面に窓を出し、ふだんの窓にも打ててしまうため。手元では道具が断る）。押す場所を用意したのは、OpenCode と Claude の Windows・Mac、Codex の Mac だけ
-- 偽のモデル（`tool/fake.ts`）は、OpenCode（chat/completions）・Claude Code（messages）・Codex（responses）・Grok Build（chat/completions）・Muse Code（responses）の要求の形に頼る: 会話の id のヘッダ・ツールの名前・要約と題名の依頼の見分け。ほかの製品では、ここも合わせる
+- Windows と Mac のデスクトップ版は、GitHub の使い捨ての機械でだけ流せる（利用者の画面に窓を出し、ふだんの窓にも打ててしまうため。手元では道具が断る）。押す場所を用意したのは、OpenCode・Claude・Antigravity の Windows・Mac と、Codex の Mac だけ
+- 偽のモデル（`tool/fake.ts`）は、OpenCode（chat/completions）・Claude Code（messages）・Codex（responses）・Grok Build（chat/completions）・Muse Code（responses）・Antigravity（chat/completions）の要求の形に頼る: 会話の id のヘッダ（Antigravity は system の文）・ツールの名前・要約と題名の依頼の見分け。ほかの製品では、ここも合わせる
 
 ## 新しい版の見回り
 
@@ -130,7 +130,7 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # コミット
 
 ### GitHub での通し
 
-`.github/workflows/ai-runs.yml` が、Claude Code・Codex・OpenCode・Grok Build・Muse Code の端末版と、デスクトップ版の一部（OpenCode と Claude の Windows・Mac、Codex の Mac）を、GitHub の標準の Windows と Mac の機械で `--auto` で流す。見回りが終わるたびに `updates/runs.ts` の `plan` が、新しい版が出た・つながりに関わる所（`LINKED`）が変わった・結果が無い、のどれかの環境だけを選ぶ。GitHub の画面から手で始めたら、全部を流す。
+`.github/workflows/ai-runs.yml` が、Claude Code・Codex・OpenCode・Grok Build・Muse Code・Antigravity の端末版と、デスクトップ版の一部（OpenCode・Claude・Antigravity の Windows・Mac と、Codex の Mac）を、GitHub の標準の Windows と Mac の機械で `--auto` で流す。見回りが終わるたびに `updates/runs.ts` の `plan` が、新しい版が出た・つながりに関わる所（`LINKED`）が変わった・結果が無い、のどれかの環境だけを選ぶ。GitHub の画面から手で始めたら、全部を流す。
 
 - 秘密もサインインも使わない。偽のモデルにつなぐ。配布物は、見回りと同じ公式の配布元（`updates/targets.ts` の `release`）から流すたびに取り、残さない。リポジトリは公開なので、残した物は誰でも見られる: 残すのは、合否（90 日）、段の表と画面の字、デスクトップ版の返事が出た所の窓の写し 1 枚（`window.png`）、不合格の回の試しの常駐とアプリの記録・窓の写しの全部（14 日。`updates/runs.ts` の `keeps`）、作った `matomezu` と前の合否の写し（次のジョブに渡すための 1 日）だけ
 - 不合格なら同じ回で 1 度だけ流し直し、2 度目の結果を残す。不合格でもワークフローは成功で終わる。失敗で終わるのは、道具が動かず結果が無いときと、起動した物を止めきれなかったときで、その環境は次の日にまた流れる

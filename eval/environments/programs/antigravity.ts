@@ -4,7 +4,7 @@ import { dirname, join } from "node:path"
 import { closed } from "../tool/guard"
 import { makeKeychain } from "../tool/keychain"
 import { entrance, OS, WHERE } from "../tool/place"
-import { APP_HOMES, appEnv, baseEnv, type EnvProgram, HOMES, type Launch, type Place } from "./program"
+import { APP_HOMES, appEnv, baseEnv, type EnvProgram, HOMES, type Launch, type Place, fakeUrl, unpacked } from "./program"
 import { inTerminal } from "./terminal"
 
 const program = () => process.env.EVAL_ANTIGRAVITY ?? Bun.which("agy") ?? "agy"
@@ -57,12 +57,7 @@ export const antigravityTerminal = inTerminal({
 })
 
 // 広げた配布物の中の、起動する物
-const desktop = () => {
-  const dir = process.env.EVAL_ANTIGRAVITY_DESKTOP ?? ""
-  const found = ["antigravity-app", "Antigravity.exe", "Antigravity.app/Contents/MacOS/Antigravity"].map(f => join(dir, f)).find(f => dir && existsSync(f))
-  if (!found) throw new Error("EVAL_ANTIGRAVITY_DESKTOP に、公式の配布物を広げたフォルダを渡す")
-  return found
-}
+const desktop = () => unpacked("EVAL_ANTIGRAVITY_DESKTOP", ["antigravity-app", "Antigravity.exe", "Antigravity.app/Contents/MacOS/Antigravity"])
 // 会話に文を送るコマンドを持つ、アプリの中のサーバー
 const server = () => join(dirname(desktop()), OS === "mac" ? "../Resources" : "resources", "bin", OS === "windows" ? "language_server.exe" : "language_server")
 
@@ -138,8 +133,8 @@ export const antigravityDesktop: EnvProgram = {
     if (!res.ok) throw new Error(`要約を頼めなかった: ${res.status} ${(await res.text()).slice(0, 200)}`)
   },
   prepare: async (place, model): Promise<Launch> => {
-    if (!("fake" in model)) throw new Error("本物のモデルは、サインインが要るので道具では流さない（README の「道具の無い環境」）")
-    const env = { ...appEnv(baseEnv(place)), ...gateway(model.fake) }
+    const url = fakeUrl(model)
+    const env = { ...appEnv(baseEnv(place)), ...gateway(url) }
     for (const k of HOMES) mkdirSync(env[k] as string, { recursive: true })
     if (OS === "mac") makeKeychain(env)
     // 途中で版が変わらないように、自動の更新を止める。Mac では、既定で窓を閉じても裏に残る
