@@ -28,7 +28,7 @@ AI のプログラムの環境（製品 × OS × デスクトップ版・端末�
 
 ## 道具で流す
 
-今あるのは、WSL の、Claude Code の端末版（`claude-terminal`）・Codex の端末版（`codex-terminal`）・Grok Build の端末版（`grok-terminal`）・Muse Code の端末版（`muse-terminal`）・OpenCode の端末版（`opencode-terminal`）と、デスクトップ版の OpenCode（`opencode-desktop`）・Claude（`claude-desktop`）・Codex（`codex-desktop`）。Windows と Mac で流せる物は「GitHub での通し」に書く。
+今あるのは、WSL の、Claude Code の端末版（`claude-terminal`）・Codex の端末版（`codex-terminal`）・Grok Build の端末版（`grok-terminal`）・Muse Code の端末版（`muse-terminal`）・OpenCode の端末版（`opencode-terminal`）・Antigravity の端末版（`antigravity-terminal`）と、デスクトップ版の OpenCode（`opencode-desktop`）・Claude（`claude-desktop`）・Codex（`codex-desktop`）。Windows と Mac で流せる物は「GitHub での通し」に書く。
 
 ```sh
 bun eval/environments/run.ts opencode-terminal                    # 1〜6 を偽のモデルで
@@ -39,7 +39,7 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # コミット
 
 - 要る物: Linux（WSL）、Go と bun、Claude Code・Codex・Grok Build・Muse Code の端末版と tmux、OpenCode の端末版（既定の置き場は `~/.opencode/bin/opencode`）と tmux、またはデスクトップ版の配布物（公式の配布元から取り、空のフォルダに広げる。AppImage は `--appimage-extract`、deb は `dpkg-deb -x`）
 - 試しの常駐の実行ファイルは、コミットが変わると自動で作り直す
-- デスクトップ版は、広げたフォルダを `EVAL_OPENCODE_DESKTOP`・`EVAL_CLAUDE_DESKTOP`・`EVAL_CODEX_DESKTOP` で渡す（Codex だけは、渡さなければ `/usr/lib/chatgpt` の物を使う）。端末版の実行ファイルは `EVAL_CLAUDE`・`EVAL_CODEX`・`EVAL_GROK`・`EVAL_MUSE`・`EVAL_OPENCODE` で変えられる
+- デスクトップ版は、広げたフォルダを `EVAL_OPENCODE_DESKTOP`・`EVAL_CLAUDE_DESKTOP`・`EVAL_CODEX_DESKTOP` で渡す（Codex だけは、渡さなければ `/usr/lib/chatgpt` の物を使う）。端末版の実行ファイルは `EVAL_AGY`・`EVAL_CLAUDE`・`EVAL_CODEX`・`EVAL_GROK`・`EVAL_MUSE`・`EVAL_OPENCODE` で変えられる
 - 道具が「▶ 人がする事」を出したら、その操作をする。受け入れ・退室・送信・判定は道具がする。人の操作は 20 分まで待つ
 - 2 では、返事に出る合言葉を窓に打ち返す。字が崩れずに出ているかは人が見る
 - 終わると結果の表が出る。`docs/manual-checks.md` に日付を付けて写す。記録は `~/.local/state/matomezu-env/runs/<回>/` に残る（`model.jsonl` が偽のモデルに届いた要求）
@@ -86,7 +86,8 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # コミット
 
 同じ段を、同じ条件で、手で流す。
 
-- 偽のモデルに差し替えられない製品（Antigravity）は、本物のモデルで 2〜6 を 1 回流し、7 は省く（3 を 1 文だけで頼むので、3 と 4 が 7 を兼ねる）。4 と 5 の返信は 5 分まで待つ
+- Antigravity の端末版は、企業向けの口（Enterprise Gateway）の環境変数で偽のモデルにつなぐ。Google のサインインの形は確かめていない。初めて開くと出る利用規約の画面は、使い捨てのホームに限り、道具が進めてよい（ユーザーの決め）
+- 偽のモデルに差し替えられない製品は、本物のモデルで 2〜6 を 1 回流し、7 は省く（3 を 1 文だけで頼むので、3 と 4 が 7 を兼ねる）。4 と 5 の返信は 5 分まで待つ
 - 流す AI は、開発の常駐に参加している自分のワークルームから確かめる。受け入れと退室は、matomezu の画面で利用者がする
 
 | 段 | 手での流し方 |

@@ -339,6 +339,48 @@ test("Grok Build の要約の頼みは、system の文で見分ける", () => {
   expect(script.summaries).toBe(1)
 })
 
+test("Antigravity の形: 会話の id を system から、打った文を印の中から読み、MCP のツールを名前を渡して呼ぶ", () => {
+  const ask = (content: string) =>
+    asked(
+      "/chat/completions",
+      {},
+      {
+        tools: ["run_command", "send_message", "call_mcp_tool"].map(name => ({ type: "function", function: { name } })),
+        messages: [
+          {
+            role: "system",
+            content: [
+              { type: "text", text: "App Data Directory: /x\nConversation ID: a1\nArtifact Directory Path: /x/a1" },
+            ],
+          },
+          {
+            role: "user",
+            content: `<USER_REQUEST>\n${content}\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nThe current local time is: 2027-01-03\n</ADDITIONAL_METADATA>`,
+          },
+        ],
+      },
+    )
+  const ping = ask(order("ping", "zz"))
+  expect(ping.ask?.session).toBe("a1")
+  const call = ping.data[0].choices[0].delta.tool_calls[0].function
+  expect(call.name).toBe("call_mcp_tool")
+  expect(JSON.parse(call.arguments)).toMatchObject({
+    ServerName: "matomezu_matomezu",
+    ToolName: "send_message",
+    Arguments: { to: "tester" },
+  })
+  // 後ろに付いた文が混ざらず、決まり文だけで起こされたと分かる
+  const wake = ask("matomezu: You have a notice. Call any matomezu tool to read it.")
+  expect(JSON.parse(wake.data[0].choices[0].delta.tool_calls[0].function.arguments)).toMatchObject({
+    ToolName: "list_workrooms",
+  })
+  expect(
+    ask(
+      "You have been working on the task described above but have not yet completed\nit. Write a continuation summary",
+    ).script.summaries,
+  ).toBe(1)
+})
+
 test("次の文の予測には、打つ所に文を出さない返事をする", () => {
   const reply = new Script("w").decide({
     session: "a",

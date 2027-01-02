@@ -35,7 +35,7 @@ export const BACK = "もどりました"
 
 // 製品が会話の要約を頼む文の始まり
 const SUMMARIZE =
-  /^\s*(You MUST summarize|Summarize the preceding session|Create a (detailed )?summary|CRITICAL: Respond with TEXT ONLY|Your task is to (create a detailed|produce a faithful, concise) summary|You are performing a CONTEXT CHECKPOINT)/i
+  /^\s*(You MUST summarize|Summarize the preceding session|Create a (detailed )?summary|CRITICAL: Respond with TEXT ONLY|Your task is to (create a detailed|produce a faithful, concise) summary|You are performing a CONTEXT CHECKPOINT|You have been working on the task described above but have not yet completed)/i
 
 export class Script {
   readonly calls = new Map<string, { kind: Order | "join" | "read"; code: string; session: string; result?: string }>()
@@ -169,6 +169,9 @@ text(JSON.stringify(await run()))`
       return { call: { id, name: "use_tool", args: JSON.stringify({ tool_name: `matomezu__${tool}`, tool_input: args }) } }
     if (ask.tools.includes("CallMcpTool"))
       return { call: { id, name: "CallMcpTool", args: JSON.stringify({ server: "matomezu", toolName: tool, arguments: args }) } }
+    // Antigravity。サーバーの名前は、プラグインの名前とサーバーの名前を _ でつないだ物
+    if (ask.tools.includes("call_mcp_tool"))
+      return { call: { id, name: "call_mcp_tool", args: JSON.stringify({ ServerName: "matomezu_matomezu", ToolName: tool, Arguments: args }) } }
     const name = ask.tools.find(t => t.includes("matomezu") && (t.endsWith(`_${tool}`) || t.endsWith(`.${tool}`))) ??
       // Claude のデスクトップ版は、ツールを後から探す形にして、始めは見せない。名前が正しければ、探さずに呼べる
       (ask.tools.includes("ToolSearch") ? `mcp__plugin_matomezu_matomezu__${tool}` : `matomezu_${tool}`)
@@ -183,12 +186,24 @@ interface Wire {
   write(model: string, reply: Reply): string
 }
 
+// Antigravity は、会話の id をヘッダでなく system の文に書き、打った文を印で囲んで、後ろに時刻などを付ける
+const agySession = (all: Message[]) => all.filter(m => m.role === "system").map(textOf).join("\n").match(/^Conversation ID: (\S+)$/m)?.[1]
+const agyParts = (m: Message): Message[] => {
+  const said = m.role === "user" ? textOf(m).match(/^<USER_REQUEST>\n([\s\S]*?)\n<\/USER_REQUEST>([\s\S]*)$/) : null
+  return said ? [{ role: "user", content: said[2] }, { role: "user", content: said[1] }] : [m]
+}
+
 const completions: Wire = {
-  read: (body, headers) => ({
-    session: headers.get("x-session-id") ?? headers.get("x-grok-session-id") ?? "",
-    messages: body.messages ?? [],
-    tools: (body.tools ?? []).map((t: { function: { name: string } }) => t.function.name),
-  }),
+  read: (body, headers) => {
+    const session = headers.get("x-session-id") ?? headers.get("x-grok-session-id")
+    const all: Message[] = body.messages ?? []
+    const agy = session === null ? agySession(all) : undefined
+    return {
+      session: session ?? agy ?? "",
+      messages: agy ? all.flatMap(agyParts) : all,
+      tools: (body.tools ?? []).map((t: { function: { name: string } }) => t.function.name),
+    }
+  },
   write: sse,
 }
 
