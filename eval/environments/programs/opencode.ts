@@ -165,9 +165,10 @@ export const opencodeDesktop: EnvProgram = {
     },
     // 「バックグラウンドで実行され続けます」の「終了」
     closing: async s => {
-      if (OS !== "linux") return
-      await s.until(822, 475, "dark")
-      await s.click(839, 475)
+      if (OS === "mac") return // 聞かれずに閉じる
+      const y = OS === "windows" ? 493 : 475
+      await s.until(822, y, "dark")
+      await s.click(839, y)
     },
   },
   humanReopen: "アプリの窓を閉じる（「終了」を聞かれたら押す）。道具がもう一度開く",

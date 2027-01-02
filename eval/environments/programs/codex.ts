@@ -161,7 +161,9 @@ export const codexDesktop: EnvProgram = {
   started: async place => existsSync(join(place.dir, OS === "mac" ? DATA : "user/.config/Codex")),
   prepare: async (place, model): Promise<Launch> => {
     if (!("fake" in model)) throw new Error("本物のモデルは、サインインが要るので道具では流さない（README の「道具の無い環境」）")
-    symlinkSync(join(dirname(desktop()), OS === "mac" ? "../Resources/codex" : "resources/codex"), join(place.bin, "codex"))
+    // Mac の codex は、自分の隣を探すシェルの文なので、リンクにしない
+    if (OS === "mac") entrance(place.bin, "codex", join(dirname(desktop()), "../Resources/codex-cli/bin/codex"))
+    else symlinkSync(join(dirname(desktop()), "resources/codex"), join(place.bin, "codex"))
     const env = appEnv(baseEnv(place))
     mkdirSync(env.HOME as string, { recursive: true })
     const own = configure(place, model.fake, (cmd, more) => {

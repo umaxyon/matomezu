@@ -3,7 +3,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node
 import { homedir } from "node:os"
 import { join } from "node:path"
 import { OS, WHERE } from "../tool/place"
-import { APP_HOMES, appEnv, baseEnv, type EnvProgram, type Launch, type Place } from "./program"
+import { APP_HOMES, appEnv, baseEnv, type EnvProgram, HOMES, type Launch, type Place } from "./program"
 import { inTerminal } from "./terminal"
 
 const program = () => process.env.EVAL_CLAUDE ?? Bun.which("claude") ?? "claude"
@@ -51,12 +51,12 @@ const desktop = () => {
 let gateway = "" // 今の通しの、偽のモデルの所
 const data = (place: Place) => join(place.dir, "user", { linux: ".config", windows: "AppData/Local", mac: "Library/Application Support" }[OS], "Claude-3p")
 
-// Mac では、ホームを替えるとキーチェーンが無く、作るかを聞く窓で止まる。試しのホームに空の物を作っておく（空のパスワードでは開けられない）
+// Mac では、ホームを替えるとキーチェーンが無く、作るかを聞く窓で止まる。試しのホームに空の物を作っておく（作ったばかりの物は開いている）
 function makeKeychain(env: Record<string, string>): void {
   mkdirSync(join(env.HOME as string, "Library/Keychains"), { recursive: true })
   mkdirSync(join(env.HOME as string, "Library/Preferences"), { recursive: true })
-  const at = join(env.HOME as string, "Library/Keychains/login.keychain-db")
-  for (const args of [["create-keychain", "-p", "fake", at], ["list-keychains", "-d", "user", "-s", at], ["default-keychain", "-d", "user", "-s", at], ["unlock-keychain", "-p", "fake", at], ["set-keychain-settings", at]]) {
+  const at = join(env.HOME as string, "Library/Keychains/matomezu.keychain-db")
+  for (const args of [["create-keychain", "-p", "fake", at], ["list-keychains", "-d", "user", "-s", at], ["default-keychain", "-d", "user", "-s", at], ["set-keychain-settings", at]]) {
     const r = Bun.spawnSync(["/usr/bin/security", ...args], { env, stdout: "ignore", stderr: "pipe" })
     if (r.exitCode !== 0) throw new Error(`security ${args[0]}: ${r.stderr}`)
   }
@@ -102,6 +102,8 @@ export const claudeDesktop: EnvProgram = {
   prepare: async (place, model): Promise<Launch> => {
     if (!("fake" in model)) throw new Error("本物のモデルは、サインインが要るので道具では流さない（README の「道具の無い環境」）")
     const env = appEnv(baseEnv(place))
+    // Windows のアプリは、一時フォルダ（TEMP）が無いと、何も書かずに閉じる
+    for (const k of HOMES) mkdirSync(env[k] as string, { recursive: true })
     if (OS === "mac") makeKeychain(env)
     const home = env.HOME as string
     const library = join(data(place), "configLibrary")
