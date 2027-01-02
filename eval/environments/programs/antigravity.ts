@@ -85,6 +85,7 @@ export const antigravityDesktop: EnvProgram = {
   humanOpen: [],
   humanReopen: "アプリの窓を閉じる。道具がもう一度開いたら、一覧のいちばん上の会話を開く",
   window: {
+    on: ["linux", "windows", "mac"],
     title: "Antigravity",
     exe: desktop,
     opened: async (s, _, again) => {
