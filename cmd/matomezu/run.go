@@ -1,8 +1,8 @@
 package main
 
-// matomezu run <AI の名前>: AI のプログラムを matomezu の疑似端末の中で起動する（中身は internal/ptyrun、AI ごとの事情は clients/<AI の名前>）。
-// プラグインが起こす知らせを会話に直に渡せる AI のプログラムは、疑似端末で包まず、そのまま起動する（startDirect）。
-// 中のフックは、matomezu run にターンの様子を知らせ、渡すコマンドは、起こす知らせを matomezu run に頼んでCLIプロンプトに打たせる
+// matomezu run <AI の名前>: AI のプログラムを起動する（AI ごとの事情は clients/<AI の名前>）。
+// プラグインが起こす知らせを会話に直に渡せる AI のプログラムは、そのまま起動する（startDirect）。ほかは matomezu の疑似端末の中で起動する（中身は internal/ptyrun）。
+// 疑似端末の中のフックは、matomezu run にターンの様子を知らせ、渡すコマンドは、起こす知らせを matomezu run に頼んでCLIプロンプトに打たせる
 
 import (
 	"context"
@@ -79,7 +79,7 @@ func dropEntryEnv() {
 // 中のフックが AI のプログラムのプロセス id を知らせたら、その起こす知らせの watch（watch に --host を足したコマンド）を子として立てる。
 // 利用者が許可の問いに答えるキーを押したら、常駐に知らせる（鳥の許可待ちの印を下ろす。AI のプログラムのフックには、許したときの物が無い）
 func (run *ptyProgram) start(command []string) error {
-	if _, err := exec.LookPath(command[0]); errors.Is(err, exec.ErrNotFound) {
+	if _, err := lookOwnPath(command[0]); errors.Is(err, exec.ErrNotFound) {
 		return err
 	}
 	dir, err := home.RunDir()
