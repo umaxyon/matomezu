@@ -84,6 +84,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           mkdir -p out/all
+          find ../s/runs -path '*Claude*' -name '*.log' -exec cp {} out/all/ \; || true
           cp ../s/runs/*/*.png ../s/runs/*/*.log ../s/runs/*/model.jsonl ../s/runs/*/result.md out/all/ || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
