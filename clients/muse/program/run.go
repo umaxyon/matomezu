@@ -14,7 +14,7 @@ import (
 // matomezu run muse で、Muse Code を matomezu の疑似端末の中で起動するときの、Muse の事情
 
 // onlyInRun は、開いている会話を matomezu run の中でだけ起こせる OS。
-// Windows の Muse Code には会話間の送信が無く、macOS の Muse Code は、どの送り手からの送信も sender_unverified と断る
+// Windows の Muse Code は会話間の送信を断り、macOS の Muse Code も、どの送り手からの送信も sender_unverified と断る
 var onlyInRun = []struct{ goos, name string }{{"windows", "Windows"}, {"darwin", "macOS"}}
 
 func wakesInRun(goos string) bool {
