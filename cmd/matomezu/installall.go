@@ -53,6 +53,9 @@ func stepFor(s partSight, recorded, later, updating bool) installStep {
 	case sightDisabled:
 		return stepDisabled
 	case sightUnread:
+		if later {
+			return stepLater
+		}
 		return stepUnread
 	case sightMissing:
 		switch {

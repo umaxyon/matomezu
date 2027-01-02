@@ -30,6 +30,7 @@ func TestStepFor(t *testing.T) {
 		{"update refreshes one not supported yet that the user added", sightIn, true, true, true, stepRefresh},
 		{"disabled", sightDisabled, true, false, true, stepDisabled},
 		{"unread", sightUnread, false, false, true, stepUnread},
+		{"unread and not supported yet", sightUnread, false, true, true, stepLater},
 	} {
 		if got := stepFor(c.sight, c.recorded, c.later, c.updating); got != c.want {
 			t.Errorf("%s = %v, want %v", c.name, got, c.want)
@@ -207,16 +208,26 @@ func TestRecordPlugins(t *testing.T) {
 	}
 }
 
-// 外した AI は記録に残る。全部を外しても、まだ対応を始めていない AI は残さない（対応を始めた版の update で入る）
+// 外した AI は記録に残る。全部を外したときは、ここに無い AI と、まだ対応を始めていない AI は残さない（あとの update で入る）
 func TestRemovedTargets(t *testing.T) {
-	if got := removedTargets([]string{"grok"}); !slices.Equal(got, []string{"grok", "grok-app"}) {
-		t.Errorf("grok: %v", got)
+	here := func(names ...string) func(aiClient) bool {
+		return func(c aiClient) bool { return slices.Contains(names, c.name) }
 	}
-	if got := removedTargets([]string{"muse"}); !slices.Equal(got, []string{"muse"}) {
-		t.Errorf("muse: %v", got)
+	for _, c := range []struct {
+		name string
+		want map[string]bool
+		got  []string
+	}{
+		{"all", nil, []string{"claude-code", "codex"}},
+		{"grok", map[string]bool{"grok": true}, []string{"grok", "grok-app"}},
+		{"muse", map[string]bool{"muse": true}, []string{"muse"}},
+	} {
+		if got := removedTargets(c.want, here("claude-code", "codex", "muse"), here()); !slices.Equal(got, c.got) {
+			t.Errorf("%s: %v, want %v", c.name, got, c.got)
+		}
 	}
-	if got := removedTargets(nil); slices.Contains(got, "muse") || !slices.Contains(got, "opencode") || !slices.Contains(got, "grok-app") {
-		t.Errorf("all: %v", got)
+	if got := removedTargets(nil, here(), here("grok")); !slices.Equal(got, []string{"grok-app"}) {
+		t.Errorf("only the app: %v", got)
 	}
 }
 

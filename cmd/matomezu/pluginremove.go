@@ -57,23 +57,30 @@ func removePlugins(names []string) error {
 		}
 		return c.afterRemove()
 	}}
-	err := r.remove(names)
-	if _, unknown := namedAIs(names); unknown != nil {
+	want, err := namedAIs(names)
+	if err != nil {
 		return err
 	}
-	return errors.Join(err, recordPlugins(removedTargets(names)...))
+	removed := removedTargets(want, func(c aiClient) bool {
+		_, err := findProgram(c.command())
+		return err == nil || installedWithoutProgram(c)
+	}, func(c aiClient) bool { return appOf(c).present() })
+	return errors.Join(r.remove(names), recordPlugins(removed...))
 }
 
-// removedTargets は、名前 names の AI（空なら全部）を外したあとに、update が戻さないよう記録に残す名前。まだ対応を始めていない AI は、名指して外したときだけ残す
-func removedTargets(names []string) []string {
-	want, _ := namedAIs(names)
+// removedTargets は、AI want（空なら全部）を外すときに、update が戻さないよう記録に残す名前。全部を外すときは、ここに在る AI（found）とアプリ（foundApp）だけ
+// （あとから入れる AI と、まだ対応を始めていない AI は、update で入る）
+func removedTargets(want map[string]bool, found, foundApp func(aiClient) bool) []string {
 	var out []string
 	for _, c := range aiClients {
-		if len(names) == 0 && c.later || len(names) > 0 && !want[c.name] {
+		named := want[c.name]
+		if len(want) > 0 && !named {
 			continue
 		}
-		out = append(out, c.name)
-		if c.app != nil {
+		if named || !c.later && found(c) {
+			out = append(out, c.name)
+		}
+		if c.app != nil && (named || !c.later && foundApp(c)) {
 			out = append(out, appTargetName(c))
 		}
 	}
