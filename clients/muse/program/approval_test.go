@@ -130,6 +130,36 @@ func TestSendGrantBusyAndSymlink(t *testing.T) {
 	}
 }
 
+func TestApprovalPath(t *testing.T) {
+	xdg, home, profile := t.TempDir(), t.TempDir(), t.TempDir()
+	under := func(dir ...string) string {
+		return filepath.Join(append(dir, "muse", "approval-policy.json")...)
+	}
+	all := map[string]string{"XDG_CONFIG_HOME": xdg, "HOME": home, "USERPROFILE": profile}
+	for _, tc := range []struct {
+		goos, goarch string
+		env          map[string]string
+		want         string
+	}{
+		{"linux", "amd64", all, under(xdg)},
+		{"darwin", "arm64", all, under(xdg)},
+		{"windows", "amd64", all, under(xdg)},
+		{"linux", "amd64", map[string]string{"HOME": home}, under(home, ".config")},
+		{"darwin", "arm64", map[string]string{"HOME": home}, under(home, ".config")},
+		{"windows", "amd64", map[string]string{"HOME": home, "USERPROFILE": profile}, under(home, ".config")},
+		{"windows", "amd64", map[string]string{"USERPROFILE": profile}, under(profile, ".config")},
+		{"linux", "amd64", map[string]string{"USERPROFILE": profile}, ""},
+		{"linux", "amd64", map[string]string{"XDG_CONFIG_HOME": "relative", "HOME": home}, ""},
+		{"linux", "arm64", all, ""},
+		{"darwin", "amd64", all, ""},
+		{"windows", "arm64", all, ""},
+	} {
+		if got := approvalPath(tc.goos, tc.goarch, func(k string) string { return tc.env[k] }); got != tc.want {
+			t.Errorf("%s/%s %v: %q, want %q", tc.goos, tc.goarch, tc.env, got, tc.want)
+		}
+	}
+}
+
 func TestMuseApprovalVersionAndServer(t *testing.T) {
 	const inspect = `{"valid":true,"plugin":{"id":"matomezu","capabilities":{"mcp_servers":[{"id":"matomezu","transport":"stdio","command":["matomezu","muse","mcp"]}]}}}`
 	if !CanAllow([]byte(approvalVersion+"\n"), []byte(inspect)) || CanAllow([]byte("1.5.6"), []byte(inspect)) || CanAllow([]byte(approvalVersion), []byte(strings.Replace(inspect, "muse", "something", 1))) {
