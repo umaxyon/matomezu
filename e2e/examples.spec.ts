@@ -132,7 +132,8 @@ test("データセットの作例は、サムネイルでは表の全体が枠�
   await page.bringToFront()
   await openLibraryScreen(page)
   await page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: "サンプル" }).dblclick()
-  await libraryTree(page).getByRole("button", { name: "データセット", exact: true }).first().click()
+  // システムフォルダの「データセット」が先に並ぶので、サンプルの中の方（後ろ）を押す
+  await libraryTree(page).getByRole("button", { name: "データセット", exact: true }).last().click()
   const thumbs = page.locator("[data-example]")
   await expect(thumbs).toHaveCount(3)
   await expect(page.getByText("図面に置くチャートの元になる表です")).toBeVisible()
