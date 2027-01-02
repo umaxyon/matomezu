@@ -115,7 +115,8 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
       stderr: "inherit",
       // Windows では、離すと新しい窓が開く
       detached: process.platform !== "win32",
-      windowsHide: true,
+      // アプリの窓まで隠れたままになることがあるので、端末版だけ
+      windowsHide: !program.window,
     })
   const keepScreen = async (s: Step | "permit-asked") => {
     if (!hands) return

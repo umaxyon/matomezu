@@ -68,7 +68,8 @@ const desktop = () => {
   return found
 }
 
-const DATA = "codex-data" // Mac のアプリの画面の側の置き場
+// アプリの画面の側の置き場
+const DATA = OS === "mac" ? "user/Library/Application Support/Codex" : "user/.config/Codex"
 const plist = (key: string) =>
   Bun.spawnSync(["/usr/bin/plutil", "-extract", key, "raw", join(dirname(desktop()), "../Info.plist")]).stdout.toString().trim() || "不明"
 
@@ -158,7 +159,7 @@ export const codexDesktop: EnvProgram = {
     const file = join(dirname(desktop()), "resources/linux-package-metadata.json")
     return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")).version ?? "不明") : "不明"
   },
-  started: async place => existsSync(join(place.dir, OS === "mac" ? DATA : "user/.config/Codex")),
+  started: async place => existsSync(join(place.dir, DATA)),
   prepare: async (place, model): Promise<Launch> => {
     if (!("fake" in model)) throw new Error("本物のモデルは、サインインが要るので道具では流さない（README の「道具の無い環境」）")
     // Mac の codex は、自分の隣を探すシェルの文なので、リンクにしない
@@ -171,7 +172,7 @@ export const codexDesktop: EnvProgram = {
       if (r.exitCode !== 0) throw new Error(`${cmd.join(" ")}: ${(r.stderr.toString() || r.stdout.toString()).trim()}`)
     })
     await trustHooks(place, { ...env, ...own })
-    if (OS === "mac") return { cmd: () => [desktop()], env: { ...env, ...own, CODEX_ELECTRON_USER_DATA_PATH: join(place.dir, DATA) }, own: [...APP_HOMES, "MATOMEZU_HOME", "CODEX_HOME", "CODEX_ELECTRON_USER_DATA_PATH"] }
+    if (OS === "mac") return { cmd: () => [desktop()], env: { ...env, ...own }, own: [...APP_HOMES, "MATOMEZU_HOME", "CODEX_HOME"] }
     return { cmd: () => [desktop(), "--no-sandbox", "--disable-gpu"], env: { ...env, ...own }, own: ["HOME", "MATOMEZU_HOME", "CODEX_HOME"] }
   },
 }

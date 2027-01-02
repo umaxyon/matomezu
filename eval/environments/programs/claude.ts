@@ -74,6 +74,14 @@ export const claudeDesktop: EnvProgram = {
     exe: desktop,
     opened: async (s, _, again) => {
       if (OS === "mac") {
+        if (!again) {
+          // 下と同じ順。窓の大きさが違う
+          await s.until(380, 396, "dark", 120_000)
+          await s.clickUntil([[512, 396]], 380, 396, "light")
+          await s.settled()
+          await s.clickUntil([[512, 380], [400, 425]], 380, 449, "dark")
+          await s.clickUntil([[512, 449]], 380, 449, "light")
+        }
         await s.settled()
         return
       }
@@ -91,7 +99,9 @@ export const claudeDesktop: EnvProgram = {
       if (!again) await s.click(700, 441)
     },
     // 閉じる知らせでは閉じないので、右上の × を押す
-    closing: s => s.click(1218, 47),
+    closing: async s => {
+      if (OS === "linux") await s.click(1218, 47)
+    },
     compact: ["/compact", ""], // 1 回目の Enter は候補を選ぶだけ
   },
   version: place => {
