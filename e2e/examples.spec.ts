@@ -13,7 +13,7 @@ test("サンプルに入ると作例がタイプごとにサムネイルで並�
   await page.bringToFront()
   await openLibraryScreen(page)
   const home = page.getByRole("list", { name: "書庫 の中身" })
-  await expect(home.getByRole("button").nth(1)).toHaveText("サンプル")
+  await expect(home.getByRole("button").nth(8)).toHaveText("サンプル")
   await home.getByRole("button", { name: "サンプル" }).dblclick()
   const thumbs = page.locator("[data-example]")
   await expect(thumbs.first()).toBeVisible()

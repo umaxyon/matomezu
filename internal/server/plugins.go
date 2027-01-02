@@ -97,7 +97,7 @@ func (h *Hub) readData(stuck map[string]pluginFailure) error {
 			return nil
 		},
 		func() error {
-			// 書庫を整える（読めない物を移す・戻す、足りないシステムフォルダを足す、名前の重なりに番号を付ける）
+			// 書庫を整える（読めない物を移す・戻す、足りないシステムフォルダを足す、決めた順に並べる、名前の重なりに番号を付ける）
 			_, _, pages, err := h.settleLibrary(true)
 			h.startMigrated = engine.AddMigrated(h.startMigrated, h.takeRecordsMigrated(pages))
 			return err

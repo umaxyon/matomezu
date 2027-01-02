@@ -85,7 +85,7 @@ test("a library change by an AI goes into the library history if it is in the fo
   expect(libraryUndo(here)).toHaveLength(2)
 })
 
-test("the shelf folder is at the top of the library home (in mark order) from assembly, and its name is looked up in the language of the user's setting", async () => {
+test("the shelf folder comes after matomezu's own system folders in the library home (it writes no order) from assembly, and its name is looked up in the language of the user's setting", async () => {
   const here = make()
   here.actions.perform("@matomezu/base:settings-set", { values: { "@matomezu/base:lang": "matomezu:ja" } })
   await settled()
@@ -99,15 +99,15 @@ test("the shelf folder is at the top of the library home (in mark order) from as
   })
   const shelf = screen.getByRole("heading", { name: "たな" }).closest("section") as HTMLElement
   expect([...shelf.querySelectorAll("li")].slice(0, 10).map(li => li.textContent)).toEqual([
-    "ドキュメント",
-    "サンプル",
-    "スクラップトレイ",
     "ワークルーム",
-    "データセット",
-    "お気に入り",
-    "画像",
-    "マニュアル",
     "プロジェクト情報",
+    "お気に入り",
+    "ドキュメント",
+    "画像",
+    "データセット",
+    "スクラップトレイ",
+    "マニュアル",
+    "サンプル",
     "たなのフォルダ",
   ])
 })

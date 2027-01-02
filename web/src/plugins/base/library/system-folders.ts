@@ -1,5 +1,5 @@
 // システムフォルダ: base のドキュメントとワークルームと、物を置かせないシステムフォルダの印（定義の拡張ポイント holdsNothing）・1 つのタイプのページだけを置くシステムフォルダの印（holdsPageType）と、それを守る認可ステップ。
-// 足りない行を足し、名前の当たる物に番号を付けるのは、core の読む関数（core/library-settle.ts の settleLibrary）
+// 足りない行を足し、決めた順に並べ、名前の当たる物に番号を付けるのは、core の読む関数（core/library-settle.ts の settleLibrary）
 
 import { findPage } from "../../../core/book"
 import type { CatalogCheckDef, CoreCatalog } from "../../../core/core-catalog"
@@ -27,7 +27,7 @@ export const DOCUMENTS = kit.defineSystemFolder({
   id: "documents",
   title: "Documents",
   order: 40,
-  aiDescription: "Always at the top of the library home.",
+  aiDescription: "Always among the first entries of the library home.",
 })
 
 // AI の read_folder が、呼んだ AI 自身の作業机を指すのに受ける名前（作業机はデータに無い物なので、フォルダの id でない。常駐の myWorkdeskFolder と同じ。internal/server/workdesk_test.go が見張る）

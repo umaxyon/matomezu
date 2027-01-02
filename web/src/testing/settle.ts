@@ -1,5 +1,5 @@
 // ホスト無しで組むインスタンス（matomezu/testing のテスト）の書庫を、起動したときのホストと同じく整える
-// （core/library-settle.ts の settleLibrary。足りないシステムフォルダを足し、名前の重なりに番号を付ける。ホストの在る窓は使わない）
+// （core/library-settle.ts の settleLibrary。足りないシステムフォルダを足して決めた順に並べ、名前の重なりに番号を付ける。ホストの在る窓は使わない）
 import { namingOf } from "../core/entry-titles"
 import { BROKEN } from "../core/folders"
 import { settleLibrary } from "../core/library-settle"
