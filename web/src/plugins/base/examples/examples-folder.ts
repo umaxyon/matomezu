@@ -26,6 +26,7 @@ export function pickedExamplesOf(examples: readonly Example[], picked: string): 
 export const EXAMPLES_FOLDER = kit.defineSystemFolder({
   id: "examples",
   title: "Samples",
+  order: 90,
   holdsNothing: true,
   shownRows: {
     rowsOf: ({ catalog, titled }) => {

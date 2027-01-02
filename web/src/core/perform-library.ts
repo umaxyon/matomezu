@@ -27,7 +27,15 @@ import {
   TRASH_ID,
 } from "./folders"
 import { bookMetaOf, libraryOf } from "./folders-books"
-import { bookIdOf, foldersOver, inTrash, isKeptSystemFolder, permissionFoldersOf, systemFolderOf } from "./folders-tree"
+import {
+  bookIdOf,
+  foldersOver,
+  inTrash,
+  isKeptSystemFolder,
+  permissionFoldersOf,
+  systemFolderOf,
+  systemFoldersInOrder,
+} from "./folders-tree"
 import { shownBetween } from "./hidden-library"
 import { idInText } from "./id-in-text"
 import type { AskedPage, AskedPlace } from "./inspect"
@@ -395,6 +403,7 @@ function withoutOutermostSettings<T extends { settings?: object }>(catalog: Core
 
 // 書庫が was から now に変わる間に、システムフォルダの決まりを守るか: 行う前から在るフォルダの行の印（systemFolder）は変わらない（付けも外しもしない）。
 // 印の付いた行を足せるのは、印の定義が機能台帳に在るときだけ。定義が機能台帳に在る印の行は、ゴミ箱の外に在れば、ゴミ箱に入れず消さない
+// 決めた順（systemFoldersInOrder）に並んでいた書庫ホームのシステムフォルダは、行った後も順どおりに並ぶ（並んでいなかった書庫では見ない。並べ直すのは core/library-settle.ts）。
 // （定義の無い間は、ゴミ箱に入れられる。いくつ在ってよいか・どこに在るかは、木の決まり treeHolds が見る）
 function systemFoldersKept(catalog: CoreCatalog, was: Library, now: Library): boolean {
   for (const [id, f] of Object.entries(now.folders)) {
@@ -402,6 +411,11 @@ function systemFoldersKept(catalog: CoreCatalog, was: Library, now: Library): bo
     const mark = systemFolderOf(f)
     if (before ? systemFolderOf(before) !== mark : mark !== undefined && !catalog.systemFolders.has(mark)) return false
   }
+  if (
+    systemFoldersInOrder(was.folders, catalog.systemFolders) &&
+    !systemFoldersInOrder(now.folders, catalog.systemFolders)
+  )
+    return false
   return Object.keys(was.folders).every(
     id =>
       !isKeptSystemFolder(was.folders, id, catalog.systemFolders) ||

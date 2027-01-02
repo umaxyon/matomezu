@@ -7,5 +7,6 @@ import type { MessageKey } from "../i18n/i18n"
 export interface SystemFolderDef<Tt extends string = MessageKey> extends SystemFolderExtras {
   id: string // 本当の id（例: @matomezu/base:documents）
   title: Tt // フォルダの名前（文言の鍵）
+  order?: number // 書庫ホームで並ぶ順（小さいほど上。書かなければ、書いた物の後ろに id の順）
   aiDescription: string // AI 向けの説明（英語。何を入れるフォルダか）
 }

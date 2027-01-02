@@ -1,4 +1,4 @@
-// システムフォルダ: 常駐が書庫ホームの先頭にドキュメントを足し、名前は利用者の設定の言語で引く（窓を初めて開くと、窓の言語が設定に書かれ、
+// システムフォルダ: 常駐が書庫ホームの先頭にシステムフォルダを決めた順に足し、名前は利用者の設定の言語で引く（窓を初めて開くと、窓の言語が設定に書かれ、
 // 名前の当たる物には、そのあと常駐が番号を付ける）。
 // 書庫の画面では名前の変更とゴミ箱をメニューに出さない（当たる名前への変更と、言語を変えて当たるときの断りは、
 // test/plugins/base/system-folders.test.ts と internal/server/same_titles_test.go が見る）
@@ -7,14 +7,14 @@ import { aiPerform, langWritten } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { storedBooks } from "./helpers/stored"
 
-test("日本語のブラウザで初めて開くと、書庫ホームの先頭にドキュメントが在り、右クリックのメニューに名前の変更とゴミ箱が出ない", async ({
+test("日本語のブラウザで初めて開くと、書庫ホームの先頭にワークルームから決めた順に並び、ドキュメントの右クリックのメニューに名前の変更とゴミ箱が出ない", async ({
   page,
 }) => {
   await page.goto("/")
   await page.bringToFront()
   await openLibraryScreen(page)
   const home = page.getByRole("list", { name: "書庫 の中身" })
-  await expect(home.getByRole("button").first()).toHaveText("ドキュメント")
+  await expect(home.getByRole("button").first()).toHaveText("ワークルーム")
   await home.getByRole("button", { name: "ドキュメント" }).click({ button: "right" })
   const menu = page.getByRole("menu")
   await expect(menu.getByRole("menuitem").first()).toBeVisible()

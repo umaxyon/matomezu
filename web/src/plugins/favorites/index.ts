@@ -14,6 +14,7 @@ const ROW_REMOVE_ID = "favorite-row-remove"
 export const FAVORITES_FOLDER = kit.defineSystemFolder({
   id: "favorites",
   title: "Favorites",
+  order: 30,
   holdsNothing: true,
   aiDescription: `User favorites. Use read_records (kind ${FAVORITE.id}).`,
   shownRows: {

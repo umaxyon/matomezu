@@ -19,7 +19,16 @@ import {
   type PageMeta,
   type WorkKey,
 } from "./folders"
-import { bookIdOf, foldersOver, inTrash, systemFolderIndex, systemFolderOf } from "./folders-tree"
+import {
+  bookIdOf,
+  compareSystemFolders,
+  foldersOver,
+  inTrash,
+  pinnedCount,
+  systemFolderIndex,
+  systemFolderOf,
+  systemFoldersInOrder,
+} from "./folders-tree"
 
 export type EntryKind = AnyEntryRef["kind"]
 
@@ -195,7 +204,7 @@ function missingSystemFolders(library: Library, catalog: CoreCatalog): string[] 
   return [...catalog.systemFolders.keys()].filter(mark => !outside.has(mark)).sort()
 }
 
-// 書庫 library に、足りないシステムフォルダ（missingSystemFolders）の空の行を、書庫ホームの先頭（印の順の所）に足した書庫と、足した行の id と印（足した順。純粋）。
+// 書庫 library に、足りないシステムフォルダ（missingSystemFolders）の空の行を、書庫ホームの先頭（決めた順の所）に足した書庫と、足した行の id と印（足した順。純粋）。
 // 行の id は newId で振る。振った id が書庫に在れば null。書庫ホームが無ければ何も足さない。名前の重なりは直さない（withFreeTitles）
 export function withSystemFolders(
   library: Library,
@@ -209,13 +218,24 @@ export function withSystemFolders(
     if (!home) break
     const id = newId()
     if (id in next.folders || id in next.pages) return null
-    const at = systemFolderIndex(next.folders, mark)
+    const at = systemFolderIndex(next.folders, mark, catalog.systemFolders)
     const row = { folderRole: "folder", id, systemFolder: mark, lineup: [] } as unknown as Folder
     const lineup = [...home.lineup.slice(0, at), { kind: "folder" as const, id }, ...home.lineup.slice(at)]
     next = { pages: next.pages, folders: { ...next.folders, [id]: row, [HOME_ID]: { ...home, lineup } as Folder } }
     added.push({ id, systemFolder: mark })
   }
   return { next, added }
+}
+
+// 書庫 library の、書庫ホームの先頭のシステムフォルダを、決めた順（compareSystemFolders）に並べ直した書庫（ほかのエントリと中身は変えない。順どおりなら library のまま。純粋）
+export function withSystemFoldersSorted(library: Library, { systemFolders }: CoreCatalog): Library {
+  const { folders } = library
+  const home = folders[HOME_ID]
+  if (!home || systemFoldersInOrder(folders, systemFolders)) return library
+  const pinned = pinnedCount(folders)
+  const markOf = (r: { id: string }) => systemFolderOf(folders[r.id]) ?? ""
+  const sorted = home.lineup.slice(0, pinned).sort((a, b) => compareSystemFolders(systemFolders, markOf(a), markOf(b)))
+  return withFolders(library, { [HOME_ID]: { ...home, lineup: [...sorted, ...home.lineup.slice(pinned)] } as Folder })
 }
 
 // 書庫 library に、機能台帳 catalog に定義が在って行が無いバックヤードの、空の行を足した書庫（印の順。行の id は backyardIdOf。純粋）。
