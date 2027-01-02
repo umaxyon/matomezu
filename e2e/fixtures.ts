@@ -163,7 +163,9 @@ export const test = base.extend<
     check()
   },
   reset: [
-    async ({ host, books, outsidePages, settings, enabledPlugins }, use) => {
+    async ({ host, books, outsidePages, settings, enabledPlugins }, use, info) => {
+      // バックアップの設定はデータベースの外にあり、reset-for-test では消えない
+      rmSync(resolve(homeOf(info.workerIndex), "backup.json"), { force: true })
       const done = await fetch(`${host.url}/api/reset-for-test`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
