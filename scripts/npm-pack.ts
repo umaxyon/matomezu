@@ -1,6 +1,6 @@
 // 利用者に配る npm のパッケージを作り、あれば内部の npm レジストリ（Verdaccio）に出す。
 // bun scripts/npm-pack.ts --out <作る先のフォルダ> [--version <版>] [--publish <publish 用の .npmrc>] [--built] [--target linux-x64]...
-// 版は、無ければ時刻から決める（内部のレジストリで試す版）。--publish を付けると、全部を dist-tag lab（版を決めた回は next）で publish してから latest をその版にする。
+// 版は、無ければ時刻から決める（内部のレジストリで試す版）。--publish を付けると、全部を dist-tag lab（版を決めた回は next）で publish し、全部がレジストリから取れるのを確かめてから latest をその版にする（npm-pack/publish.ts）。
 // 同じ版がもうあるパッケージは出さずに進むので、途中で落ちた回は同じ版で流し直せる。
 // ただし --target で一部の OS だけを出すときは、dist-tag partial で出して latest を動かさない（入れるときは版を書く: npm install -g matomezu@<版>）。
 // 実行ファイルは、画面（web/dist）を埋め込む（ビルドタグ embed）。
@@ -26,8 +26,9 @@ import {
   selectTargets,
   withPluginVersion,
 } from "./npm-pack/manifest"
+import { publishAll, WAIT } from "./npm-pack/publish"
 import { buildNpmReadme, readmeRef } from "./npm-pack/readme"
-import { isPublished, npmAt, publishedSdk } from "./npm-pack/registry"
+import { npmAt } from "./npm-pack/registry"
 import { notGoPackage } from "./plugin-copy"
 import { buildPluginSdk, pluginApiVersion, sdkDifferences } from "./plugin-sdk"
 import { stampPlugin, withContentVersion } from "./plugin-stamp"
@@ -38,11 +39,13 @@ const arg = (name: string) => {
 }
 const args = (name: string) => process.argv.flatMap((a, i) => (a === name ? [process.argv[i + 1] ?? ""] : []))
 
-const out = arg("--out")
-if (!out) {
+const outArg = arg("--out")
+if (!outArg) {
   console.error("--out <folder> is needed")
   process.exit(2)
 }
+// 絶対のパスにする: npm publish は、a/b の形の相対のパスを GitHub のリポジトリと読む
+const out = resolve(outArg)
 if (process.argv.includes("--built") && !arg("--version")) {
   console.error("--built needs --version (the version the packages in --out were made with)")
   process.exit(2)
@@ -54,7 +57,6 @@ const sdkVersion = arg("--version") ? pluginApiVersion() : labPluginSdkVersion(p
 const npmrc = arg("--publish")
 const targets = selectTargets(args("--target"))
 
-// stdin も渡す: npm は、stdin が端末でないと二段階認証を聞かずに失敗する
 const run = async (cmd: string[], env: Record<string, string> = {}) => {
   const code = await Bun.spawn(cmd, { stdio: ["inherit", "inherit", "inherit"], env: { ...process.env, ...env } })
     .exited
@@ -134,53 +136,46 @@ if (npmrc) {
   const registry = readFileSync(npmrc, "utf8").match(/^registry=(.+)$/m)?.[1]
   if (!registry) throw new Error(`${npmrc} has no registry=`)
   const { tag, latest } = publishTags(targets, arg("--version") !== undefined)
-  const npm = npmAt(registry, npmrc)
-  // 同じ版がもうある物は出さずに進む（npm は同じ版を出し直せない。途中で落ちた回を、同じ版で流し直せる）
-  const publish = async (dir: string, name: string, v: string) => {
-    if (isPublished(npm, `${name}@${v}`)) {
-      console.log(`${name}@${v} is already published, so it is not published again`)
-      return
-    }
-    await run([
-      "npm",
-      "publish",
-      dir,
-      "--userconfig",
-      npmrc,
-      "--registry",
-      registry,
-      "--tag",
-      tag,
-      "--access",
-      "public",
-    ])
-  }
-  // プラグインSDK を先に出す。同じ版がもうあれば、型が同じなら出さずに進み、違えば何も出さずに止める
-  const published = publishedSdk(npm, sdkVersion)
-  if (!published) await publish(sdk, PLUGIN_SDK_NAME, sdkVersion)
-  else {
-    const differ = sdkDifferences(published, sdk)
-    if (differ.length > 0) {
-      console.error(
-        `${PLUGIN_SDK_NAME} ${sdkVersion} is already published with other types or ids: raise the plugin API version (internal/plugin/api-version.txt). Differ:\n  ${differ.join("\n  ")}`,
-      )
-      process.exit(1)
-    }
-    console.log(
-      `${PLUGIN_SDK_NAME} ${sdkVersion} is already published with the same types, so it is not published again`,
+  // publish と latest の移動は、stdin と stdout を端末につないだまま流す: npm は、どちらかが端末でないと二段階認証を聞かずに失敗する。
+  // publish の stderr は、画面に流しながら読む（同じ版がもうあると断られたのかを見分ける）
+  const publish = async (dir: string) => {
+    const p = Bun.spawn(
+      ["npm", "publish", dir, "--userconfig", npmrc, "--registry", registry, "--tag", tag, "--access", "public"],
+      { stdio: ["inherit", "inherit", "pipe"] },
     )
+    const decoder = new TextDecoder()
+    let err = ""
+    for await (const chunk of p.stderr) {
+      process.stderr.write(chunk)
+      err += decoder.decode(chunk, { stream: true })
+    }
+    return { ok: (await p.exited) === 0, err }
   }
-  for (const t of targets) await publish(join(out, `cli-${t.os}-${t.cpu}`), platformPackageName(t), version)
-  await publish(main, "matomezu", version)
-  await publish(opencode, "matomezu-opencode", version)
+  const moveLatest = async (spec: string) => {
+    const cmd = ["npm", "dist-tag", "add", spec, "latest", "--userconfig", npmrc, "--registry", registry]
+    return (await Bun.spawn(cmd, { stdio: ["inherit", "inherit", "inherit"] }).exited) === 0
+  }
+  try {
+    await publishAll({
+      npm: npmAt(registry, npmrc),
+      publish,
+      moveLatest,
+      sdk: { dir: sdk, name: PLUGIN_SDK_NAME, version: sdkVersion },
+      packages: [
+        ...targets.map(t => ({ dir: join(out, `cli-${t.os}-${t.cpu}`), name: platformPackageName(t), version })),
+        { dir: main, name: "matomezu", version },
+        { dir: opencode, name: "matomezu-opencode", version },
+      ],
+      sdkDifferences,
+      latest,
+      wait: WAIT,
+      log: line => console.log(line),
+    })
+  } catch (e) {
+    console.error(e instanceof Error ? e.message : e)
+    process.exit(1)
+  }
   if (latest) {
-    for (const [name, v] of [
-      ["matomezu", version],
-      ["matomezu-opencode", version],
-      [PLUGIN_SDK_NAME, sdkVersion],
-      ...targets.map(t => [platformPackageName(t), version]),
-    ])
-      await run(["npm", "dist-tag", "add", `${name}@${v}`, "latest", "--userconfig", npmrc, "--registry", registry])
     console.log(`published ${version} to ${registry} as latest`)
   } else {
     const names = targets.map(t => `${t.os}-${t.cpu}`).join(", ")

@@ -4,6 +4,9 @@ import { openSettings, settingsDialog } from "../helpers/settings"
 
 const SETTINGS = "**/api/backup/settings"
 
+// 前のテストが保存した設定が残れば分かるよう、同じ常駐で続けて確かめる
+test.describe.configure({ mode: "default" })
+
 for (const held of ["頼み", "答え"] as const) {
   test(`保存の${held}が遅れている間に開き直して別の項目を変えても、前の変更は残る`, async ({ page }) => {
     await page.goto("/")
@@ -16,6 +19,7 @@ for (const held of ["頼み", "答え"] as const) {
     }
     await open()
     await expect(keep).toHaveValue("7")
+    await expect(daily).toBeChecked()
 
     const gate = Promise.withResolvers<void>()
     const reached = Promise.withResolvers<void>()

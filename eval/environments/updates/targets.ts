@@ -131,9 +131,23 @@ const codexMac = async (): Promise<Release> => {
   const version = feed.match(/<sparkle:shortVersionString>([^<]+)</)?.[1]
   return { version: need(version, "Codex のアプリの版"), url: need(feed.match(/url="([^"]+\.zip)"/)?.[1], "Codex のアプリの配布物") }
 }
-const codexWindows = async (): Promise<Release> => ({
-  version: need((await json(`${CODEX_APP}/windows-store-update.json`)).releaseVersion, "Codex のアプリの版"),
-})
+// OpenAI の releaseVersion は Mac と同じ番号。Windows で人が確かめるのは Store のパッケージの版
+type StoreSku = { Sku: { Properties: { Packages: { PackageFullName: string }[] } } }
+export function codexStoreVersion(skus: StoreSku[]): string {
+  const versions = new Set<string>()
+  for (const { Sku } of skus) {
+    for (const { PackageFullName } of Sku.Properties.Packages) {
+      const version = PackageFullName.match(/^OpenAI\.Codex_(\d+\.\d+\.\d+\.\d+)_x64__2p2nqsd0c76g0$/)?.[1]
+      if (version) versions.add(version)
+    }
+  }
+  if (versions.size > 1) throw new Error("Microsoft Store の Codex の版が複数ある")
+  return need([...versions][0], "Microsoft Store の Codex の版")
+}
+const codexWindows = async (): Promise<Release> => {
+  const url = "https://displaycatalog.mp.microsoft.com/v7.0/products/9PLM9XGG6VKS?market=JP&languages=ja-jp"
+  return { version: codexStoreVersion((await json(url)).Product.DisplaySkuAvailabilities) }
+}
 
 // ---- 名前 ----
 
