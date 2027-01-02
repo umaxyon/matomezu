@@ -52,7 +52,8 @@ type fakeAI struct {
 func fakeInstall(updating, terminal bool, record pluginRecord, recordErr error, ais ...fakeAI) (put, known []string, out string, err error) {
 	var b bytes.Buffer
 	a := allInstaller{
-		out: &b, updating: updating, canAsk: func() bool { return terminal },
+		windows: func() []string { return nil },
+		out:     &b, updating: updating, canAsk: func() bool { return terminal },
 		locked:   func(run func() error) error { return run() },
 		recorded: func() (pluginRecord, error) { return record, recordErr },
 		record:   func(names ...string) error { known = append(known, names...); return nil },
@@ -155,6 +156,14 @@ func TestUpdateAddsOnlyNewAIs(t *testing.T) {
 	}
 	if !strings.HasPrefix(out, "New on this computer: NEW\n") || !strings.Contains(out, "To remove it from one: matomezu plugin remove") || strings.Contains(out, "LATER") || strings.Contains(out, "Result") {
 		t.Errorf("out = %s", out)
+	}
+}
+
+// WSL で Windows の側にだけ AI があれば、どこで打つかを伝える
+func TestInstallAllPointsAtWindows(t *testing.T) {
+	a := allInstaller{out: io.Discard, recorded: func() (pluginRecord, error) { return pluginRecord{}, nil }, windows: func() []string { return []string{"Codex"} }}
+	if err := a.run(); err == nil || !strings.Contains(err.Error(), "On Windows: Codex.") || !strings.Contains(err.Error(), "in a Windows terminal") {
+		t.Errorf("err = %v", err)
 	}
 }
 

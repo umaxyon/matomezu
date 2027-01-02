@@ -87,6 +87,7 @@ type allInstaller struct {
 	updating bool
 	canAsk   func() bool // 端末の利用者に訊けるか
 	targets  []aiTarget
+	windows  func() []string // WSL から見える、Windows の側の AI の名前
 	locked   func(func() error) error // プラグインの登録・更新の鍵を取って行う
 	recorded func() (pluginRecord, error)
 	record   func(names ...string) error
@@ -95,7 +96,7 @@ type allInstaller struct {
 // installAll は、見つけた AI 全部に部品を入れる（updating なら、入っている物を新しくし、初めて見つけた AI に足す）
 func installAll(updating bool) error {
 	return allInstaller{
-		out: os.Stdout, updating: updating, canAsk: byUser, targets: aiTargets(),
+		out: os.Stdout, updating: updating, canAsk: byUser, targets: aiTargets(), windows: aisOnWindows,
 		locked: withPluginLock, recorded: readPluginRecord, record: recordPlugins,
 	}.run()
 }
@@ -141,6 +142,9 @@ func (a allInstaller) run() error {
 	if !a.updating {
 		if len(found) == 0 {
 			a.tellLater(later)
+			if windows := a.windows(); len(windows) > 0 {
+				return fmt.Errorf("no AI program was found in WSL. On Windows: %s. To add matomezu there, run `matomezu plugin install` in a Windows terminal", strings.Join(windows, ", "))
+			}
 			return fmt.Errorf("no AI program was found on this computer. matomezu works with %s", aiTitles(func(c aiClient) bool { return !c.later }))
 		}
 		fmt.Fprintf(a.out, "Found: %s\n", strings.Join(found, ", "))

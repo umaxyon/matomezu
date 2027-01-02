@@ -33,7 +33,25 @@ func lookOwnPath(name string) (string, error) {
 // WSL では、Windows のドライブ（/mnt/ の下）の物は数えない（Windows の AI のプログラムが使う、別の OS の matomezu）
 func findAllOnPath(name string) []string {
 	wsl := browser.OnWSL()
-	return findOnPath(name, func(real string) bool { return wsl && strings.HasPrefix(real, "/mnt/") })
+	return findOnPath(name, func(real string) bool { return wsl && onWindowsDrive(real) })
+}
+
+// onWindowsDrive は、WSL で、実体の場所 real が Windows のドライブか
+func onWindowsDrive(real string) bool { return strings.HasPrefix(real, "/mnt/") }
+
+// aisOnWindows は、WSL の PATH から見える、Windows の側の AI のプログラムの名前（利用者に見せる名前。WSL でなければ空）
+func aisOnWindows() []string {
+	if !browser.OnWSL() {
+		return nil
+	}
+	linux := func(real string) bool { return !onWindowsDrive(real) }
+	var titles []string
+	for _, c := range aiClients {
+		if !c.later && len(findOnPath(c.command(), linux))+len(findOnPath(c.command()+".exe", linux)) > 0 {
+			titles = append(titles, c.title)
+		}
+	}
+	return titles
 }
 
 // findOnPath は、findAllOnPath のうち、実体の場所が skip の物を除く所
