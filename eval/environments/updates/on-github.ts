@@ -76,8 +76,8 @@ const SILENT: Record<string, (dir: string) => string[]> = {
 // デスクトップ版の公式の配布物を dir に取って広げる。インストーラだけの物は、画面を出さずに入れ、その断りを答える
 async function takeApp(ai: string, url: string, dir: string): Promise<string | undefined> {
   const kind = /\.(\w+)$/.exec(new URL(url).pathname)?.[1] ?? ""
-  const silent = SILENT[ai]
-  if (kind === "exe" && !silent) throw new Error(`${ai} のインストーラを、画面を出さずに動かす引数が分からない`)
+  const install = kind === "exe" ? SILENT[ai] : undefined
+  if (kind === "exe" && !install) throw new Error(`${ai} のインストーラを、画面を出さずに動かす引数が分からない`)
   if (!["exe", "nupkg", "zip", "dmg"].includes(kind)) throw new Error(`広げ方の分からない配布物: ${url}`)
   mkdirSync(dir, { recursive: true })
   const file = `${dir}.${kind}`
@@ -86,8 +86,8 @@ async function takeApp(ai: string, url: string, dir: string): Promise<string | u
     const r = Bun.spawnSync(cmd, { stdout: "pipe", stderr: "pipe" })
     if (r.exitCode !== 0) throw new Error(`配布物を広げられない: ${r.stderr}${r.stdout}`)
   }
-  if (kind === "exe" && silent) {
-    run(file, ...silent(dir))
+  if (install) {
+    run(file, ...install(dir))
     return "公式のインストーラを、画面を出さずに GitHub の機械で動かした"
   }
   if (kind === "dmg") {
@@ -96,9 +96,11 @@ async function takeApp(ai: string, url: string, dir: string): Promise<string | u
     run("/usr/bin/hdiutil", "attach", file, "-nobrowse", "-readonly", "-mountpoint", disk)
     for (const app of readdirSync(disk).filter(n => n.endsWith(".app"))) run("/usr/bin/ditto", join(disk, app), join(dir, app))
     run("/usr/bin/hdiutil", "detach", disk, "-force")
-  } else if (process.platform === "win32") run(join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe"), "-xf", file, "-C", dir)
-  // Mac は、署名とリンクを壊さない OS の道具で広げる
-  else run("/usr/bin/ditto", "-x", "-k", file, dir)
+  } else if (process.platform === "win32") {
+    run(join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe"), "-xf", file, "-C", dir)
+  } else {
+    run("/usr/bin/ditto", "-x", "-k", file, dir) // 署名とリンクを壊さない、OS の道具
+  }
   return undefined
 }
 

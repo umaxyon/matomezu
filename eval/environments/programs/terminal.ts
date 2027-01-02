@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs"
 import { join } from "node:path"
 import { answer, dismiss, howToOpen, inWindow, type Known, screenOf, shows, typeIn } from "../tool/terminal-window"
 import { closed } from "../tool/guard"
+import type { Limits } from "../tool/steps"
 import { baseEnv, type EnvProgram, HOMES, type Launch, type Place } from "./program"
 
 export interface Terminal {
@@ -13,7 +14,8 @@ export interface Terminal {
   ready(screen: string): boolean // 文を待っている画面
   quit: string // 窓に打つ、閉じるコマンド
   known?: Known[]
-  permit?: Known // ツールの許可の問いと、許す答え。無ければ、許可待ちの段は対象外
+  permit?: Known // ツールの許可の問いと、許す答え。limits にも許可待ちが無ければ、その段は対象外
+  limits?: Limits
   compact?: string[] // 要約のために窓に順に打つ文。無ければ /compact だけ
   clear?: string // EnvProgram の clear
   holdsCleared?: true
@@ -33,7 +35,7 @@ export function inTerminal(t: Terminal): EnvProgram {
     humanReopen: `${t.quit} で閉じる。道具がもう一度開いたら、同じコマンドを打つ`,
     ...(t.clear ? { clear: t.clear } : {}),
     ...(t.holdsCleared ? { holdsCleared: true } : {}),
-    ...(t.permit ? {} : { limits: { outside: ["permit"] } }),
+    ...(t.limits ? { limits: t.limits } : t.permit ? {} : { limits: { outside: ["permit"] } }),
     version: () => Bun.spawnSync([t.program(), "--version"]).stdout.toString().trim(),
     hands: {
       type: (place, text) => typeIn(socketOf(place), text, t.ready, t.known),

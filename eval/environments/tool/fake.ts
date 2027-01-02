@@ -191,6 +191,7 @@ interface Wire {
 
 // Antigravity は、会話の id をヘッダでなく system の文に書き、打った文を印で囲んで、後ろに時刻などを付ける
 const agySession = (all: Message[]) => all.filter(m => m.role === "system").map(textOf).join("\n").match(/^Conversation ID: (\S+)$/m)?.[1]
+// 印の後ろに付いた物を先に並べる。打った文を最後に置き、要約の頼みかを最後の文で見分けられるようにする
 const agyParts = (m: Message): Message[] => {
   const said = m.role === "user" ? textOf(m).match(/^<USER_REQUEST>\n([\s\S]*?)\n<\/USER_REQUEST>([\s\S]*)$/) : null
   return said ? [{ role: "user", content: said[2] }, { role: "user", content: said[1] }] : [m]
@@ -209,7 +210,7 @@ const completions: Wire = {
       session: session ?? agy ?? "",
       messages: agy ? all.flatMap(agyParts) : all,
       tools: (body.tools ?? []).map((t: ChatTool) => t.function.name),
-      boxed: (body.tools ?? []).some((t: ChatTool) => t.function.parameters?.properties?.BypassSandbox),
+      ...((body.tools ?? []).some((t: ChatTool) => t.function.name === "run_command" && t.function.parameters?.properties?.BypassSandbox) ? { boxed: true } : {}),
     }
   },
   write: sse,
