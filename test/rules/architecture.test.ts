@@ -160,8 +160,8 @@ test("プラグインの id は文の途中でも拾い、行末のコメント�
 test("server が役のレコードから読むフィールドは core の取り決めにある", () => {
   // 役ごとに、レコードを読む構造体の宣言を引く。recorded-calls だけは関数の中の無名の構造体
   const records: Record<SubjectRole, [string, RegExp]> = {
-    participants: ["join.go", /^type participantRecord struct \{([^}]+)\}/m],
-    workrooms: ["join.go", /^type workroomRecord struct \{([^}]+)\}/m],
+    participants: ["participants.go", /^type participantRecord struct \{([^}]+)\}/m],
+    workrooms: ["participants.go", /^type workroomRecord struct \{([^}]+)\}/m],
     "paired-hosts": ["pairing.go", /^type pairedHostRecord struct \{([^}]+)\}/m],
     "pairing-requests": ["pairing.go", /^type pairingRequestRecord struct \{([^}]+)\}/m],
     "recorded-calls": ["recorded_calls.go", /h\.roles\["recorded-calls"\]\] \{\s+var r struct \{([^}]+)\}/],
