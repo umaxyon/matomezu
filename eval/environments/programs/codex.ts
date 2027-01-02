@@ -1,9 +1,10 @@
-// Codex の端末版（matomezu run の中）とデスクトップ版（ChatGPT のアプリ。WSL・Linux だけ）。サインインの代わりに、設定の model_providers で偽のモデルにつなぐ
+// Codex の端末版（matomezu run の中）とデスクトップ版（ChatGPT のアプリ。WSL と Mac）。サインインの代わりに、設定の model_providers で偽のモデルにつなぐ
 import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { entrance } from "../tool/place"
+import { entrance, OS, WHERE } from "../tool/place"
 import { closed } from "../tool/guard"
-import { baseEnv, type EnvProgram, type Launch, type Place } from "./program"
+import type { Screen } from "../tool/screen"
+import { APP_HOMES, appEnv, baseEnv, type EnvProgram, HOMES, type Launch, type Place } from "./program"
 import { inTerminal } from "./terminal"
 
 const program = () => process.env.EVAL_CODEX ?? Bun.which("codex") ?? "codex"
@@ -15,6 +16,7 @@ export const codexTerminal = inTerminal({
   command: (_, session) => ["matomezu", "run", "codex", ...(session ? ["resume", session] : [])],
   ready: screen => /^› /m.test(screen) && screen.includes("? for shortcuts") && !screen.includes("esc to interrupt"),
   quit: "/quit",
+  permit: { asks: "Would you like to run the following command?", label: "Yes, proceed" },
   // 初めて動かすフックの承認。中身は、試しのフォルダに写した matomezu のフックだけ
   known: [{ asks: "Hooks need review", label: "Trust all and continue" }],
   // 別の窓で開くと「This conversation is open in another app」と出る
@@ -62,10 +64,15 @@ default_tools_approval_mode = "approve"
 
 const desktop = () => {
   const dir = process.env.EVAL_CODEX_DESKTOP ?? "/usr/lib/chatgpt"
-  const found = ["usr/lib/chatgpt/ChatGPT", "ChatGPT"].map(f => join(dir, f)).find(f => existsSync(f))
-  if (!found) throw new Error("EVAL_CODEX_DESKTOP に、公式の deb を広げたフォルダを渡す")
+  const found = ["usr/lib/chatgpt/ChatGPT", "ChatGPT", "ChatGPT.app/Contents/MacOS/ChatGPT"].map(f => join(dir, f)).find(f => existsSync(f))
+  if (!found) throw new Error("EVAL_CODEX_DESKTOP に、公式の配布物を広げたフォルダを渡す")
   return found
 }
+
+// アプリの画面の側の置き場
+const DATA = OS === "mac" ? "user/Library/Application Support/Codex" : "user/.config/Codex"
+const plist = (key: string) =>
+  Bun.spawnSync(["/usr/bin/plutil", "-extract", key, "raw", join(dirname(desktop()), "../Info.plist")]).stdout.toString().trim() || "不明"
 
 interface Hook {
   key: string
@@ -112,13 +119,48 @@ async function trustHooks(place: Place, env: Record<string, string>): Promise<vo
   }
 }
 
+// Mac の窓が出るまで、開き直しを繰り返す。出る前に押すと、壁紙を押したことになり、ほかの窓まで隠れる
+async function shownMac(s: Screen) {
+  for (let i = 0; ; i++) {
+    try {
+      return await s.until(250, 600, "light", 5_000)
+    } catch (e) {
+      if (i === 10) throw e
+      await s.arrange?.("ChatGPT", desktop())
+    }
+  }
+}
+
+// Mac の初めの質問。1 枚目に答え、2 枚目の「Skip」で残りを飛ばす。下の 3 つの点の、どれが濃いかで、今の枚を見る
+async function answerMac(s: Screen) {
+  // macOS が、機械の道具に Codex Computer Use の操作を許すかを聞く窓を前に出し、打った字を取る。「許可しない」の所を押しておく（窓が無ければ、何も無い所）
+  const refuse = () => s.click(453, 361)
+  await s.clickUntil([[126, 389]], 400, 637, "dark")
+  await refuse()
+  await s.clickUntil([[512, 637]], 512, 690, "dark")
+  await refuse()
+  // 「Skip」→ 確かめの窓の「Go to ChatGPT」
+  await s.clickUntil([[512, 637]], 432, 403, "dark")
+  await s.clickUntil([[636, 403]], 512, 690, "light")
+}
+
 export const codexDesktop: EnvProgram = {
-  title: "WSL の Codex デスクトップ版（ChatGPT のアプリ）",
+  title: `${WHERE} の Codex デスクトップ版（ChatGPT のアプリ）`,
   plugin: "リポジトリの clients/codex の写しをマーケットプレイスとして足し、フックを承認した（アプリの画面からの導入と承認は確かめていない）",
   humanOpen: [],
   humanReopen: "アプリの窓を閉じる。道具がもう一度開いたら、前の会話を開く",
+  limits: { unsupported: ["clear"] },
   window: {
+    on: ["linux", "mac"],
+    title: "ChatGPT",
+    exe: desktop,
     opened: async (s, _, again) => {
+      if (OS === "mac") {
+        await shownMac(s)
+        if (!again) await answerMac(s)
+        await s.settled()
+        return
+      }
       if (!again) {
         // 仕事の種類の 1 つ → 「続ける」。外につながらない回の画面で、つながる回とは配置も言葉も違う
         await s.until(538, 670, "dark", 120_000)
@@ -138,24 +180,30 @@ export const codexDesktop: EnvProgram = {
       }
       await (again ? s.click(760, 731) : s.click(700, 366))
     },
-    closing: s => s.click(1264, 18),
+    closing: async s => {
+      if (OS !== "mac") await s.click(1264, 18)
+    },
     compact: ["/compact"],
   },
   version: () => {
+    if (OS === "mac") return plist("CFBundleShortVersionString")
     const file = join(dirname(desktop()), "resources/linux-package-metadata.json")
     return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")).version ?? "不明") : "不明"
   },
-  started: async place => existsSync(join(place.dir, "user/.config/Codex")),
+  started: async place => existsSync(join(place.dir, DATA)),
   prepare: async (place, model): Promise<Launch> => {
     if (!("fake" in model)) throw new Error("本物のモデルは、サインインが要るので道具では流さない（README の「道具の無い環境」）")
-    symlinkSync(join(dirname(desktop()), "resources/codex"), join(place.bin, "codex"))
-    const env = baseEnv(place)
-    mkdirSync(env.HOME as string, { recursive: true })
+    // Mac の codex は、自分の隣を探すシェルの文なので、リンクにしない
+    if (OS === "mac") entrance(place.bin, "codex", join(dirname(desktop()), "../Resources/codex-cli/bin/codex"))
+    else symlinkSync(join(dirname(desktop()), "resources/codex"), join(place.bin, "codex"))
+    const env = appEnv(baseEnv(place))
+    for (const k of HOMES) mkdirSync(env[k] as string, { recursive: true })
     const own = configure(place, model.fake, (cmd, more) => {
       const r = Bun.spawnSync(cmd, { cwd: place.work, env: { ...env, ...closed(), ...more }, stdin: "ignore", stdout: "pipe", stderr: "pipe" })
       if (r.exitCode !== 0) throw new Error(`${cmd.join(" ")}: ${(r.stderr.toString() || r.stdout.toString()).trim()}`)
     })
     await trustHooks(place, { ...env, ...own })
+    if (OS === "mac") return { cmd: () => [desktop()], env: { ...env, ...own }, own: [...APP_HOMES, "MATOMEZU_HOME", "CODEX_HOME"] }
     return { cmd: () => [desktop(), "--no-sandbox", "--disable-gpu"], env: { ...env, ...own }, own: ["HOME", "MATOMEZU_HOME", "CODEX_HOME"] }
   },
 }

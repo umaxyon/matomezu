@@ -1,7 +1,7 @@
 // 端末版の製品に共通の形: matomezu の試しの場所で端末の画面に開き、道具が窓に打つ。違う所は Terminal に書く
 import { mkdirSync } from "node:fs"
 import { join } from "node:path"
-import { howToOpen, inWindow, type Known, screenOf, shows, typeIn } from "../tool/terminal-window"
+import { answer, dismiss, howToOpen, inWindow, type Known, screenOf, shows, typeIn } from "../tool/terminal-window"
 import { closed } from "../tool/guard"
 import { baseEnv, type EnvProgram, HOMES, type Launch, type Place } from "./program"
 
@@ -13,6 +13,7 @@ export interface Terminal {
   ready(screen: string): boolean // 文を待っている画面
   quit: string // 窓に打つ、閉じるコマンド
   known?: Known[]
+  permit?: Known // ツールの許可の問いと、許す答え。無ければ、許可待ちの段は対象外
   compact?: string[] // 要約のために窓に順に打つ文。無ければ /compact だけ
   clear?: string // EnvProgram の clear
   holdsCleared?: true
@@ -32,6 +33,7 @@ export function inTerminal(t: Terminal): EnvProgram {
     humanReopen: `${t.quit} で閉じる。道具がもう一度開いたら、同じコマンドを打つ`,
     ...(t.clear ? { clear: t.clear } : {}),
     ...(t.holdsCleared ? { holdsCleared: true } : {}),
+    ...(t.permit ? {} : { limits: { outside: ["permit"] } }),
     version: () => Bun.spawnSync([t.program(), "--version"]).stdout.toString().trim(),
     hands: {
       type: (place, text) => typeIn(socketOf(place), text, t.ready, t.known),
@@ -40,6 +42,8 @@ export function inTerminal(t: Terminal): EnvProgram {
         opened = session
         await typeIn(socketOf(place), t.quit, t.ready)
       },
+      permit: place => answer(socketOf(place), t.permit as Known),
+      dismiss: place => dismiss(socketOf(place)),
       compact: t.compact ?? ["/compact"],
       // 前の会話を開いた別の窓が残っていれば、それも残す
       screen: async place => {

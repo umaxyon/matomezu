@@ -16,11 +16,15 @@ import type { EnvProgram, Model } from "./programs/program"
 import { handsIn } from "./programs/window"
 import { BACK, type Fake, order, Script, startFake } from "./tool/fake"
 import { closed, outside } from "./tool/guard"
+import { needHosted } from "./tool/hosted"
 import { makePlace, OS, STATE, stopAll } from "./tool/place"
 import { Watched } from "./tool/processes"
 import { FAKE_STEPS, REAL_STEPS, type Result, report, type Step, STEPS, stopsAt, verdict } from "./tool/steps"
 import { EnvUser } from "./tool/user"
-import { openScreen } from "./tool/xvfb"
+import { screenOn } from "./tool/screen"
+import { macInput } from "./tool/input-mac"
+import { windowsInput } from "./tool/input-windows"
+import { xvfbInput } from "./tool/xvfb"
 import { versionIn } from "./updates/page"
 import { localRuns, RUNS } from "./updates/runs"
 
@@ -52,6 +56,9 @@ const WORDS = ["あさがお", "ゆきだるま", "はなび", "みかづき", "
 const newWord = () => `${WORDS[Math.floor(Math.random() * WORDS.length)]}${Math.floor(1000 + Math.random() * 9000)}`
 
 async function run(name: string, program: EnvProgram, real: string | undefined, rebuild: boolean, auto: boolean, record: boolean): Promise<boolean> {
+  // 道具が打つときも人が打つときも、ふだんの Windows と Mac に窓を出さない
+  if (name.endsWith("-desktop") && OS !== "linux") needHosted()
+  if (auto && program.window && !program.window.on.includes(OS)) throw new Error(`${name} は、この OS（${OS}）で押す場所を用意していない（programs の window）`)
   // ほかの worktree が同時に流しても、実行ファイルを取り合わないように分ける
   const repo = join(import.meta.dir, "../..")
   const cache = join(STATE, ".cache", basename(repo))
@@ -70,7 +77,10 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
   const user = new EnvUser(resident)
   const residentPid = (JSON.parse(readFileSync(join(place.home, "server.json"), "utf8")) as { pid: number }).pid
   const watched = OS === "linux" ? undefined : new Watched(place.dir)
-  const script = new Script(newWord())
+  // Codex のアプリは、自分のホームの外に書く許可の頼みを、利用者に聞かずに断る
+  const permitted = join(place.dir, "user/permitted")
+  mkdirSync(permitted, { recursive: true })
+  const script = new Script(newWord(), undefined, code => join(permitted, code))
   let fake: Fake | undefined
   let app: Bun.Subprocess | undefined
   let participant = ""
@@ -79,7 +89,13 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
 
   // 窓に文を打つ・窓を閉じる。--auto なら道具が、そうでなければ人がする
   const screen =
-    auto && program.window ? await openScreen({ PATH: "/usr/bin:/bin", HOME: place.dir, MATOMEZU_HOME: place.home }, join(place.dir, "run")) : undefined
+    auto && program.window
+      ? screenOn(
+          OS === "windows" ? windowsInput() : OS === "mac" ? macInput() : await xvfbInput({ PATH: "/usr/bin:/bin", HOME: place.dir, MATOMEZU_HOME: place.home }, join(place.dir, "run")),
+          undefined,
+          place.dir,
+        )
+      : undefined
   const hands = !auto ? undefined : screen && program.window ? handsIn(screen, program.window) : program.hands
   const human = (text: string) => {
     if (!hands) console.log(`\n▶ 人がする事: ${text}`)
@@ -103,9 +119,10 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
       stderr: "inherit",
       // Windows では、離すと新しい窓が開く
       detached: process.platform !== "win32",
-      windowsHide: true,
+      // アプリの窓まで隠れたままになることがあるので、端末版だけ
+      windowsHide: !program.window,
     })
-  const keepScreen = async (s: Step) => {
+  const keepScreen = async (s: Step | "permit-asked") => {
     if (!hands) return
     try {
       const file = join(place.dir, `screen-${s}.txt`)
@@ -260,6 +277,26 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
       const wake = await ping()
       return old + (other ? `${wake}（初めは別の会話に打たれた）` : wake)
     }
+    flow.permit = async () => {
+      await idle()
+      const code = newCode()
+      const asking = () => user.asking(participant)
+      await user.testerSays(`許可の要るコマンドを頼む ${order("permit", code)}`)
+      try {
+        await until("許可待ちの印が付く", QUICK, asking)
+        if (existsSync(script.permitted(code))) throw new Error("許す前に、コマンドが動いた")
+        human("窓に出た許可の問いで、許すと答える")
+        await hands?.permit?.(place)
+        await until("許したコマンドが動く", wait, () => existsSync(script.permitted(code)))
+        await until("許可待ちの印が消える", QUICK, async () => !(await asking()))
+        return "問いの間だけ印が付き、許したコマンドが動いた"
+      } catch (e) {
+        // 問いが出たままだと、退室を確かめられない。写しを先に残す
+        await keepScreen("permit-asked")
+        await hands?.dismiss?.(place)
+        throw e
+      }
+    }
     flow.leave = async () => {
       await idle()
       const session = script.now
@@ -279,7 +316,7 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
       await until("知らせへの返信", REAL, () => user.replied(code))
       return `1 文の頼みで参加し、合言葉を ${((performance.now() - from) / 1000).toFixed(1)} 秒で返した`
     }
-    for (const s of steps) if (!(await step(s, flow[s] as () => Promise<string>))) break
+    for (const s of steps.filter(s => !program.limits?.outside?.includes(s))) if (!(await step(s, flow[s] as () => Promise<string>))) break
   } finally {
     // 版が読めなくても片付くように、止めるのを先にする
     const kept = await (watched ? watched.stop([residentPid]) : stopAll(place)).then(
@@ -295,20 +332,21 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
       commit: head,
       model: real ?? "偽のモデル",
       plugin: program.plugin,
+      unpacked: process.env.EVAL_UNPACKED,
     }
-    const text = report(about, steps, results)
+    const text = report(about, steps, results, program.limits)
     writeFileSync(join(place.dir, "result.md"), text)
-    writeFileSync(join(place.dir, "result.json"), JSON.stringify({ program: name, at: new Date().toISOString(), ...about, ...verdict(steps, results), results }))
+    writeFileSync(join(place.dir, "result.json"), JSON.stringify({ program: name, at: new Date().toISOString(), ...about, ...verdict(steps, results, program.limits), results }))
     if (record) {
-      const { failed, missing } = verdict(steps, results)
+      const { failed, missing, unsupported, works } = verdict(steps, results, program.limits)
       const dir = queueDir(commonDir(repo))
-      const now = { version: versionIn(about.version), failed: failed.length > 0 ? failed : missing, at: new Date().toISOString(), commit: head }
+      const now = { version: versionIn(about.version), failed: failed.length > 0 ? failed : missing, unsupported, works, at: new Date().toISOString(), commit: head }
       writeAtomic(join(dir, RUNS), { ...localRuns(dir), [`${name}-${OS}`]: now })
     }
     console.log(`\n${text}\n記録: ${place.dir}`)
     if (kept) throw kept
   }
-  return verdict(steps, results).pass
+  return verdict(steps, results, program.limits).pass
 }
 
 const args = process.argv.slice(2)

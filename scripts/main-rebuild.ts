@@ -120,7 +120,7 @@ async function waitForStart(addr: string, starting: () => boolean, how: How): Pr
 }
 
 // 常駐を同じ引数・作業フォルダ・MATOMEZU_HOME で入れ替え、したことの 1 行 said と、新しい本体を置けたか placed を返す。止めるのは pid で、起動は別のプロセス。
-// 常駐が止まると、開いている AI の会話の matomezu も常駐を起動する（cmd/matomezu/serve.go の ensure）。それが古い版にならないように、新しい本体を置いてから止める
+// 常駐が止まると、開いている AI の会話の matomezu も常駐を起動する（cmd/matomezu/serve_start.go の ensure）。それが古い版にならないように、新しい本体を置いてから止める
 export async function replaceResident(
   main: string,
   addr: string,

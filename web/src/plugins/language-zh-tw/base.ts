@@ -781,6 +781,7 @@ export const ZH_TW_BASE = {
   "@matomezu/base:Open a new session in the AI program and ask it this": "在 AI 程式中開啟新的工作階段，並這樣請求",
   "@matomezu/base:In a terminal in the folder you work in, open {name} with this command":
     "在工作資料夾的終端機中，用此命令開啟 {name}",
+  "@matomezu/base:In the desktop app, open a new conversation in the app": "使用桌面版時，請在應用程式中開啟新的對話",
   "@matomezu/base:Ask the {name} you opened this": "向開啟的 {name} 這樣請求",
   "@matomezu/base:Join matomezu": "加入 matomezu",
   "@matomezu/base:Accept the join request that arrives on this screen": "在此畫面上接受收到的加入請求",

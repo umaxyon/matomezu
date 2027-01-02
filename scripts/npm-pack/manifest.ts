@@ -273,7 +273,9 @@ try {
   else console.error(\`matomezu: could not copy the executable out of the package, so it runs from there: \${e.message}\`)
 }
 if (!bin) stop("the installation is incomplete. To repair it, run")
+// Ctrl+C は子にも届く。受け手が無いと、子が片付けている間に node だけが先に終わる
+process.on("SIGINT", () => {})
 const r = spawnSync(bin, process.argv.slice(2), { stdio: "inherit", env: { ...process.env, MATOMEZU_ENTRY_PID: String(process.pid), MATOMEZU_PACKAGE_DIR: path.join(__dirname, "..") } })
 if (r.error) console.error(\`matomezu: could not start \${bin}: \${r.error.message}\`)
-process.exit(r.status ?? 1)
+process.exit(r.status ?? (r.signal ? 128 + os.constants.signals[r.signal] : 1))
 `

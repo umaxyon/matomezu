@@ -52,6 +52,12 @@ AI のプログラムや OS・LAN での動きを変える課題は、同じコ�
 
 - Antigravity: 部品は clients/antigravity（Antigravity CLI のコマンド agy のプラグイン。matomezu plugin install antigravity で入れる。agy が無く、デスクトップ版を開いたことがあれば、matomezu が agy と同じ置き場 ~/.gemini/config/plugins/matomezu に自分で写す。2026-12-29 に、サインインしていないデスクトップ版のハブ 2.43.1 が、動いている間に写した部品の MCP・フック・サイドカーを読むのを WSL・Windows・Mac で確かめた。サインインした会話では未確認。M-1034）。起こす知らせは、matomezu run で包んだ agy に、antigravity watch と antigravity deliver が渡す。デスクトップ版には、ハブが立てるサイドカー（antigravity sidecar）の watch と antigravity deliver が、ハブの agentapi で渡す。run の外の agy には渡さない。開発の常駐へは、フックと MCP の作業のフォルダが matomezu のリポジトリの中のときと、呼ばれた matomezu が開発の常駐の実行ファイル（.dev-home。PATH のリンク越しでも）のときに、MCP・フック・サイドカーをどれもつなぎ替える（MATOMEZU_HOME があれば、実行ファイルでは見分けない）
 - Grok Build: 部品は clients/grok（端末の Grok のコマンド grok のプラグイン。matomezu plugin install grok で入れる。初めて入れるときは、grok の確認の代わりに端末で利用者に訊く）。起こす知らせは、matomezu run で包んだ grok に、grok watch と grok deliver が渡す。Claude Code に入れた matomezu のプラグインも端末の Grok が読むが、そのフックは黙り、参加と書き込みは Grok 用を入れるよう伝えて断る。デスクトップ版には、Claude Code 用のプラグインの .cursor-plugin/plugin.json が何も見せない（アプリ 3.36.4 の読み込みのコードを動かして確かめた。アプリの画面では未確認。.mcp.json と mcp.json という名前のファイルは必ず読まれるので、置かない）。それの無い古い版が見えるアプリでは、参加と書き込みを断る。Grok は MCP に MATOMEZU_HOME を渡さないので、保管庫フォルダを変えて試すときは .mcp.json の env に書く。デスクトップ版は MCP を作業フォルダ / で立てるので、MCP・フック・watch は、実行ファイルが開発の常駐の物（.dev-home/matomezu。リンクでもよい）なら開発の常駐を使う（MATOMEZU_HOME が渡れば、それが先。フックか watch にだけ渡ると、渡らない MCP と別の常駐になる。M-0935。WSL で別の常駐を立てて 3 つとも確かめた。Mac のアプリからの参加は下の M-0900 を参照）。watch は AI がシェルで動かすので、シェルの PATH の matomezu が別の物だと、MCP と別の常駐になる。デスクトップ版の部品は clients/grok/desktop で、同じコマンドが、アプリを見つけたら別に訊いて入れる（フックは ~/.cursor/hooks.json に足し、MCP とスキルは ~/.cursor/plugins/local/matomezu に置く。Cursor のエディタも同じ所を読むので、エディタでも動くことがある。エディタでは未確認）。アプリに使う・使わないの切り替えが無いので、matomezu plugin disable grok は部品を外し、matomezu plugin enable grok は訊いて入れ直す（実物では未確認）。表は、デスクトップ版と書いた所のほかは端末の Grok（WSL・Windows・macOS で確かめた）
+- `matomezu run claude`・`matomezu run opencode`（M-1124、2027-01-03。npm の形に詰めた 0.0.0-lab.270102153132 を一時フォルダに入れて確かめた）。疑似端末で包まず、本来のコマンドをそのまま起動する。
+  - WSL の Claude Code 2.1.358: 参加・知らせで起きる・会話のクリアとそのあとの知らせ・許可待ちの印（出て、答えると消える）が通った。直に開いたときと、プロセスの名前と引数・画面の大きさの変化・Ctrl+C の終わりの値（`-p` の途中も）が同じ
+  - WSL の opencode（無料のモデル）: 参加・知らせで起きる・会話のクリアと参加の続きが通った。大きさの変化と Ctrl+C の終わりの値は直に開いたときと同じ。許可待ちの印は、直に開いても出せない（フックが無い）
+  - Windows の Claude Code 2.1.358: 参加・知らせで起きる・会話のクリアとそのあとの知らせが通った。PowerShell と cmd（matomezu.cmd）のどちらからも、大きさの変化と Ctrl+C の終わりの値が直に開いたときと同じ。許可待ちの印は未確認。opencode は端末版が無く、見つからない文が出て終了コード 1
+  - macOS（Darwin 27.2.0、arm64。0.0.0-lab.270102162029）の Claude Code 2.1.358 と opencode 2.7.0: 参加・知らせで起きる・会話のクリアとそのあとの知らせが通り、大きさの変化と Ctrl+C の終わりの値は直に開いたときと同じ。Claude Code の許可待ちは、常駐が窓に送る値の上げ下げで見た（絵の印は見ていない）。どちらも PATH に無いときは見つからない文と終了コード 1。デスクトップ版のアプリの中の CLI へのリンクと、偽のモデルで確かめた
+  - 未確認: macOS の、ふつうに入れた端末版と本物のモデル。install.ps1・install.sh で入れた形の実物
 - Muse Code（M-1008、2026-12-28、WSL x86_64 の端末 1.5.5-R11585.1）。`matomezu plugin install muse` のあと `muse plugins inspect matomezu` で内容を確認し、信頼するときだけ `muse plugins approve matomezu` でフックと MCP を承認してから端末を開く。フックだけの承認では MCP は動かない。起こす知らせは同じ利用者の同じマシン内で届く。`matomezu run` は使わない（Windows と macOS は次からの項目）。試しでは `muse --provider echo` を使い、モデルの代わりに試験用の中継から実際の MCP に join と read_folder を送った。参加の受け入れ、別の部屋からの合言葉、新しい会話への移動、再開、退室、プラグインの無効化・有効化・更新・削除を確認。実モデルの結果は下記 M-1011。保管庫を分けて試すときは、Muse が MATOMEZU_HOME や XDG の設定を MCP やフックに渡さないので、試験用の PATH に置く matomezu の包みでそろえる。
 - Muse Code の Windows の端末版（M-1013、2026-12-29、Windows 11 Pro 10.0.26300、1.5.5-R11585.1）。Windows の Muse は会話間の送信（`muse session-message`）を断るので、`matomezu run muse` で開いた会話だけに、起こす知らせを CLIプロンプトへ打って渡す。`muse` で直に開いた会話の join は断り、`matomezu run muse resume <会話の id>` で開き直すよう伝える。Windows の Muse はフックと MCP に USERPROFILE を渡さないので、matomezu が OS から補う。偽のモデルと、分けた設定・保管庫・ポートで確かめた: 直に開いた会話の断り、参加の受け入れ、待機中の知らせへの返信（2〜5 秒）、下書き・質問・許可の問い・/help の間は打たずに待ちそのあと届く、Esc での割り込みのあと、/status・/new・/compact のあと、リフレッシュリクエストのクリアとコンパクト、`resume` で開き直して何も打たないうちの知らせ、退室のあとの not-joined。本物のモデル（muse-wonder-1.0、effort high）でも、頼みの 1 文での参加、待機中の知らせで起きて `send_message` で合言葉を返す事（2 回、約 6 秒）、退室を確かめた。モデル試験（製品の試験会場から 1 回、約 5 分半）は 85/100 点。「matomezu の問いに返信する」は催促のあとも不合格で、「チケットに記録する」は `ticket-update` に `on.subject` を付けて 1 回断られたあとに成功して 5 点、ほかの 5 項目は満点。返信は、答えは正しかったが、`send_message` の `args` をオブジェクトでなく JSON の文字列で渡し、14 回とも bad-args で断られた。`send_message` の `args` の形には type が無く、type が object の `perform` の `args` では起きていない。試験の終わりの会話のクリアもできた。未確認: Muse のサンドボックスとシェルを使う会話、ARM の Windows、Vim mode、途中で更新された Muse
 - Muse Code の macOS の端末版（M-1012、2027-01-02、macOS 27.2（Darwin 27.2.0）、Apple シリコン、1.5.5-R11585.1）。macOS の Muse は、外からの会話間の送信（`muse session-message send`）を `sender_unverified` で断る。分けたホームでも、ふだんのホームで `muse` を直に開いても同じ。Muse の本体にある送り手の署名の条件（`com.tbh.tbh.cli`）が、配られている本体の署名（`muse-arm64`）と合わないためと見られる（Muse のコードは見ていない）。そこで Windows と同じく、`matomezu run muse` で開いた会話だけに、起こす知らせを CLIプロンプトへ打って渡す。偽のモデルと、分けた設定・保管庫・ポートで、`eval/environments` の通し（`muse-terminal --auto`）を 1 回流して確かめた: 参加の受け入れ、待機中の知らせへの返信、窓で `/clear` と `/compact` をしたあと、`resume` で開き直したあと（この 3 つは 1,070 字の知らせ。返信まで 0.6 秒）、退室のあとの not-joined。別の回で、直に開いた会話の join が断られる事、下書き・質問・許可の問いの間は打たずに待ちそのあと届く事、返事の途中の Esc での割り込みのあと、`/new` のあと、リフレッシュリクエストのクリアとコンパクトも確かめた。返事が 1 字も出ないうちに Esc を押すと、Muse が打った文を CLIプロンプトに戻すので、下書きと見て、消すか送るまで待つ（WSL で見た）。ホームを分けても、Muse はふだんの `~/Library/Application Support/muse` に会話の名前の記録を書く。本物のモデルの回では、`model-catalog` の中の `6d657461.keychain.credential`（32 バイト。中身は見ていない）も書き換わった。本物のモデル（muse-wonder-1.0、effort high。Auto-review は有効、シェルと書き込みは切る）でも、頼みの 1 文での参加、待機中の知らせへの返信、`/clear` のあとの新しい会話での返信を 1 回ずつ確かめ、窓の文字も崩れなかった（2027-01-02）。ただし、返信の `send_message` に Auto-review が許可を求めて止まったので、人が許した（返信まで 25 秒と 123 秒。許可を待った時間を含む）。導入時に送信を許可したときの結果は、下の M-1129。未確認: モデル試験、Intel の Mac。
@@ -285,10 +291,26 @@ Windows 11 の `matomezu run muse` で Muse Code 1.5.5-R11585.1、muse-wonder-1.
 | Muse Code 端末版 | 1.5.5 | 全部合格（クリアは窓に /clear と打った） |
 | Grok Build 端末版 | 2.0.31 | 全部合格。M-1092 の直しの前は「要約のあと」が不合格だった（会話が 2 つ以上あるとき、窓で /compact を打つと、次に人が打つまで知らせで起きない）。要約の間に知らせが来る場面は、道具では流していない |
 | OpenCode デスクトップ版 | 2.7.0 | 全部合格 |
-| Claude デスクトップ版（Code） | 20.10192.1（中の Claude Code 2.1.358） | 全部合格。公式のclaude.ai でない推論サーバーにつなぐ設定（3P）で確かめた。claude.ai のサインインで使う形と、Windows・Mac は未確認 |
-| Codex デスクトップ版（ChatGPT のアプリ） | 26.1218.51550 | 「クリアのあと」と「開き直しのあと」が不合格。クリアの頼みは、対応していないので断られる。アプリを閉じて開き直すと、AI が matomezu のツールを 1 度呼ぶまで知らせで起きない（知らせは消えず、呼ぶと届く。M-1093）。Windows と Mac は未確認 |
+| Claude デスクトップ版（Code） | 20.10192.1（中の Claude Code 2.1.358） | 全部合格。公式のclaude.ai でない推論サーバーにつなぐ設定（3P）で確かめた。claude.ai のサインインで使う形は未確認。Windows・Mac は下の M-1118 |
+| Codex デスクトップ版（ChatGPT のアプリ） | 26.1218.51550 | 「クリアのあと」と「開き直しのあと」が不合格。クリアの頼みは、対応していないので断られる。アプリを閉じて開き直すと、AI が matomezu のツールを 1 度呼ぶまで知らせで起きない（知らせは消えず、呼ぶと届く。M-1093）。Mac は下の M-1118。Windows は未確認 |
 
 Claude デスクトップ版の 3P の設定では、起動のされ方（`CLAUDE_CODE_ENTRYPOINT`）が `claude-desktop-3p` になる。matomezu が Desktop と見ていなかったので、参加の文も知らせも会話に届かなかった。見分けに足して直した。
+
+**Windows と Mac のデスクトップ版の、道具だけでの通し（M-1118）**
+
+2027-01-02、GitHub の使い捨ての機械（Windows Server 2025（10.0.26100）、macOS（Darwin 25.6.0））で、[環境を確かめる手順](../eval/environments/README.md)の「GitHub での通し」を流した。偽のモデルなので、確かめたのは配線（MCP・フック・知らせ）だけ。サインインはしていない。プラグインはリポジトリの写し。窓の文字は、返事が出た所の写しを AI が見て、崩れが無かった。人は見ていない。
+
+| 段 | OpenCode 2.7.0 Windows | OpenCode 2.7.0 Mac | Claude 20.12914.0（Code）Windows | Claude 20.12914.0（Code）Mac | Codex（ChatGPT 26.1218.151242）Mac |
+|---|---|---|---|---|---|
+| matomezu | 6cfe5920e | d4632125e | 6cfe5920e | 5af5618a5 | 6cfe5920e |
+| 準備・文と返事・参加・知らせ | 合格 | 合格 | 合格 | 合格 | 合格 |
+| クリアのあと | 合格 | 合格 | 合格 | 合格 | 未対応 |
+| 要約のあと・開き直しのあと | 合格 | 合格 | 合格 | 合格 | 合格 |
+| 許可待ち | 対象外 | 対象外 | 合格 | 合格 | 合格 |
+| 退室 | 合格 | 合格 | 合格 | 合格 | 合格 |
+
+- Codex の Mac は、知らせへの返信に 7〜11 秒かかった（ほかは 1 秒以内）。2027-01-03 に WSL 2 で流した Codex デスクトップ版（matomezu 8d67d70e9）も 7〜10 秒だった。理由は調べていない
+- Codex のアプリは、自分のホームの外に書く許可の頼みを、利用者に聞かずに断る。許可待ちは、ホームの中に書く頼みで確かめた
 
 新しい環境（製品 × OS × デスクトップ版・端末版）を足すときは、[環境を確かめる手順](../eval/environments/README.md)に沿って、参加・知らせ・クリア・退室などを同じ順番と同じ合格の条件で確かめ、結果をこの節に書く。
 

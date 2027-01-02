@@ -45,12 +45,14 @@ func agyDevRoot(dir, exe string) string {
 }
 
 // antigravityRun は、matomezu run antigravity の事情（割り込まれたターンの終わりにはフックが来ないので、画面で見る）
-var antigravityRun = &ptyProgram{
-	command:        agyprogram.RunCommand,
-	watch:          agyprogram.WatchArgs,
-	clears:         agyprogram.ClearCommands,
-	promptShown:    agyprogram.PromptShown,
-	interruptIdles: true,
+var antigravityRun = &aiRun{
+	command: agyprogram.RunCommand,
+	pty: &ptyProgram{
+		watch:          agyprogram.WatchArgs,
+		clears:         agyprogram.ClearCommands,
+		promptShown:    agyprogram.PromptShown,
+		interruptIdles: true,
+	},
 }
 
 type antigravityWatchCmd struct {

@@ -33,6 +33,9 @@ export function makePlace(key: string, binary: string): Place {
 // この OS の、結果の名前（updates/targets.ts の id の末尾）
 export const OS = process.platform === "win32" ? "windows" : process.platform === "darwin" ? "mac" : "linux"
 
+// 題に書く、この OS の呼び名
+export const WHERE = { linux: "WSL", windows: "Windows", mac: "Mac" }[OS]
+
 // Linux: 環境変数に試しのフォルダを持つプロセス（この回に起動した物とその子だけ）を止める
 export async function stopAll(place: Place): Promise<void> {
   const mine = () =>

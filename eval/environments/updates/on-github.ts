@@ -5,8 +5,9 @@
 import { appendFileSync, chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { basename, join, resolve } from "node:path"
 import type { Step } from "../tool/steps"
+import { needHosted } from "../tool/hosted"
 import { download, type Report } from "./check"
-import { cleanRuns, isVersion, LINKED, mergeRuns, ON_GITHUB, type OnGithub, plan, RUNS, type Run, type Runs } from "./runs"
+import { cleanRuns, isVersion, keeps, LINKED, mergeRuns, ON_GITHUB, type OnGithub, plan, RUNS, type Run, type Runs } from "./runs"
 import { TARGETS } from "./targets"
 
 const REPO = resolve(import.meta.dir, "../../..")
@@ -47,9 +48,8 @@ async function planned(updates: string, before: string, all: boolean): Promise<v
 }
 
 // 公式の配布物を dir に取って広げ、実行ファイルを答える。入れるときのスクリプトは動かさない
-async function take(t: OnGithub, dir: string): Promise<string> {
+async function take(t: OnGithub, url: string, dir: string): Promise<string> {
   mkdirSync(dir, { recursive: true })
-  const url = process.env.EVAL_URL as string
   const exe = join(dir, t.exe)
   const packed = /\.(tgz|zip|zst)$/.exec(new URL(url).pathname)?.[1]
   if (packed === "tgz" || packed === "zip") {
@@ -67,29 +67,57 @@ async function take(t: OnGithub, dir: string): Promise<string> {
   return exe
 }
 
+// デスクトップ版の公式の配布物を dir に取って広げる。インストーラだけの物は、画面を出さずに入れ、その断りを答える
+async function takeApp(url: string, dir: string): Promise<string | undefined> {
+  mkdirSync(dir, { recursive: true })
+  const kind = /\.(\w+)$/.exec(new URL(url).pathname)?.[1] ?? ""
+  const file = `${dir}.${kind}`
+  await download(url, file)
+  const tar = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe")
+  // Mac は、署名とリンクを壊さない OS の道具で広げる
+  const cmd = kind === "exe" ? [file, "--silent", "--dir", dir] : process.platform === "win32" ? [tar, "-xf", file, "-C", dir] : ["/usr/bin/ditto", "-x", "-k", file, dir]
+  const r = Bun.spawnSync(cmd, { stdout: "pipe", stderr: "pipe" })
+  if (r.exitCode !== 0) throw new Error(`配布物を広げられない: ${r.stderr}${r.stdout}`)
+  return kind === "exe" ? "公式のインストーラを、画面を出さずに GitHub の機械で動かした" : undefined
+}
+
 // 合否は結果に書き、終わりのコードは 0。結果を出せなかったときと、合格したのに起動した物を止めきれなかったときは投げる
 async function runOne(id: string, out: string): Promise<void> {
   const t = ON_GITHUB.find(x => x.id === id)
   if (!t) throw new Error(`${id} は ON_GITHUB に無い`)
   mkdirSync(out, { recursive: true })
-  const env = { ...process.env, [`EVAL_${t.ai.toUpperCase()}`]: await take(t, join(process.env.EVAL_ENVIRONMENTS_STATE as string, "ai")) }
+  needHosted()
+  const url = process.env.EVAL_URL as string
+  const base = process.env.EVAL_ENVIRONMENTS_STATE as string
+  const AI = t.ai.toUpperCase()
+  const env: Record<string, string | undefined> = { ...process.env }
+  if (t.ui === "desktop") {
+    env[`EVAL_${AI}_DESKTOP`] = join(base, "app")
+    env.EVAL_UNPACKED = await takeApp(url, join(base, "app"))
+  }
+  if (t.exe) {
+    const cli = t.ui === "terminal" ? url : (await TARGETS.find(x => x.id === id.replace("-desktop-", "-terminal-"))?.release())?.url
+    if (!cli) throw new Error("端末版の URL が読めない")
+    env[`EVAL_${AI}`] = await take(t, cli, join(base, "ai"))
+  }
   const runs = join(process.env.EVAL_ENVIRONMENTS_STATE as string, "runs")
   let run: Run | undefined
   // 機械の一時の不調と分けるため、不合格なら 1 度だけ流し直す
   for (let i = 1; i <= 2 && run?.failed.length !== 0; i++) {
     const had = existsSync(runs) ? readdirSync(runs) : []
-    const code = await Bun.spawn([process.execPath, "eval/environments/run.ts", `${t.ai}-terminal`, "--auto"], { cwd: REPO, env, stdout: "inherit", stderr: "inherit" }).exited
+    const code = await Bun.spawn([process.execPath, "eval/environments/run.ts", `${t.ai}-${t.ui}`, "--auto"], { cwd: REPO, env, stdout: "inherit", stderr: "inherit" }).exited
     const made = readdirSync(runs).find(d => !had.includes(d))
     const from = made && join(runs, made)
     if (!from || !existsSync(join(from, "result.json"))) throw new Error("結果が無い")
-    const got = JSON.parse(readFileSync(join(from, "result.json"), "utf8")) as { pass: boolean; failed: Step[]; missing: Step[]; at: string; commit: string }
-    // 合否と画面の字と、不合格なら常駐の記録（知らせをどこへ渡したか）だけを残す
-    for (const f of readdirSync(from)) if (/^(result\.md|screen-\w+\.txt|app-\d+\.log)$/.test(f) || (f === "resident.log" && !got.pass)) copyFileSync(join(from, f), join(out, `${i}-${f}`))
+    const got = JSON.parse(readFileSync(join(from, "result.json"), "utf8")) as { pass: boolean; failed: Step[]; missing: Step[]; unsupported: Step[]; works: Step[]; at: string; commit: string }
+    const bad = got.failed.length + got.missing.length > 0
+    for (const f of readdirSync(from)) if (keeps(f, bad)) copyFileSync(join(from, f), join(out, `${i}-${f}`))
     if (got.pass && code !== 0) throw new Error("合格したが、通しが途中で終わった")
     const version = process.env.EVAL_VERSION as string
-    run = { version, failed: got.failed.length > 0 ? got.failed : got.missing, at: got.at, commit: got.commit, mark: process.env.EVAL_MARK }
+    run = { version, failed: got.failed.length > 0 ? got.failed : got.missing, unsupported: got.unsupported, works: got.works, at: got.at, commit: got.commit, mark: process.env.EVAL_MARK }
+    // 2 度目が時間切れになっても、1 度目の結果は残す
+    writeFileSync(join(out, MINE), JSON.stringify({ [id]: run }))
   }
-  writeFileSync(join(out, MINE), JSON.stringify({ [id]: run }))
 }
 
 function gather(from: string, to: string): void {

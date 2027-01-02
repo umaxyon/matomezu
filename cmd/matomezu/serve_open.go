@@ -11,6 +11,8 @@ import (
 	"github.com/umaxyon/matomezu/internal/home"
 )
 
+type openCmd struct{}
+
 // Run は、cookie のコード付きでブラウザを開かせる（画面 cookie が切れたブラウザを、利用者が自分で渡し直す）。常駐が立っていなければ立てる
 func (c *openCmd) Run() error {
 	f := devHere(serverFlags{})

@@ -27,14 +27,16 @@ type grokCmd struct {
 }
 
 // grokRun は、matomezu run grok の事情（1 つの Grok が、いくつもの会話を同時に動かす）
-var grokRun = &ptyProgram{
-	command:     grokprogram.RunCommand,
-	watch:       grokprogram.WatchArgs,
-	clears:      grokprogram.ClearCommands,
-	keeps:       grokprogram.KeepCommands,
-	promptShown: grokprogram.PromptShown,
-	newline:     ptyrun.Newline(grokprogram.RunNewline),
-	many:        true,
+var grokRun = &aiRun{
+	command: grokprogram.RunCommand,
+	pty: &ptyProgram{
+		watch:       grokprogram.WatchArgs,
+		clears:      grokprogram.ClearCommands,
+		keeps:       grokprogram.KeepCommands,
+		promptShown: grokprogram.PromptShown,
+		newline:     ptyrun.Newline(grokprogram.RunNewline),
+		many:        true,
+	},
 }
 
 // grokDev は、Grok が開いているプロジェクトが matomezu のリポジトリなら、開発の常駐を使い（起動し直すことがある）、その根を返す

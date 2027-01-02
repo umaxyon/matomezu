@@ -38,6 +38,11 @@ export class EnvUser extends User {
     return this.got.includes(code)
   }
 
+  // 参加者の AI のプログラムが、ツールの許可を利用者に求めているか（画面の参加者の行に出る印）
+  async asking(participant: string): Promise<boolean> {
+    return (await this.data()).participantLive?.[participant]?.askingPermission ?? false
+  }
+
   // dev_work の AI が動いているか
   async alive(): Promise<boolean> {
     return (await this.poll()).workrooms?.find(w => w.name === "dev_work")?.alive === "alive"
