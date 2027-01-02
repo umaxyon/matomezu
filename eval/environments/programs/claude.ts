@@ -132,7 +132,8 @@ export const claudeDesktop: EnvProgram = {
     writeFileSync(join(data(place), "claude_desktop_config.json"), JSON.stringify({ preferences: { menuBarEnabled: false } }))
     const plugin = join(place.dir, "plugin")
     cpSync(join(place.repo, "clients/claude-code"), plugin, { recursive: true })
-    const settings = { permissions: { allow: ["mcp__plugin_matomezu_matomezu"] } }
+    // 既定の自動モードは、利用者に聞かずに判定する。許可の問いを見るために、毎回聞かせる
+    const settings = { permissions: { allow: ["mcp__plugin_matomezu_matomezu"], defaultMode: "default", disableAutoMode: "disable" } }
     writeFileSync(join(home, ".claude/settings.json"), JSON.stringify(settings))
     for (const args of [["marketplace", "add", plugin], ["install", "matomezu@matomezu"]]) {
       const r = Bun.spawnSync([program(), "plugin", ...args], { cwd: place.work, env, stdin: "ignore", stdout: "pipe", stderr: "pipe" })
