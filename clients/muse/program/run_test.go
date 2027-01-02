@@ -44,6 +44,14 @@ func TestPromptShown(t *testing.T) {
 	}
 }
 
+func TestWakesInRun(t *testing.T) {
+	for goos, want := range map[string]bool{"windows": true, "darwin": true, "linux": false} {
+		if got := wakesInRun(goos); got != want {
+			t.Errorf("%s: %v, want %v", goos, got, want)
+		}
+	}
+}
+
 func TestResumedAndReopen(t *testing.T) {
 	const id = "01a2bd3f-b27d-7363-bb5c-89445563a9f0"
 	for _, tc := range []struct {
