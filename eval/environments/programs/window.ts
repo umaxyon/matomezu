@@ -9,6 +9,7 @@ export interface Window {
   opened(screen: Screen, place: Place, again: boolean): Promise<void>
   // 窓を閉じる知らせのあとに出る問いに答える
   closing?(screen: Screen): Promise<void>
+  permit?(screen: Screen): Promise<void> // 許可の問いに許すと答える。無ければ Enter
   compact?: string[] // Hands の compact
 }
 
@@ -39,6 +40,12 @@ export function handsIn(screen: Screen, w: Window): Hands {
       ready = false
       again = true
     },
+    permit: async place => {
+      await screen.settled()
+      screen.save(join(place.dir, "window-permit.png"))
+      await (w.permit ? w.permit(screen) : screen.key("enter"))
+    },
+    dismiss: () => screen.key("escape"),
     ...(w.compact ? { compact: w.compact } : {}),
     screen: async place => {
       const file = join(place.dir, `window-${++shots}.png`)

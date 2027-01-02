@@ -42,7 +42,7 @@ export const howToOpen = (at: string): string =>
 const overPty = (at: string): boolean => (existsSync(at) ? lstatSync(at).isFile() : back() === "pty")
 export const screenOf = async (at: string): Promise<string> => (overPty(at) ? pty(at) : tmux(at, "capture-pane", "-p"))
 
-const SENT = { Enter: "\r", Down: "\x1b[B" }
+const SENT = { Enter: "\r", Down: "\x1b[B", Escape: "\x1b" }
 const type = async (at: string, text: string) => {
   if (!overPty(at)) return tmux(at, "send-keys", "-l", text)
   // 人が打つ速さに近づける。まとめて渡すと、貼り付けと見る製品がある
@@ -92,6 +92,18 @@ async function choose(at: string, label: string): Promise<void> {
     await Bun.sleep(300)
   }
   throw new Error(`「${label}」を選べない。画面:\n${(await screenOf(at)).trimEnd()}`)
+}
+
+// 問い asked が出るのを待って、答える
+export async function answer(at: string, asked: Known): Promise<void> {
+  await waitFor(`「${asked.asks}」の問いが出る`, at, s => s.includes(asked.asks))
+  await Bun.sleep(1000)
+  if (asked.key) await type(at, asked.key)
+  else await choose(at, asked.label ?? "")
+}
+// 出ている問いを、答えずに閉じる
+export const dismiss = async (at: string): Promise<void> => {
+  await press(at, "Escape")
 }
 
 // ready（製品の、文を待っている画面か）が落ち着いてから打ち、打った文が出たのを見てから送る。知らない画面には打たない

@@ -15,6 +15,7 @@ export const codexTerminal = inTerminal({
   command: (_, session) => ["matomezu", "run", "codex", ...(session ? ["resume", session] : [])],
   ready: screen => /^› /m.test(screen) && screen.includes("? for shortcuts") && !screen.includes("esc to interrupt"),
   quit: "/quit",
+  permit: { asks: "Would you like to run the following command?", label: "Yes, proceed" },
   // 初めて動かすフックの承認。中身は、試しのフォルダに写した matomezu のフックだけ
   known: [{ asks: "Hooks need review", label: "Trust all and continue" }],
   // 別の窓で開くと「This conversation is open in another app」と出る

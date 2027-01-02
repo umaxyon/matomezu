@@ -16,6 +16,7 @@ export const claudeTerminal = inTerminal({
     [program(), "--permission-mode", "default", "--plugin-dir", join(place.dir, "plugin"), "--allowedTools", "mcp__plugin_matomezu_matomezu", ...(session ? ["--resume", session] : [])],
   ready: screen => /^❯/m.test(screen) && /\? for shortcuts| mode on/.test(screen) && !screen.includes("esc to interrupt"),
   quit: "/exit",
+  permit: { asks: "Do you want to proceed?", label: "Yes" },
   own: ["CLAUDE_CONFIG_DIR"],
   prepare: (place, url) => {
     const config = join(place.dir, "claude")

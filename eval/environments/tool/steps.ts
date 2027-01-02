@@ -8,17 +8,18 @@ export const STEPS = {
   clear: "5 クリアのあと",
   compact: "5 要約のあと",
   reopen: "5 開き直しのあと",
+  permit: "5 許可待ち",
   leave: "6 退室",
   model: "7 本物のモデル",
 } as const
 export type Step = keyof typeof STEPS
 
 // 偽のモデルで流す段と、本物のモデルで流す段
-export const FAKE_STEPS: Step[] = ["prepare", "window", "join", "wake", "clear", "compact", "reopen", "leave"]
+export const FAKE_STEPS: Step[] = ["prepare", "window", "join", "wake", "clear", "compact", "reopen", "permit", "leave"]
 export const REAL_STEPS: Step[] = ["prepare", "model"]
 
 // 落ちても ✓ を止めない段（起票して、制限として記録する）
-const MAY_FAIL: Step[] = ["clear", "compact", "reopen"]
+const MAY_FAIL: Step[] = ["clear", "compact", "reopen", "permit"]
 
 export interface Result {
   step: Step

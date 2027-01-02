@@ -130,6 +130,8 @@ const shared = {
   started,
   say,
   compact,
+  // コマンドを動かすツールを切って流す
+  limits: { outside: ["permit" as const] },
 }
 
 // アプリが、裏のサーバーを広げる所（OS ごと）

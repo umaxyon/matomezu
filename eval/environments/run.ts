@@ -76,7 +76,7 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
   const user = new EnvUser(resident)
   const residentPid = (JSON.parse(readFileSync(join(place.home, "server.json"), "utf8")) as { pid: number }).pid
   const watched = OS === "linux" ? undefined : new Watched(place.dir)
-  const script = new Script(newWord())
+  const script = new Script(newWord(), undefined, code => join(place.dir, `permitted-${code}`))
   let fake: Fake | undefined
   let app: Bun.Subprocess | undefined
   let participant = ""
@@ -117,7 +117,7 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
       detached: process.platform !== "win32",
       windowsHide: true,
     })
-  const keepScreen = async (s: Step) => {
+  const keepScreen = async (s: Step | "permit-asked") => {
     if (!hands) return
     try {
       const file = join(place.dir, `screen-${s}.txt`)
@@ -271,6 +271,26 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
       })
       const wake = await ping()
       return old + (other ? `${wake}（初めは別の会話に打たれた）` : wake)
+    }
+    flow.permit = async () => {
+      await idle()
+      const code = newCode()
+      const asking = () => user.asking(participant)
+      await user.testerSays(`許可の要るコマンドを頼む ${order("permit", code)}`)
+      try {
+        await until("許可待ちの印が付く", QUICK, asking)
+        if (existsSync(script.permitted(code))) throw new Error("許す前に、コマンドが動いた")
+        human("窓に出た許可の問いで、許すと答える")
+        await hands?.permit?.(place)
+        await until("許したコマンドが動く", wait, () => existsSync(script.permitted(code)))
+        await until("許可待ちの印が消える", QUICK, async () => !(await asking()))
+        return "問いの間だけ印が付き、許したコマンドが動いた"
+      } catch (e) {
+        // 問いが出たままだと、退室を確かめられない。写しを先に残す
+        await keepScreen("permit-asked")
+        await hands?.dismiss?.(place)
+        throw e
+      }
     }
     flow.leave = async () => {
       await idle()

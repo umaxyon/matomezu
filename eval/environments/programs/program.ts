@@ -25,6 +25,8 @@ export interface Hands {
   type(place: Place, text: string): Promise<void> // 窓に打って送る
   shows(place: Place, text: string): Promise<void> // 窓に出るまで待つ
   quit(place: Place, session: string): Promise<void> // 窓を閉じる。session は、次に開き直す会話
+  permit?(place: Place): Promise<void> // 窓に出たツールの許可の問いに、許すと答える
+  dismiss?(place: Place): Promise<void> // 出たままの問いを、答えずに閉じる
   compact?: string[] // 要約のために窓に順に打つ文（program.compact があれば使わない）
   screen(place: Place): Promise<string> // 今の窓の字（落ちたときに残す）
 }

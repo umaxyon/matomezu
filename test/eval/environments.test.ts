@@ -8,9 +8,9 @@ import { FREE, KEYS, keysym } from "../../eval/environments/tool/xvfb"
 const all = (failed: Step[] = []): Result[] =>
   FAKE_STEPS.map(step => ({ step, ok: !failed.includes(step), seconds: 1, note: "a|b\nc" }))
 
-test("クリア・要約・開き直しのあとの失敗だけは、✓ の条件を止めない", () => {
+test("クリア・要約・開き直し・許可待ちの失敗だけは、✓ の条件を止めない", () => {
   expect(verdict(FAKE_STEPS, all()).pass).toBe(true)
-  expect(verdict(FAKE_STEPS, all(["clear", "compact", "reopen"])).pass).toBe(true)
+  expect(verdict(FAKE_STEPS, all(["clear", "compact", "reopen", "permit"])).pass).toBe(true)
   for (const s of ["prepare", "window", "join", "wake", "leave"] as const)
     expect(verdict(FAKE_STEPS, all([s])).pass).toBe(false)
 })
@@ -95,6 +95,30 @@ test("自分の返事に出した合言葉では、打ち返したとみなさ�
     ],
   })
   expect(s.echoed).toBe(false)
+})
+
+test("許可の要るコマンドは、製品のシェルのツールで、会話のフォルダの外に書く", () => {
+  const ask = (...names: string[]) =>
+    new Script(
+      "w",
+      () => "1",
+      c => `C:\\t\\permitted-${c}`,
+    ).decide({
+      session: "a",
+      tools: [...names, "other"],
+      messages: [{ role: "user", content: order("permit", "ab12") }],
+    })
+  const command = 'echo ok > "C:/t/permitted-ab12"'
+  expect(ask("Bash")).toMatchObject({ call: { name: "Bash", args: expect.stringContaining(JSON.stringify(command)) } })
+  for (const name of ["exec_command", "shell_command"])
+    expect(ask(name)).toMatchObject({
+      call: { name, args: expect.stringMatching(/permitted-ab12.*require_escalated/) },
+    })
+  expect(ask("functions\u0000_exec_command")).toMatchObject({ call: { name: "functions\u0000_exec_command" } })
+  expect(ask("functions\u0000_exec")).toMatchObject({
+    call: { name: "functions\u0000_exec", args: expect.stringContaining("tools.exec_command(") },
+  })
+  expect(ask("read")).toEqual({ say: expect.stringContaining("ツールが無い") })
 })
 
 test("知らせの印には 1 度だけ従い、呼んだツールの結果を覚える", () => {
