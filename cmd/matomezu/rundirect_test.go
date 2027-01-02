@@ -66,3 +66,13 @@ func TestRunPassesArguments(t *testing.T) {
 		t.Errorf("before the name: %q", got)
 	}
 }
+
+// 端末のコマンドが無ければ、起動せず、端末版を入れるかアプリで開くよう伝える
+func TestRunWithoutTheCommand(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	for _, name := range []string{"claude", "opencode", "antigravity"} {
+		if err := (runCmd{Program: name}).Run(); err == nil || !strings.Contains(err.Error(), "desktop app") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}

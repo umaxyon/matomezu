@@ -860,6 +860,8 @@ export const DE_BASE = {
     "Öffnen Sie im KI-Programm eine neue Sitzung und bitten Sie darum",
   "@matomezu/base:In a terminal in the folder you work in, open {name} with this command":
     "Öffnen Sie {name} in einem Terminal in Ihrem Arbeitsordner mit diesem Befehl",
+  "@matomezu/base:In the desktop app, open a new conversation in the app":
+    "In der Desktop-App öffnen Sie eine neue Unterhaltung in der App",
   "@matomezu/base:Ask the {name} you opened this": "Bitten Sie das geöffnete {name} darum",
   "@matomezu/base:Join matomezu": "Tritt matomezu bei",
   "@matomezu/base:Accept the join request that arrives on this screen":

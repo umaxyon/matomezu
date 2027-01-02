@@ -781,6 +781,7 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Open a new session in the AI program and ask it this": "在 AI 程序中打开新会话，并这样请求",
   "@matomezu/base:In a terminal in the folder you work in, open {name} with this command":
     "在工作文件夹的终端中，用此命令打开 {name}",
+  "@matomezu/base:In the desktop app, open a new conversation in the app": "使用桌面版时，请在应用中打开新对话",
   "@matomezu/base:Ask the {name} you opened this": "向打开的 {name} 这样请求",
   "@matomezu/base:Join matomezu": "加入 matomezu",
   "@matomezu/base:Accept the join request that arrives on this screen": "在此画面上接受收到的加入请求",

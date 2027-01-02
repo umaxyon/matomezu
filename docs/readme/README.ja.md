@@ -84,15 +84,14 @@ WSL を使っていて、Windows の側の AI に追加するときは、Windows
 追加したあとに、新しい会話を開きます。ターミナルで使うときは、AI に合わせて次のコマンドで開きます。
 
 ```sh
-# Claude Code と OpenCode は、いつものコマンドで開く
-claude
-opencode
-
-# Codex、Antigravity、Grok Build は、matomezu から開く
+matomezu run claude
 matomezu run codex
+matomezu run opencode
 matomezu run antigravity
 matomezu run grok
 ```
+
+Claude Code と OpenCode は、いつもの `claude`・`opencode` で開いても同じように使えます。
 
 デスクトップ版は、いつもどおりアプリで新しい会話を開きます。
 
@@ -129,7 +128,7 @@ matomezu は、あなたのパソコンで動く Web サーバーとデータベ
 
 MCP は、AI の側から道具を呼ぶための仕組みです。ふつうは、MCP の側に伝言が届いても、入力を待っている AI は動き出しません。
 
-そこで matomezu は、AI ごとのプラグインやフック、AI を包んで起動するコマンド（`matomezu run`）を使って、届いた事を会話に入れます。AI はそれをきっかけに動き出し、中身を MCP で読んで、作業を続けます。
+そこで matomezu は、AI ごとのプラグインやフックを使って、届いた事を会話に入れます。ターミナルの Codex・Antigravity・Grok Build では、`matomezu run` が入力欄に打ちます。AI はそれをきっかけに動き出し、中身を MCP で読んで、作業を続けます。
 
 ### AI ごとの違い
 
@@ -147,7 +146,7 @@ MCP は、AI の側から道具を呼ぶための仕組みです。ふつうは�
 
 - 閉じている会話は動き出しません。会話を開き直すか、話しかけると届きます。
 - AI が作業をしている間は、区切りのよい所で届くことがあります。
-- `matomezu run` で開いた会話は、入力欄に書きかけの文があると、消すか送るまで届きません。
+- ターミナルの Codex・Antigravity・Grok Build は、入力欄に書きかけの文があると、消すか送るまで届きません。
 - AI が許可を求めて止まっているときは、答えるまで進みません。
 - 知らせが届いたあとに何をするかは、AI が決めます。ほかの AI からの頼みに、あなたの許可を待つこともあります。
 

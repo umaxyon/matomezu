@@ -74,6 +74,7 @@ test("決まった開き方のある AI は、開くコマンドの手順を出�
   const guide = within(got.guide()!)
   expect(guide.getAllByRole("listitem")).toHaveLength(4)
   expect(guide.getByText("matomezu run codex")).toBeTruthy()
+  expect(guide.getByText("デスクトップ版は、アプリで新しい会話を開きます")).toBeTruthy()
   expect(guide.getByText("開いた Codex に、こう頼みます")).toBeTruthy()
 })
 

@@ -63,8 +63,6 @@ type aiClient struct {
 	trustTip string
 	// tips は、部品を入れる利用者に知らせておく事の名前（画面の「AI を参加させる」が、名前ごとの文を Tips に出す。server.AIProgram の Tips）
 	tips []string
-	// opensInRun は、参加する会話を利用者に matomezu run で開いてもらうか（画面の「AI を参加させる」と短い使い方が、開くコマンドを書く）
-	opensInRun bool
 	// later は、まだ対応を始めていないか。見つけても、名前を付けない install と update では入れず、案内にも出さない
 	later bool
 }
@@ -163,7 +161,7 @@ var aiClients = []aiClient{
 		},
 	},
 	{
-		name: codexprogram.Name, typed: "codex", title: "Codex", remove: codexprogram.Remove, run: codexRun, desktop: codexDesktop, asksHookTrust: true, trustTip: codexprogram.TrustTip, opensInRun: true,
+		name: codexprogram.Name, typed: "codex", title: "Codex", remove: codexprogram.Remove, run: codexRun, desktop: codexDesktop, asksHookTrust: true, trustTip: codexprogram.TrustTip,
 		packageFolder: codexprogram.PackageFolder, pluginRootEnvs: codexprogram.PluginRootEnvs, partManifest: filepath.Join(codexprogram.ManifestDir, "plugin.json"), partVersionByContents: true,
 		plugin: func() aiPlugin {
 			return aiPlugin{
@@ -202,7 +200,7 @@ var aiClients = []aiClient{
 		},
 	},
 	{
-		name: "grok", typed: "grok", title: grokprogram.Title, remove: grokprogram.Remove, hookFailed: grokPartFailed, process: grokProcess, nodeHost: true, run: grokRun, opensInRun: true,
+		name: "grok", typed: "grok", title: grokprogram.Title, remove: grokprogram.Remove, hookFailed: grokPartFailed, process: grokProcess, nodeHost: true, run: grokRun,
 		app: grokApp, afterRemove: func() []string { return grokApp().afterRemove(askYes) },
 		packageFolder: grokprogram.PackageFolder, pluginRootEnvs: grokprogram.PluginRootEnvs, partManifest: "plugin.json",
 		plugin: func() aiPlugin {
@@ -215,7 +213,7 @@ var aiClients = []aiClient{
 		},
 	},
 	{
-		name: "muse", typed: "muse", title: museprogram.Title, later: true, remove: museprogram.Remove, afterRemove: museAfterRemove, asksHookTrust: true, run: museRun, opensInRun: museprogram.WakesInRun,
+		name: "muse", typed: "muse", title: museprogram.Title, later: true, remove: museprogram.Remove, afterRemove: museAfterRemove, asksHookTrust: true, run: museRun,
 		packageFolder: museprogram.PackageFolder, pluginRootEnvs: []string{"MUSE_PLUGIN_ROOT"}, partManifest: filepath.Join(museprogram.ManifestDir, "plugin.json"),
 		plugin: func() aiPlugin {
 			return aiPlugin{
@@ -331,6 +329,11 @@ func aiAppTitles() string {
 		}
 	}
 	return joinWords(titles, "and")
+}
+
+// runTitles は、疑似端末の中で起動する（inPTY）か、そのまま起動するかが同じ AI のプログラムの、利用者に見せる名前を並べた物（まだ対応を始めていない物は除く。matomezu run の --help に書く）
+func runTitles(inPTY bool) string {
+	return aiTitles(func(c aiClient) bool { return withRun(c) && !c.later && (c.run.pty != nil) == inPTY })
 }
 
 // joinWords は、words を「a, b <last> c」の形でつなぐ（last は最後の語の前に置く and か or）

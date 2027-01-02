@@ -6,6 +6,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -43,7 +44,7 @@ func (c *runCmd) AfterApply() error {
 	return nil
 }
 
-// Run は、AI のプログラムを起動し、終わったらその終わりの値で終える。疑似端末の中で起動する物は inPTY、そのまま起動する物は startDirect
+// Run は、AI のプログラムを起動し、終わったらその終わりの値で終える。疑似端末の中で起動する物は ptyProgram の start、そのまま起動する物は startDirect
 func (c runCmd) Run() error {
 	client, ok := aiClientNamed(c.Program)
 	if !ok || client.run == nil {
@@ -55,10 +56,15 @@ func (c runCmd) Run() error {
 			return err
 		}
 	}
-	if run.pty == nil {
-		return startDirect(run.command(c.Args))
+	command := run.command(c.Args)
+	start := startDirect
+	if run.pty != nil {
+		start = run.pty.start
 	}
-	return run.pty.start(run.command(c.Args))
+	if err := start(command); !errors.Is(err, exec.ErrNotFound) {
+		return err
+	}
+	return fmt.Errorf("the command %s was not found. Install %s for the terminal. If you use its desktop app, open a new conversation in the app", command[0], client.title)
 }
 
 // dropEntryEnv は、matomezu の npm の入口がこのプロセスに伝えた環境変数を外す。
@@ -73,6 +79,9 @@ func dropEntryEnv() {
 // 中のフックが AI のプログラムのプロセス id を知らせたら、その起こす知らせの watch（watch に --host を足したコマンド）を子として立てる。
 // 利用者が許可の問いに答えるキーを押したら、常駐に知らせる（鳥の許可待ちの印を下ろす。AI のプログラムのフックには、許したときの物が無い）
 func (run *ptyProgram) start(command []string) error {
+	if _, err := exec.LookPath(command[0]); errors.Is(err, exec.ErrNotFound) {
+		return err
+	}
 	dir, err := home.RunDir()
 	if err != nil {
 		return err
