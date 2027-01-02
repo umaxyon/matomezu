@@ -107,7 +107,7 @@ WSL 2 の x86_64 端末で Muse Code 1.5.5-R11585.1 を使用。設定と会話�
 - 手動の `/new` 後も新しい会話で別の合言葉に 7.4 秒で返信した。どちらも送信時の確認操作はなかった。退室前に旧会話から MCP の `read_folder` で `my-workdesk` を読むと `not-joined` になった。
 - 退室で一覧から消え、新旧両方の会話が同じ操作で `not-joined` になった。試験用の設定からログアウトし、常駐を止めた。
 
-Windows の M-1013 の参加・返信試験では `matomezu run muse --trust-workspace --disable-sandbox --disable-shell --disable-write --disable-approval` で起動した。端末に入力した英語の参加依頼と日本語の返答は正しく表示された。待機中の返信は 6.5 秒と 5.9 秒で届いたが、すべての道具の許可確認を無効にしていた。Auto-review のまま、`send_message` だけを許可したときの返信は、下の M-1129 で確かめた。
+Windows の M-1013 の参加・返信試験では `matomezu run muse --trust-workspace --disable-sandbox --disable-shell --disable-write --disable-approval` で起動した。端末に入力した英語の参加依頼と日本語の返答は正しく表示された。待機中の返信は 6.5 秒と 5.9 秒で届いたが、すべての道具の許可確認を無効にしていた。Auto-review のまま、`send_message` だけを許可したときの返信は、下の M-1129 で確かめた。公式サイトの対応表への Windows と macOS の掲載は、まだ決めていない（M-1129 では表を変えない）。
 
 **Windows と macOS の導入時の送信許可（M-1129、2027-01-03）**
 
