@@ -59,9 +59,10 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # コミット
 
 #### デスクトップ版
 
-- 要る物: Xvfb・ffmpeg・libX11・libXtst。アプリが要る部品で WSL に無い物は、入れずに広げて、そのフォルダを `EVAL_LIBS` で渡せる
-- 道具だけの画面（Xvfb）にアプリを開き、キーとマウスの操作を送る。利用者の画面には出ない。1 つずつ流す（並べるとメモリが足りなくなる）
+- Linux で要る物: Xvfb・ffmpeg・libX11・libXtst。アプリが要る部品で WSL に無い物は、入れずに広げて、そのフォルダを `EVAL_LIBS` で渡せる
+- Linux では、道具だけの画面（Xvfb）にアプリを開き、キーとマウスの操作を送る。利用者の画面には出ない。1 つずつ流す（並べるとメモリが足りなくなる）
 - 窓の字は読めない。合言葉が崩れずに出ているかは、その回のフォルダの `window.png` を人か AI が見る。落ちた段の写しは `window-<番号>.png`
+- Windows と Mac では、機械の画面にそのまま開く。アプリの画面の側の通信には、外へのつなぎを断つプロキシの環境変数が効かない。秘密の無い使い捨ての機械でだけ流す理由の 1 つ
 - 押す場所は、決まった大きさの窓の中の位置で書いてある（`programs/` の `window`）。アプリの画面の並びが変わると落ちるので、連携が壊れたと決める前に写しを見る
 - Claude は、公式のclaude.ai でない推論サーバーにつなぐ設定（3P）で偽のモデルにつなぐ。claude.ai のサインインで使う形は確かめていない
 - Codex は、フックの承認を画面でなくアプリの Codex の app-server に頼む。画面からの承認は確かめていない。matomezu がクリアに対応していないので、「クリアのあと」は「未対応」と出る
@@ -106,7 +107,7 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # コミット
 
 今の道具のままでは通らない所:
 
-- デスクトップ版の道具は、Linux だけで動く（Windows と Mac で動くのは端末版だけ）
+- Windows と Mac のデスクトップ版は、GitHub の使い捨ての機械でだけ流せる（利用者の画面に窓を出し、機械のホームも使うため。手元では道具が断る）。押す場所を用意したのは、OpenCode と Claude の Windows・Mac、Codex の Mac だけ
 - 偽のモデル（`tool/fake.ts`）は、OpenCode（chat/completions）・Claude Code（messages）・Codex（responses）・Grok Build（chat/completions）・Muse Code（responses）の要求の形に頼る: 会話の id のヘッダ・ツールの名前・要約と題名の依頼の見分け。ほかの製品では、ここも合わせる
 
 ## 新しい版の見回り
