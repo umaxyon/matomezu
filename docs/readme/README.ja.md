@@ -81,13 +81,20 @@ WSL を使っていて、Windows の側の AI に追加するときは、Windows
 
 ### 4. AI の新しい会話を開く
 
-追加したあとに、新しい会話を開きます。次の AI をターミナルで使うときは、matomezu から開いてください。
+追加したあとに、新しい会話を開きます。ターミナルで使うときは、AI に合わせて次のコマンドで開きます。
 
 ```sh
+# Claude Code と OpenCode は、いつものコマンドで開く
+claude
+opencode
+
+# Codex、Antigravity、Grok Build は、matomezu から開く
 matomezu run codex
 matomezu run antigravity
 matomezu run grok
 ```
+
+デスクトップ版は、いつもどおりアプリで新しい会話を開きます。
 
 ### 5. AI を参加させる
 
