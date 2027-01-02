@@ -3,6 +3,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync,
 import { dirname, join } from "node:path"
 import { entrance, OS, WHERE } from "../tool/place"
 import { closed } from "../tool/guard"
+import type { Screen } from "../tool/screen"
 import { APP_HOMES, appEnv, baseEnv, type EnvProgram, type Launch, type Place } from "./program"
 import { inTerminal } from "./terminal"
 
@@ -118,6 +119,23 @@ async function trustHooks(place: Place, env: Record<string, string>): Promise<vo
   }
 }
 
+// Mac の初めの質問（3 枚）。下の「続ける」は、選ぶまで灰色で押せない
+async function answerMac(s: Screen) {
+  const shade = (want: "dark" | "light", limit: number) =>
+    s.until(400, 637, want, limit).then(
+      () => true,
+      () => false,
+    )
+  await s.clickUntil([[126, 389]], 400, 637, "dark")
+  for (let i = 0; i < 4; i++) {
+    await s.click(512, 637)
+    await Bun.sleep(2_000)
+    await s.settled()
+    if (await shade("light", 2_000)) return
+    if (!(await shade("dark", 2_000))) await s.click(126, 389)
+  }
+}
+
 export const codexDesktop: EnvProgram = {
   title: `${WHERE} の Codex デスクトップ版（ChatGPT のアプリ）`,
   plugin: "リポジトリの clients/codex の写しをマーケットプレイスとして足し、フックを承認した（アプリの画面からの導入と承認は確かめていない）",
@@ -129,6 +147,7 @@ export const codexDesktop: EnvProgram = {
     exe: desktop,
     opened: async (s, _, again) => {
       if (OS === "mac") {
+        if (!again) await answerMac(s)
         await s.settled()
         return
       }
@@ -151,7 +170,9 @@ export const codexDesktop: EnvProgram = {
       }
       await (again ? s.click(760, 731) : s.click(700, 366))
     },
-    closing: s => s.click(1264, 18),
+    closing: async s => {
+      if (OS !== "mac") await s.click(1264, 18)
+    },
     compact: ["/compact"],
   },
   version: () => {
