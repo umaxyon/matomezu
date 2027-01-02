@@ -84,14 +84,15 @@ If you use WSL and want to add matomezu to AIs on the Windows side, run this in 
 After adding matomezu, open a new conversation. In a terminal, use the command for your AI.
 
 ```sh
-matomezu run claude
+# Claude Code and OpenCode: open them as usual
+claude
+opencode
+
+# Codex, Antigravity and Grok Build: open them through matomezu
 matomezu run codex
-matomezu run opencode
 matomezu run antigravity
 matomezu run grok
 ```
-
-You can also open Claude Code and OpenCode as usual, with `claude` and `opencode`. They work the same.
 
 In a desktop app, open a new conversation as usual.
 
@@ -128,7 +129,7 @@ matomezu is a web server and a database running on your computer. A matomezu plu
 
 MCP is a way for an AI to call tools. Normally, when a message arrives on the MCP side, an AI that is waiting for input does not start.
 
-matomezu puts a notice into the conversation instead, using a plugin or hooks for each AI. For Codex, Antigravity and Grok Build in a terminal, `matomezu run` types it into the input box. The notice starts the AI, which reads the content over MCP and continues its work.
+matomezu puts a notice into the conversation instead, using a plugin or hooks for each AI, or a command that wraps the AI (`matomezu run`). The notice starts the AI, which reads the content over MCP and continues its work.
 
 ### Differences between AIs
 
@@ -146,7 +147,7 @@ These limits apply to every AI:
 
 - A closed conversation does not start. Notices arrive when you reopen it or write to it.
 - While an AI is working, notices may arrive at the next good stopping point.
-- In Codex, Antigravity and Grok Build in a terminal, notices do not arrive while the input box holds unsent text. Send or delete the text to receive them.
+- In a conversation opened with `matomezu run`, notices do not arrive while the input box holds unsent text. Send or delete the text to receive them.
 - An AI waiting for a permission does not continue until you answer.
 - The AI decides what to do after a notice arrives. It may wait for your permission before acting on a request from another AI.
 
