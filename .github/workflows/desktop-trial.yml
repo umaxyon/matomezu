@@ -1,0 +1,53 @@
+# M-1118 の試し。自分のブランチに push したときだけ動く。main には入れない
+name: desktop-trial
+
+on:
+  push:
+    branches: [feat/M-1118-desktop-checks]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-trial
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, what: input }
+          - { os: windows-latest, what: opencode-desktop-windows }
+          - { os: windows-latest, what: claude-desktop-windows }
+          - { os: macos-latest, what: input }
+          - { os: macos-latest, what: opencode-desktop-mac }
+          - { os: macos-latest, what: claude-desktop-mac }
+          - { os: macos-latest, what: codex-desktop-mac }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .tool-versions
+      - run: bun install --frozen-lockfile
+      - name: 小さな試し
+        run: |
+          here=$PWD
+          if [ "$RUNNER_OS" = Windows ]; then here=$(cygpath -m "$PWD"); fi
+          export EVAL_ENVIRONMENTS_STATE="$here/../s"
+          bun eval/environments/trial/probe.ts out "${{ matrix.what }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: probe-${{ matrix.os }}-${{ matrix.what }}
+          path: out
+          if-no-files-found: ignore
+          retention-days: 14
