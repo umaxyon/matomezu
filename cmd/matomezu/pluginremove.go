@@ -57,7 +57,27 @@ func removePlugins(names []string) error {
 		}
 		return c.afterRemove()
 	}}
-	return r.remove(names)
+	err := r.remove(names)
+	if _, unknown := namedAIs(names); unknown != nil {
+		return err
+	}
+	return errors.Join(err, recordPlugins(removedTargets(names)...))
+}
+
+// removedTargets は、名前 names の AI（空なら全部）を外したあとに、update が戻さないよう記録に残す名前。まだ対応を始めていない AI は、名指して外したときだけ残す
+func removedTargets(names []string) []string {
+	want, _ := namedAIs(names)
+	var out []string
+	for _, c := range aiClients {
+		if len(names) == 0 && c.later || len(names) > 0 && !want[c.name] {
+			continue
+		}
+		out = append(out, c.name)
+		if c.app != nil {
+			out = append(out, appTargetName(c))
+		}
+	}
+	return out
 }
 
 // tellBooksStay は、保管庫フォルダのブックが残ることを知らせる

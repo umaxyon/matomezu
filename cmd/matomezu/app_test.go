@@ -143,7 +143,7 @@ func TestAnAppIsToldByItsPlace(t *testing.T) {
 }
 
 func TestUpdateOfAnAppGoesOnWithThePlacedExecutable(t *testing.T) {
-	u, ran, _ := fakeUpdater(map[string]bool{"claude": true}, map[string]bool{"claude": true}, false)
+	u, ran, _ := fakeUpdater(map[string]bool{"claude": true})
 	u.updateApp = func(from string) error {
 		*ran = append(*ran, "update the app from "+from)
 		return nil
@@ -162,7 +162,7 @@ func TestUpdateOfAnAppGoesOnWithThePlacedExecutable(t *testing.T) {
 		"forget the pane keys",
 		"/bin/matomezu version",
 		"/app/matomezu.exe version",
-		"/app/matomezu.exe plugin install claude",
+		"/app/matomezu.exe plugin install --updating",
 		"restart the server",
 	}
 	if !reflect.DeepEqual(*ran, want) {

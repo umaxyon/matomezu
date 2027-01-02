@@ -95,42 +95,48 @@ func codexSessionEndsWith(watch codexsessionend.Process) string {
 	return ""
 }
 
-// codexTrustUpdatedHooks は、matomezu のプラグインを包みのフォルダ bundle から入れ直して変わったか増えたフックを、ask で訊いてから承認し、利用者に伝える文を返す（どちらも無ければ空）。
+// codexDesktop は、Codex のデスクトップアプリが持つ codex（codex が PATH に無いときに使う）
+var codexDesktop = appCLI(codexprogram.DesktopTitle, codexprogram.DesktopRoots, codexprogram.FindDesktop, codexprogram.DesktopNotFound, codexprogram.RestartDesktop)
+
+// codexTrustHooks は、matomezu のプラグインを包みのフォルダ bundle から入れたあと、Codex が承認を待って止めているフックを、ask で訊いてから承認し、利用者に伝える文を返す（無ければ空）。
+// updating なら、更新で変わったか増えた物だけを見る（一度も承認していなければ何もしない）。
 // 承認するのは、Codex が読む中身が包みと同じときだけ。会話を持つ app-server（制御ソケット）があればそこに書き、開いている会話にも読み直させる。
 // request は Codex の app-server に頼みを 1 つ送る物
-func codexTrustUpdatedHooks(request func(method string, params any) ([]byte, error), ask func(question string) bool, bundle string) string {
+func codexTrustHooks(request func(method string, params any) ([]byte, error), ask func(question string) bool, bundle string, updating bool) string {
+	texts := codexprogram.TrustTexts(false)
 	content, err := codexprogram.BundleHash(bundle)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "matomezu could not read its plugin for Codex:", err)
-		return codexprogram.ReapproveText()
+		return texts.Left
 	}
 	params, err := codexprogram.HooksListParams()
 	if err != nil {
-		return codexprogram.ReapproveText()
+		return texts.Left
 	}
 	list, err := request("hooks/list", params)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "matomezu could not read its hooks in Codex:", err)
-		return codexprogram.ReapproveText()
+		return texts.Left
 	}
-	edits, foreign, err := codexprogram.ChangedHooks(list, content)
+	stopped, err := codexprogram.HooksToTrust(list, content, updating)
+	texts = codexprogram.TrustTexts(stopped.First)
 	switch {
 	case err != nil:
 		fmt.Fprintln(os.Stderr, "matomezu could not read its hooks in Codex:", err)
-		return codexprogram.ReapproveText()
-	case foreign:
-		return fmt.Sprintf(codexprogram.ForeignText, bundle) + " " + codexprogram.ReapproveText()
-	case len(edits) == 0:
+		return texts.Left
+	case stopped.Foreign:
+		return fmt.Sprintf(codexprogram.ForeignText, bundle) + " " + texts.Left
+	case len(stopped.Edits) == 0:
 		return ""
 	}
-	if !ask(codexprogram.AskText) {
-		return codexprogram.ReapproveText()
+	if !ask(texts.Ask) {
+		return texts.Left
 	}
-	if _, err := request("config/batchWrite", codexprogram.TrustParams(edits)); err != nil {
+	if _, err := request("config/batchWrite", codexprogram.TrustParams(stopped.Edits)); err != nil {
 		fmt.Fprintln(os.Stderr, "matomezu could not trust its hooks in Codex:", err)
-		return codexprogram.ReapproveText()
+		return texts.Left
 	}
-	return codexprogram.TrustedText()
+	return texts.Trusted
 }
 
 // codexSettingsRequest は、Codex の app-server に頼みを 1 つ送る物: 会話を持つ app-server（CODEX_HOME の制御ソケット）があればそこへ、無ければ立てた app-server へ

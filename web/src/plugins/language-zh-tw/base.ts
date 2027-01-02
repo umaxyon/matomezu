@@ -771,6 +771,8 @@ export const ZH_TW_BASE = {
   "@matomezu/base:Add an AI": "讓 AI 加入",
   "@matomezu/base:In the terminal where you installed matomezu, run this command":
     "在安裝了 matomezu 的終端機中執行此命令",
+  "@matomezu/base:It goes into every AI found on this computer. If you already ran it, go to the next step":
+    "會安裝到這台電腦上找到的所有 AI。如果已經執行過，請繼續下一步",
   "@matomezu/base:If {name} asks you to trust hooks in the first conversation, allow it":
     "如果 {name} 在首次對話中詢問是否信任掛鉤，請允許",
   "@matomezu/base:Tips": "提示",

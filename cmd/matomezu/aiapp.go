@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -57,7 +56,7 @@ func (a *aiApp) put(out io.Writer, installedOnly bool, command string, yes, allo
 		return nil
 	}
 	if !had && !yes(a.ask) {
-		return fmt.Errorf("matomezu was not installed in %s: run `%s` yourself in a terminal and answer yes", a.title, command)
+		return notAllowed{fmt.Errorf("matomezu was not installed in %s: run `%s` yourself in a terminal and answer yes", a.title, command)}
 	}
 	if err := a.install(); err != nil {
 		return fmt.Errorf("%s: %w", a.title, err)
@@ -80,7 +79,7 @@ func (a *aiApp) change(out io.Writer, enabled, named bool, typed string, yes fun
 		if a.installed() {
 			return nil
 		}
-		// 許可を書いてよいのは、部品を入れ直すコマンドの中だけ
+		// 許可を書いてよいのは、部品を入れるか入れ直すコマンドの中だけ
 		return a.put(out, !named, again, yes, func(string) bool { return false })
 	}
 	text, err := a.takeOut()
@@ -122,20 +121,4 @@ func (a *aiApp) afterRemove(yes func(question string) bool) []string {
 		told = append(told, a.forget(yes)...)
 	}
 	return told
-}
-
-// installWithApp は、端末のプログラムと、そのデスクトップアプリ app のうち、在る物に部品を入れる（片方を断っても、もう片方は入れる）。
-// terminal は端末のプログラムに入れる物（プログラムが無ければ nil。missing はその訳）
-func installWithApp(app *aiApp, terminal func() error, missing error, putApp func() error) error {
-	if !app.present() {
-		if terminal == nil {
-			return missing
-		}
-		return terminal()
-	}
-	var failed error
-	if terminal != nil {
-		failed = terminal()
-	}
-	return errors.Join(failed, putApp())
 }

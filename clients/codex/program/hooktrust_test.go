@@ -26,7 +26,8 @@ func TestHookStates(t *testing.T) {
 	if !HooksStopped(list) || !HooksStopped([]byte(`{"data":[]}`), list) || HooksStopped([]byte(`{"data":[]}`)) {
 		t.Fatal("HooksStopped, want true when one of the lists has a modified or untrusted hook of matomezu")
 	}
-	edits, foreign, err := ChangedHooks(list, bundled)
+	trust, err := HooksToTrust(list, bundled, true)
+	edits, foreign := trust.Edits, trust.Foreign
 	stop := "matomezu@matomezu:hooks/hooks.json:stop:0:0"
 	prompt := "matomezu@matomezu:hooks/hooks.json:user_prompt_submit:0:0"
 	added := 0
@@ -36,14 +37,14 @@ func TestHookStates(t *testing.T) {
 		}
 	}
 	if err != nil || foreign || len(edits) != 3 || edits[stop] == nil || edits[prompt] == nil || added != 1 {
-		t.Fatalf("ChangedHooks = %v, %v, %v, want the modified hooks %s and %s and the untrusted one", edits, foreign, err, stop, prompt)
+		t.Fatalf("HooksToTrust = %v, %v, %v, want the modified hooks %s and %s and the untrusted one", edits, foreign, err, stop, prompt)
 	}
 	if got := edits[stop].(map[string]string)["trusted_hash"]; got != states[stop].hash || got == "" {
 		t.Fatalf("trusted_hash = %q, want the current hash %q", got, states[stop].hash)
 	}
 	// Codex の読む中身が包みと違えば、どれも承認しない
-	if edits, foreign, _ := ChangedHooks(list, "sha256:00"); !foreign || len(edits) != 0 {
-		t.Fatalf("ChangedHooks with other contents = %v, %v, want none and foreign", edits, foreign)
+	if got, _ := HooksToTrust(list, "sha256:00", true); !got.Foreign || len(got.Edits) != 0 {
+		t.Fatalf("HooksToTrust with other contents = %+v, want none and foreign", got)
 	}
 	trusted := map[string]hookState{stop: {status: hookTrusted}, prompt: {status: hookManaged}}
 	if stopped(trusted) {

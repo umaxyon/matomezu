@@ -10,6 +10,7 @@ package program
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"strings"
@@ -78,26 +79,53 @@ func stoppedByUpdate(states map[string]hookState) map[string]hookState {
 	return stopped
 }
 
-// ChangedHooks は、hooks/list の答え list のうち、更新で変わったか増えた matomezu のフック（stoppedByUpdate）で、中身が content（入れた包みの BundleHash）と同じ物の、
-// 設定の鍵 → 承認するときに書く値（hooks.state に書く形）。foreign は、変わったか増えたフックの中身が包みと違う（入れた物でない物が混ざった）か
-func ChangedHooks(list []byte, content string) (edits map[string]any, foreign bool, err error) {
+// unapproved は、matomezu のフック states のうち Codex が動かさない物の全部（入れたばかりの物も）。first は、承認した物がまだ 1 つも無いか
+func unapproved(states map[string]hookState) (stopped map[string]hookState, first bool) {
+	stopped, first = map[string]hookState{}, true
+	for key, s := range states {
+		if s.status == hookTrusted || s.status == hookModified {
+			first = false
+		}
+		if s.status == hookModified || s.status == hookUntrusted {
+			stopped[key] = s
+		}
+	}
+	return stopped, first
+}
+
+// ToTrust は、利用者に訊いて代わりに承認する matomezu のフック
+type ToTrust struct {
+	Edits map[string]any // 設定の鍵 → 承認するときに書く値（hooks.state に書く形）
+	// Foreign は、止まっているフックの中身が包みと違う（入れた物でない物が混ざった）か。Edits は空
+	Foreign bool
+	// First は、まだ一度も承認していないか（入れたばかり）
+	First bool
+}
+
+// HooksToTrust は、hooks/list の答え list のうち、Codex が承認を待って止めている matomezu のフックで、中身が content（入れた包みの BundleHash）と同じ物。
+// updating なら、更新で変わったか増えた物（stoppedByUpdate）だけ
+func HooksToTrust(list []byte, content string, updating bool) (ToTrust, error) {
 	states, err := hookStates(list)
 	if err != nil {
-		return nil, false, err
+		return ToTrust{}, err
 	}
-	edits = map[string]any{}
-	for key, s := range stoppedByUpdate(states) {
+	// 入れた直後に、会話を持つ app-server がまだ新しいプラグインを知らないことがある
+	if !updating && len(states) == 0 {
+		return ToTrust{First: true}, errors.New("Codex does not list them yet")
+	}
+	stopped, first := unapproved(states)
+	if updating {
+		stopped, first = stoppedByUpdate(states), false
+	}
+	edits := map[string]any{}
+	for key, s := range stopped {
 		// 今の印は「宣言の印/中身の印」（Codex の app-server が設定に書くときに 2 つに分ける）
 		if _, got, ok := strings.Cut(s.hash, "/"); !ok || got != content {
-			foreign = true
-			continue
+			return ToTrust{Foreign: true, First: first}, nil
 		}
 		edits[key] = map[string]string{"trusted_hash": s.hash}
 	}
-	if foreign {
-		return nil, true, nil
-	}
-	return edits, false, nil
+	return ToTrust{Edits: edits, First: first}, nil
 }
 
 // HooksChanged は、hooks/list の答え list で、更新で変わったか増えたために Codex が止めている matomezu のフック（stoppedByUpdate）があるか
@@ -131,7 +159,7 @@ func HooksListParams() (map[string]any, error) {
 	return map[string]any{"cwds": []string{cwd}}, nil
 }
 
-// TrustParams は、ChangedHooks の edits を承認したと設定に書く config/batchWrite の引数（Codex の TUI の /hooks と同じ書き方。
+// TrustParams は、HooksToTrust の Edits を承認したと設定に書く config/batchWrite の引数（Codex の TUI の /hooks と同じ書き方。
 // 書いた app-server は、持っている会話の設定を読み直す）
 func TrustParams(edits map[string]any) map[string]any {
 	return map[string]any{
@@ -159,10 +187,16 @@ func HooksStopped(lists ...[]byte) bool {
 	return false
 }
 
-// matomezu update と plugin install が、変わったか増えたフックについて利用者に出す文
+// matomezu update と plugin install が、止まっているフックについて利用者に出す文
 const (
-	// AskText は、代わりに承認してよいかを訊く文（端末のときだけ）
+	// AskText は、更新で止まったフックを代わりに承認してよいかを訊く文（端末のときだけ）
 	AskText = "Codex does not run the matomezu hooks that an update changed or added until you trust them. Trust them now for Codex? [Y/n] "
+	// AskFirstText は、入れたばかりのフックについての AskText
+	AskFirstText = "Codex does not run matomezu's hooks until you trust them. Trust them now for Codex? [Y/n] "
+	// TrustedFirstText は、入れたばかりのフックを代わりに承認したこと
+	TrustedFirstText = "Codex trusts matomezu's hooks now."
+	// TrustLaterText は、入れたばかりのフックを承認しなかった・できなかったときに、利用者がする事
+	TrustLaterText = "Codex asks about matomezu's hooks when you open it: " + chooseTrustAll + ". In the Codex desktop app, trust them in Plugins → matomezu → Hooks."
 	// ForeignText は、Codex が読むプラグインの中身が、入れた包みと違うので承認しなかったこと（%s は包みのフォルダ）
 	ForeignText = "matomezu did not trust its hooks for Codex, because the plugin Codex reads is not the same as the one installed from %s."
 )
@@ -171,7 +205,21 @@ const (
 const resumeCommand = "matomezu run codex resume"
 
 // trustWhenAsked は、開き直した Codex がフックの承認を訊いたときの答え方（起動の画面の選択肢の名前）
-const trustWhenAsked = "choose \"Trust all and continue\" if Codex asks about the hooks"
+const trustWhenAsked = chooseTrustAll + " if Codex asks about the hooks"
+
+// chooseTrustAll は、フックの承認を訊く Codex の起動の画面で選ぶ物
+const chooseTrustAll = "choose \"Trust all and continue\""
+
+// HookTexts は、止まっているフックを訊いて承認するときの文: 訊く文（Ask）、承認したこと（Trusted）、しなかった・できなかったときに利用者がする事（Left）
+type HookTexts struct{ Ask, Trusted, Left string }
+
+// TrustTexts は、止まっているフックについての文（first は、入れたばかりで、まだ一度も承認していないか）
+func TrustTexts(first bool) HookTexts {
+	if first {
+		return HookTexts{Ask: AskFirstText, Trusted: TrustedFirstText, Left: TrustLaterText}
+	}
+	return HookTexts{Ask: AskText, Trusted: TrustedText(), Left: ReapproveText()}
+}
 
 // TrustedText は、代わりに承認したことと、開いている会話の直し方
 func TrustedText() string {

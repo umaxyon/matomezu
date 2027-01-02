@@ -42,10 +42,10 @@ func cliOptions() []kong.Option {
 // helpVars は、コマンドの表の help と enum に入れる値。AI のプログラムの名前は aiClients から並べる
 func helpVars() kong.Vars {
 	return kong.Vars{
-		"version":      version,
-		"removableAIs": aiClientArguments(func(aiClient) bool { return true }),
-		"pluginAIs":    aiClientArguments(withPlugin), "pluginNames": aiClientEnum(withPlugin),
-		"folderAIs": aiClientArguments(withPackageFolder), "folderNames": aiClientEnum(withPackageFolder),
+		"version":        version,
+		"removableAIs":   aiClientArguments(func(aiClient) bool { return true }),
+		"installableAIs": aiClientArguments(installable),
+		"folderAIs":      aiClientArguments(withPackageFolder), "folderNames": aiClientEnum(withPackageFolder),
 		"runnableAIs": runnableAIs(), "runnableNames": aiClientEnum(withRun),
 	}
 }
@@ -70,14 +70,10 @@ func shortUsage(typed func(string) string) string {
 
 // firstSteps は、入れたあと初めにする事の手順（短い使い方と、install.ps1 で入れた直後に出す）
 func firstSteps(typed func(string) string) string {
-	matomezu := typed("matomezu")
+	matomezu, installs := typed("matomezu"), aiInstalls(typed)
 	var b strings.Builder
 	fmt.Fprintf(&b, "1. Open the screen in your browser (this also starts matomezu):\n     %s open\n", matomezu)
-	b.WriteString("2. Add matomezu to your AI program (once), then open a new session in it:\n")
-	installs := aiInstalls(typed)
-	for _, p := range installs {
-		fmt.Fprintf(&b, "     %-14s %s\n", p.title, p.command)
-	}
+	fmt.Fprintf(&b, "2. Add matomezu to your AI programs (once; it finds %s), then open a new session in them:\n     %s plugin install\n", joinWords(titlesOf(installs), "and"), matomezu)
 	for _, p := range installs {
 		if p.open != "" {
 			fmt.Fprintf(&b, "   Open %s with this command:\n     %s\n", p.title, p.open)
@@ -87,32 +83,41 @@ func firstSteps(typed func(string) string) string {
 	return b.String()
 }
 
-// aiInstall は、部品を配る AI のプログラム 1 つと、部品を入れるコマンド
+// aiInstall は、部品を配る AI のプログラム 1 つと、部品を入れて会話を開くまでに利用者が打つ物
 type aiInstall struct {
 	name          string   // 部品の組の名前（aiClient の name）
 	title         string   // 利用者に見せる名前
-	command       string   // 端末で打つコマンド
+	command       string   // 部品を入れるために端末で打つコマンド（どの AI も同じで、見つけた AI 全部に入る）
 	asksHookTrust bool     // 初めの会話でフックの承認を利用者に聞くか
 	trustTip      string   // 止まったフックを承認する、端末のほかの所の名前（aiClient の trustTip）
 	tips          []string // 部品を入れる利用者に知らせておく事の名前（aiClient の tips）
 	open          string   // 参加する会話を開く、端末で打つコマンド（決まった開き方が無ければ空）
 }
 
-// aiInstalls は、部品を配る AI のプログラムと、部品を入れるコマンドの並び（短い使い方と、画面の「AI を参加させる」が出す）。matomezu のコマンドで入れる物が先
+// aiInstalls は、部品を配る AI のプログラムの並び（短い使い方と、画面の「AI を参加させる」が出す。まだ対応を始めていない物は除く）。同梱のプラグインの物が先
 func aiInstalls(typed func(string) string) []aiInstall {
 	var own, others []aiInstall
 	for _, c := range aiClients {
-		open := ""
-		if c.opensInRun {
-			open = typed("matomezu") + " run " + c.typed
+		if c.later {
+			continue
 		}
-		switch {
-		case c.plugin != nil:
-			own = append(own, aiInstall{name: c.name, title: c.title, command: typed("matomezu") + " plugin install " + c.typed, asksHookTrust: c.asksHookTrust, trustTip: c.trustTip, tips: c.tips, open: open})
-		case c.parts != nil:
-			add := c.parts.add("")
-			others = append(others, aiInstall{name: c.name, title: c.title, command: strings.Join(append([]string{typed(add[0])}, add[1:]...), " "), asksHookTrust: c.asksHookTrust, trustTip: c.trustTip, tips: c.tips, open: open})
+		i := aiInstall{name: c.name, title: c.title, command: typed("matomezu") + " plugin install", asksHookTrust: c.asksHookTrust, trustTip: c.trustTip, tips: c.tips}
+		if c.opensInRun {
+			i.open = typed("matomezu") + " run " + c.typed
+		}
+		if withPlugin(c) {
+			own = append(own, i)
+		} else {
+			others = append(others, i)
 		}
 	}
 	return append(own, others...)
+}
+
+func titlesOf(installs []aiInstall) []string {
+	var titles []string
+	for _, i := range installs {
+		titles = append(titles, i.title)
+	}
+	return titles
 }

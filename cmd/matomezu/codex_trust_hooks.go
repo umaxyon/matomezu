@@ -22,7 +22,7 @@ func (c *codexTrustHooksCmd) Run() error {
 	if c.Yes {
 		ask = func(string) bool { return true }
 	}
-	if text := codexTrustUpdatedHooks(codexSettingsRequest(executable), ask, c.Bundle); text != "" {
+	if text := codexTrustHooks(codexSettingsRequest(executable), ask, c.Bundle, true); text != "" {
 		fmt.Println(text)
 	}
 	return nil

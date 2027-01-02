@@ -17,42 +17,55 @@ import (
 )
 
 type pluginCmd struct {
-	Install pluginInstallCmd `cmd:"" help:"Install or update the bundled matomezu plugin for one AI program."`
+	Install pluginInstallCmd `cmd:"" help:"Add matomezu to every AI program found on this computer, or update it there."`
 	Enable  pluginEnableCmd  `cmd:"" help:"Enable the installed matomezu plugin."`
 	Disable pluginDisableCmd `cmd:"" help:"Disable the installed matomezu plugin."`
 	Remove  pluginRemoveCmd  `cmd:"" help:"Remove the plugins and stop the server before uninstalling matomezu."`
 }
 
 type pluginInstallCmd struct {
-	AI string `arg:"" enum:"${pluginNames}" help:"The AI program: ${pluginAIs}."`
-	// InstalledOnly は、入っている部品を新しくするだけにする（matomezu update が付ける）
-	InstalledOnly bool `hidden:"" help:"Only update what is installed (for matomezu update)."`
+	AI string `arg:"" optional:"" help:"Only this AI program: ${installableAIs} (every AI found when omitted)."`
+	// Updating は、入っている部品を新しくし、初めて見つけた AI にも入れる（matomezu update が付ける）
+	Updating bool `hidden:"" help:"Update what is installed and add matomezu to the AI programs found for the first time (for matomezu update)."`
 }
 
 func (c *pluginInstallCmd) Run() error {
-	client, err := aiPluginFor(c.AI)
-	if err != nil {
-		return err
+	if c.AI == "" {
+		return installAll(c.Updating)
 	}
-	ai, _ := aiClientNamed(c.AI)
+	ai, ok := aiClientNamed(c.AI)
+	if !ok {
+		return fmt.Errorf("unknown AI program %q (%s)", c.AI, aiClientNames(installable))
+	}
+	return withPluginLock(func() error { return installOne(ai) })
+}
+
+// installOne は、AI のプログラム ai と、そのデスクトップアプリのうち、在る物に部品を入れる（片方を断っても、もう片方は入れる）
+func installOne(ai aiClient) error {
+	targets := []aiTarget{programTarget(ai)}
 	app := appOf(ai)
-	access, missing := client.access(findProgram)
-	return withPluginLock(func() error {
-		var terminal func() error
-		if missing == nil {
-			terminal = func() error {
-				if c.InstalledOnly {
-					if v, _, err := client.installed(access); err != nil || v == "" {
-						return err
-					}
-				}
-				return client.installBundled(access)
-			}
-		}
-		return installWithApp(app, terminal, missing, func() error {
-			return app.put(os.Stdout, c.InstalledOnly, "matomezu plugin install "+ai.typed, askYes, askYes)
-		})
+	if app != nil {
+		targets = append(targets, appTarget(ai, app))
+	}
+	return putFound(targets, func(t aiTarget, s partSight) error {
+		return recordPut(t.name, s != sightMissing && s != sightUnread, t.put(false), byUser, recordPlugins)
 	})
+}
+
+// putFound は、入れる先 targets のうち、在る物に put で入れる。1 つも無ければ、初めの物に入れて、無い訳を返させる
+func putFound(targets []aiTarget, put func(aiTarget, partSight) error) error {
+	var failures []error
+	found := false
+	for _, t := range targets {
+		if s, _ := t.sight(); s != sightNoAI {
+			found = true
+			failures = append(failures, put(t, s))
+		}
+	}
+	if !found {
+		return targets[0].put(false)
+	}
+	return errors.Join(failures...)
 }
 
 type pluginTarget struct {
@@ -115,8 +128,13 @@ func (c pluginTarget) change(enabled bool) error {
 			access, _ := client.access(findProgram)
 			failures = append(failures, fmt.Errorf("%s: %w", client.label(access), err))
 		}
+		had := app.present() && app.installed()
 		if err := app.change(os.Stdout, enabled, c.AI != "", ai.typed, askYes); err != nil {
 			failures = append(failures, fmt.Errorf("%s: %w", client.program, err))
+		}
+		// アプリの部品は、使わないと外れる。次の update が戻さないように残す
+		if had || app.present() && app.installed() {
+			failures = append(failures, recordPlugins(appTargetName(ai)))
 		}
 	}
 	return errors.Join(failures...)
@@ -134,8 +152,9 @@ type aiPlugin struct {
 	status          func([]byte) (string, bool, error)
 	marketplacePath func([]byte) (string, bool, error)
 	setEnabled      func(string, bool) error
-	// afterUpdate は、包みのフォルダ bundle から入れ直したあとに、AI のプログラムが更新した部品を止めていれば直し、利用者に伝える文を返す（無ければ空。nil なら何もしない）
-	afterUpdate func(executable, bundle string) string
+	// trust は、包みのフォルダ bundle から入れたあとに、AI のプログラムが利用者の承認を待って止めている部品があれば、訊いて承認し、利用者に伝える文を返す（無ければ空。nil なら何もしない）。
+	// updating なら、更新で止まった物だけを見る（まだ一度も承認していない物は、利用者が AI のプログラムの中で断ったのかもしれないので、更新のたびには訊かない）
+	trust func(executable, bundle string, updating bool) string
 	// hooksStopped は、AI のプログラム executable が、更新で変わったか増えた部品のフックを、利用者が承認するまで止めているか（known は、読めたか。止めることの無い AI のプログラムなら nil）
 	hooksStopped func(executable string) (stopped, known bool)
 	// installNote は、AI のプログラム executable にプラグインを入れたあと（入っていたときも）、要る設定を利用者に訊いて書き、利用者に伝える文を返す（無ければ空。nil なら何もしない）
@@ -190,6 +209,14 @@ func (p aiPlugin) label(a pluginAccess) string {
 	return p.program
 }
 
+// title は、利用者に見せる、入れる先の名前
+func (p aiPlugin) title(a pluginAccess) string {
+	if c, ok := aiClientOfProgram(p.program); ok && a.files == nil {
+		return c.title
+	}
+	return p.label(a)
+}
+
 // installedWithoutProgram は、AI のプログラムのコマンドが無くても、matomezu の部品が入っていると分かるか
 func installedWithoutProgram(c aiClient) bool {
 	if app := appOf(c); app != nil && app.installed() {
@@ -208,7 +235,10 @@ func (p aiPlugin) note(a pluginAccess) {
 		return
 	}
 	if text := p.installNote(a.executable); text != "" {
-		fmt.Printf("%s: %s\n", p.label(a), text)
+		if title := p.title(a); !strings.HasPrefix(text, title+" ") {
+			text = title + ": " + text
+		}
+		fmt.Println(text)
 	}
 }
 
@@ -268,7 +298,8 @@ func (p aiPlugin) switchEnabled(a pluginAccess, enabled bool) error {
 	return p.setEnabled(a.executable, enabled)
 }
 
-func (p aiPlugin) installBundled(access pluginAccess) error {
+// installBundled は、包みのプラグインを入れるか新しくする（updating は、matomezu update が入っている物を新しくするときか）
+func (p aiPlugin) installBundled(access pluginAccess, updating bool) error {
 	installed, enabled, err := p.installed(access)
 	if err != nil {
 		return err
@@ -302,8 +333,8 @@ func (p aiPlugin) installBundled(access pluginAccess) error {
 		return fmt.Errorf("%s has a matomezu marketplace registered from another source. To switch to the bundled plugin, remove that registration first", p.program)
 	}
 	if found && installed == bundled {
-		fmt.Printf("%s: matomezu plugin %s is already installed.\n", p.program, bundled)
-		p.trustAgain(executable, dir)
+		fmt.Printf("%s: matomezu plugin %s is already installed.\n", p.title(access), bundled)
+		p.askTrust(executable, dir, updating)
 		p.note(access)
 		return nil
 	}
@@ -330,10 +361,8 @@ func (p aiPlugin) installBundled(access pluginAccess) error {
 	if got != bundled || !enabled {
 		return fmt.Errorf("%s did not report the bundled plugin version %s as installed and enabled", p.program, bundled)
 	}
-	fmt.Printf("%s: matomezu plugin %s is installed. Open a new session to load it.\n", p.program, bundled)
-	if installed != "" {
-		p.trustAgain(executable, dir)
-	}
+	fmt.Printf("%s: matomezu plugin %s is installed. Open a new session to load it.\n", p.title(access), bundled)
+	p.askTrust(executable, dir, updating)
 	p.note(access)
 	if c, ok := aiClientOfProgram(p.program); ok && fromDesktop(p.program, executable) {
 		fmt.Println(c.desktop.restart)
@@ -341,11 +370,11 @@ func (p aiPlugin) installBundled(access pluginAccess) error {
 	return nil
 }
 
-// trustAgain は、更新した部品を AI のプログラムが止めていれば直し（afterUpdate）、まだ止めているかを常駐に知らせる（画面が直し方を出す）。
+// askTrust は、AI のプログラムが承認を待って部品を止めていれば訊いて承認し（trust）、まだ止めているかを常駐に知らせる（画面が直し方を出す）。
 // 同じ版が入っているときにも通る（端末の無い更新や、断ったあとに、利用者が打ち直して承認できるように）
-func (p aiPlugin) trustAgain(executable, bundle string) {
-	if p.afterUpdate != nil {
-		if text := p.afterUpdate(executable, bundle); text != "" {
+func (p aiPlugin) askTrust(executable, bundle string, updating bool) {
+	if p.trust != nil {
+		if text := p.trust(executable, bundle, updating); text != "" {
 			fmt.Println(text)
 		}
 	}
@@ -367,7 +396,7 @@ func (p aiPlugin) mayInstall(installed string, yes func(question string) bool) e
 	if installed != "" || p.askFirst == "" || yes(p.askFirst) {
 		return nil
 	}
-	return fmt.Errorf("the matomezu plugin was not installed in %s: run `matomezu plugin install %s` yourself in a terminal and answer yes", p.program, p.name)
+	return notAllowed{fmt.Errorf("the matomezu plugin was not installed in %s: run `matomezu plugin install %s` yourself in a terminal and answer yes", p.program, p.name)}
 }
 
 // installFromFolder は、置き場所を使わない AI のプログラムに、包みのフォルダ dir のプラグイン（版 bundled）を入れる（installed は入っている版。無ければ空）
@@ -375,7 +404,7 @@ func (p aiPlugin) installFromFolder(access pluginAccess, dir, installed, bundled
 	// ファイルで置いた物は、あとから入ったコマンドで入れ直す（置いただけでは読まれなくなったとき、コマンドを入れれば直るように）
 	reinstall := access.files == nil && p.files != nil && p.files.placed() && !p.files.known()
 	if installed == bundled && !reinstall {
-		fmt.Printf("%s: matomezu plugin %s is already installed.\n", p.label(access), bundled)
+		fmt.Printf("%s: matomezu plugin %s is already installed.\n", p.title(access), bundled)
 		p.note(access)
 		return nil
 	}
@@ -404,7 +433,7 @@ func (p aiPlugin) installFromFolder(access pluginAccess, dir, installed, bundled
 	if got != bundled || !enabled {
 		return fmt.Errorf("%s did not report the bundled plugin version %s as installed and enabled", p.label(access), bundled)
 	}
-	fmt.Printf("%s: matomezu plugin %s is installed. Open a new session to load it.\n", p.label(access), bundled)
+	fmt.Printf("%s: matomezu plugin %s is installed. Open a new session to load it.\n", p.title(access), bundled)
 	if access.files != nil {
 		fmt.Println(access.files.then)
 	}

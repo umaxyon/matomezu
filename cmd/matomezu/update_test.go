@@ -42,7 +42,7 @@ func TestInstallerFor(t *testing.T) {
 var npmInstaller, _ = installerFor("/usr/local/lib/node_modules/matomezu")
 
 // fakeUpdater は、呼んだコマンドを並べて覚える updater。PATH には /bin/matomezu だけがあり、版を聞かれた物は 2.0.0 と答える
-func fakeUpdater(found map[string]bool, plugins map[string]bool, opencode bool) (*updater, *[]string, *bytes.Buffer) {
+func fakeUpdater(found map[string]bool) (*updater, *[]string, *bytes.Buffer) {
 	var ran []string
 	out := &bytes.Buffer{}
 	u := &updater{
@@ -76,9 +76,6 @@ func fakeUpdater(found map[string]bool, plugins map[string]bool, opencode bool) 
 			}
 			return "", nil
 		},
-		pluginInstalled:         func(ai, _ string) bool { return plugins[ai] },
-		installedWithoutProgram: func(aiClient) bool { return false },
-		partsInstalled:          func(aiClient) bool { return opencode },
 		restartServer: func() error {
 			ran = append(ran, "restart the server")
 			return nil
@@ -100,7 +97,7 @@ func TestUpdateHandsTheRestToTheNewVersion(t *testing.T) {
 		{false, "/bin/matomezu update --placed --from=1.0.0"},
 		{true, "/bin/matomezu update --placed --from=1.0.0 --from-screen"},
 	} {
-		u, ran, _ := fakeUpdater(map[string]bool{"matomezu": true, "claude": true}, map[string]bool{"claude": true}, true)
+		u, ran, _ := fakeUpdater(map[string]bool{"matomezu": true, "claude": true})
 		if err := u.update(npmInstaller, true, "1.0.0", c.fromScreen, false); err != nil {
 			t.Fatal(err)
 		}
@@ -111,7 +108,7 @@ func TestUpdateHandsTheRestToTheNewVersion(t *testing.T) {
 }
 
 func TestUpdateFailsWhenTheNewVersionCouldNotDoTheRest(t *testing.T) {
-	u, _, _ := fakeUpdater(map[string]bool{"matomezu": true}, nil, false)
+	u, _, _ := fakeUpdater(map[string]bool{"matomezu": true})
 	failed := errors.New("exit status 1")
 	u.run = func(name string, _ ...string) error {
 		if name == "/bin/matomezu" {
@@ -125,7 +122,7 @@ func TestUpdateFailsWhenTheNewVersionCouldNotDoTheRest(t *testing.T) {
 }
 
 func TestUpdateDoesNotCallTheRestWhenTheInstallerFails(t *testing.T) {
-	u, ran, _ := fakeUpdater(map[string]bool{"matomezu": true}, nil, false)
+	u, ran, _ := fakeUpdater(map[string]bool{"matomezu": true})
 	u.run = func(name string, _ ...string) error {
 		*ran = append(*ran, name)
 		return errors.New("no network")
@@ -165,7 +162,7 @@ func TestTheCallsOfReleasedVersionsAreStillTaken(t *testing.T) {
 
 // install.ps1 からは前の版を聞かない。入れた道具を見分けられなくても進む
 func TestTheRestGoesOnWithoutTheVersionBeforeAndTheInstaller(t *testing.T) {
-	u, ran, out := fakeUpdater(map[string]bool{"matomezu": true}, nil, false)
+	u, ran, out := fakeUpdater(map[string]bool{"matomezu": true})
 	if err := u.finish(installer{}, "", "2.0.0"); err != nil {
 		t.Fatal(err)
 	}
@@ -175,19 +172,14 @@ func TestTheRestGoesOnWithoutTheVersionBeforeAndTheInstaller(t *testing.T) {
 }
 
 func TestTheRestUpdatesThePluginsThenTheServer(t *testing.T) {
-	u, ran, out := fakeUpdater(
-		map[string]bool{"matomezu": true, "claude": true, "codex": true, "opencode": true},
-		map[string]bool{"claude": true},
-		true,
-	)
+	u, ran, out := fakeUpdater(map[string]bool{"matomezu": true, "claude": true, "codex": true, "opencode": true})
 	if err := u.finish(npmInstaller, "1.0.0", "2.0.0"); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{
 		"forget the pane keys",
 		"/bin/matomezu version",
-		"/bin/matomezu plugin install claude",
-		"opencode plugin add matomezu-opencode@2.0.0",
+		"/bin/matomezu plugin install --updating",
 		"restart the server",
 	}
 	if !reflect.DeepEqual(*ran, want) {
@@ -198,19 +190,8 @@ func TestTheRestUpdatesThePluginsThenTheServer(t *testing.T) {
 	}
 }
 
-func TestUpdateInstallsAPluginLeftWithoutItsProgram(t *testing.T) {
-	u, ran, _ := fakeUpdater(map[string]bool{"matomezu": true}, nil, false)
-	u.installedWithoutProgram = func(c aiClient) bool { return c.name == "antigravity" }
-	if err := u.finish(npmInstaller, "1.0.0", "2.0.0"); err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Contains(*ran, "/bin/matomezu plugin install agy") {
-		t.Errorf("ran %q", *ran)
-	}
-}
-
 func TestUpdateStopsWhenItCannotTellTheInstaller(t *testing.T) {
-	u, ran, out := fakeUpdater(map[string]bool{"matomezu": true}, nil, false)
+	u, ran, out := fakeUpdater(map[string]bool{"matomezu": true})
 	if err := u.update(installer{}, false, "1.0.0", false, false); err == nil {
 		t.Fatal("updated")
 	}
@@ -228,7 +209,7 @@ func TestWithoutVoltaImages(t *testing.T) {
 }
 
 func TestUpdateDoesNotInstallThePluginsWhileMatomezuOfOtherVersionsAreOnPath(t *testing.T) {
-	u, ran, out := fakeUpdater(map[string]bool{"matomezu": true, "claude": true}, map[string]bool{"claude": true}, false)
+	u, ran, out := fakeUpdater(map[string]bool{"matomezu": true, "claude": true})
 	u.findAll = func(string) []string { return []string{"/old/bin/matomezu", "/bin/matomezu", "/broken/matomezu"} }
 	output := u.output
 	u.output = func(name string, args ...string) (string, error) {
@@ -257,14 +238,14 @@ func TestUpdateDoesNotInstallThePluginsWhileMatomezuOfOtherVersionsAreOnPath(t *
 	}
 }
 
-// フックを止めているかは、部品を入れ直した AI のプログラムだけ、立て直したあとの常駐に知らせる
+// フックを止めているかは、見つけた AI のプログラムについて、立て直したあとの常駐に知らせる
 func TestUpdateTellsTheHooksAfterTheRestart(t *testing.T) {
-	u, ran, _ := fakeUpdater(map[string]bool{"matomezu": true, "claude": true, "codex": true}, map[string]bool{"codex": true}, false)
+	u, ran, _ := fakeUpdater(map[string]bool{"matomezu": true, "claude": true, "codex": true})
 	u.tellHooks = func(ai aiClient, executable string) { *ran = append(*ran, "tell "+ai.name+" "+executable) }
 	if err := u.finish(npmInstaller, "1.0.0", "2.0.0"); err != nil {
 		t.Fatal(err)
 	}
-	if got := (*ran)[len(*ran)-2:]; !slices.Equal(got, []string{"restart the server", "tell codex /bin/codex"}) {
+	if got := (*ran)[len(*ran)-3:]; !slices.Equal(got, []string{"restart the server", "tell claude-code /bin/claude", "tell codex /bin/codex"}) {
 		t.Fatalf("ran %q", *ran)
 	}
 }
@@ -285,7 +266,7 @@ func TestUpdateTellsTheFolderAStoppedNpmLeft(t *testing.T) {
 		{"another tool", pnpm, true, errors.New("exit status 1"), false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			u, _, _ := fakeUpdater(map[string]bool{"matomezu": true}, nil, false)
+			u, _, _ := fakeUpdater(map[string]bool{"matomezu": true})
 			u.modules = t.TempDir()
 			left := filepath.Join(u.modules, ".matomezu-AbCd1234")
 			if c.left {
@@ -341,7 +322,7 @@ func TestUpdateWithPnpmKeepsTheUsersSettings(t *testing.T) {
 		{"pnpm cannot tell the strict wait", nil, strictAsked, refuse + "2.0.0"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			u, ran, out := fakeUpdater(map[string]bool{"matomezu": true}, nil, false)
+			u, ran, out := fakeUpdater(map[string]bool{"matomezu": true})
 			answers := map[string]string{rootAsked: "/pnpm/global", ageAsked: "undefined", strictAsked: "undefined", globalAgeAsked: "undefined", globalStrictAsked: "undefined"}
 			maps.Copy(answers, c.answer)
 			u.output = func(name string, args ...string) (string, error) {
@@ -405,7 +386,7 @@ func TestUpdateNeverInstallsAnOlderVersion(t *testing.T) {
 		}
 		for _, c := range cases {
 			t.Run(in.name+": "+c.name, func(t *testing.T) {
-				u, ran, _ := fakeUpdater(map[string]bool{"matomezu": true}, nil, false)
+				u, ran, _ := fakeUpdater(map[string]bool{"matomezu": true})
 				u.output = func(string, ...string) (string, error) { return "/global", nil }
 				u.ask = func(_, _ string, args ...string) (string, error) {
 					if slices.Contains(args, "dist-tags.latest") {
@@ -453,7 +434,7 @@ func TestUpdateTellsTheWaitWhenTheToolRefuses(t *testing.T) {
 		{"the version is not the one before", npmInstaller, "", nil, false, true, ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			u, ran, _ := fakeUpdater(map[string]bool{"matomezu": true}, nil, false)
+			u, ran, _ := fakeUpdater(map[string]bool{"matomezu": true})
 			u.output = func(string, ...string) (string, error) { return "/global", nil }
 			ask := u.ask
 			u.ask = func(dir, name string, args ...string) (string, error) {
@@ -532,7 +513,7 @@ func TestTheRestFailsWhenTheInstallerLeftAnOlderVersion(t *testing.T) {
 		{"unknown installer", installer{}, "", "1.0.0", nil, "", "matomezu 1.0.0 is the newest."},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			u, ran, out := fakeUpdater(map[string]bool{"matomezu": true}, nil, false)
+			u, ran, out := fakeUpdater(map[string]bool{"matomezu": true})
 			u.newest = func() (string, error) { return "2.0.0", c.err }
 			u.ask = func(string, string, ...string) (string, error) { return "", errors.New("the tool does not answer") }
 			got := ""
