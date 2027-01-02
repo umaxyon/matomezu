@@ -87,7 +87,7 @@ type allInstaller struct {
 	updating bool
 	canAsk   func() bool // 端末の利用者に訊けるか
 	targets  []aiTarget
-	windows  func() []string // WSL から見える、Windows の側の AI の名前
+	windows  func() []string          // WSL から見える、Windows の側の AI の名前
 	locked   func(func() error) error // プラグインの登録・更新の鍵を取って行う
 	recorded func() (pluginRecord, error)
 	record   func(names ...string) error
