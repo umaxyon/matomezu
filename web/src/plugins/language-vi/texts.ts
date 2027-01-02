@@ -4,6 +4,7 @@ import type { MessageKey } from "../../plugin-api"
 import { VI_ART } from "./art"
 import { VI_AWS_ICONS } from "./aws-icons"
 import { VI_BASE } from "./base"
+import { VI_BIRD } from "./bird"
 import { VI_BOX } from "./box"
 import { VI_BUNDLED_IMAGE } from "./bundled-image"
 import { VI_CLASS_ER } from "./class-er"
@@ -44,6 +45,7 @@ import { VI_WORKROOM_NOTE } from "./workroom-note"
 export const VI_TEXTS: Readonly<Partial<Record<MessageKey, string>>> = {
   ...VI_CORE,
   ...VI_BASE,
+  ...VI_BIRD,
   ...VI_CONTROL_CENTER,
   ...VI_PAPER,
   ...VI_BOX,

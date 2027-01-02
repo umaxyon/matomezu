@@ -50,7 +50,7 @@ export function sequenceAiColors(catalog: CoreCatalog, page: ItemPage, setting: 
         ...laid.heads.map(h => {
           if (!h.picture) return { id: h.id, kind: "lifeline", own: headPaint(h.color) ?? {} }
           return "shape" in h.picture.of
-            ? { id: h.id, kind: "shape", own: picturePaint(h.color) }
+            ? { id: h.id, kind: "shape", own: picturePaint(catalog, h.picture.of.shape, h.color) }
             : { id: h.id, kind: "service-icon", own: {} }
         }),
         ...laid.arrows.map(a => ({ id: a.id, kind: "arrow", own: {} })),

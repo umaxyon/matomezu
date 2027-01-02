@@ -3,6 +3,7 @@ import type { MessageKey } from "../../plugin-api"
 
 export const FR_ART = {
   "@matomezu/art:Stick figure": "Bonhomme",
+  "@matomezu/art:Person": "Personne",
   "@matomezu/art:Database": "Base de données",
   "@matomezu/art:Server": "Serveur",
   "@matomezu/art:Computer": "Ordinateur",

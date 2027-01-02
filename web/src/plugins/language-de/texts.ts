@@ -4,6 +4,7 @@ import type { MessageKey } from "../../plugin-api"
 import { DE_ART } from "./art"
 import { DE_AWS_ICONS } from "./aws-icons"
 import { DE_BASE } from "./base"
+import { DE_BIRD } from "./bird"
 import { DE_BOX } from "./box"
 import { DE_BUNDLED_IMAGE } from "./bundled-image"
 import { DE_CLASS_ER } from "./class-er"
@@ -44,6 +45,7 @@ import { DE_WORKROOM_NOTE } from "./workroom-note"
 export const DE_TEXTS: Readonly<Partial<Record<MessageKey, string>>> = {
   ...DE_CORE,
   ...DE_BASE,
+  ...DE_BIRD,
   ...DE_CONTROL_CENTER,
   ...DE_PAPER,
   ...DE_BOX,

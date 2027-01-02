@@ -4,6 +4,7 @@ import type { MessageKey } from "../../plugin-api"
 import { ZH_CN_ART } from "./art"
 import { ZH_CN_AWS_ICONS } from "./aws-icons"
 import { ZH_CN_BASE } from "./base"
+import { ZH_CN_BIRD } from "./bird"
 import { ZH_CN_BOX } from "./box"
 import { ZH_CN_BUNDLED_IMAGE } from "./bundled-image"
 import { ZH_CN_CLASS_ER } from "./class-er"
@@ -44,6 +45,7 @@ import { ZH_CN_WORKROOM_NOTE } from "./workroom-note"
 export const ZH_CN_TEXTS: Readonly<Partial<Record<MessageKey, string>>> = {
   ...ZH_CN_CORE,
   ...ZH_CN_BASE,
+  ...ZH_CN_BIRD,
   ...ZH_CN_CONTROL_CENTER,
   ...ZH_CN_PAPER,
   ...ZH_CN_BOX,

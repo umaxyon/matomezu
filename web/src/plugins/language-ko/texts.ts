@@ -4,6 +4,7 @@ import type { MessageKey } from "../../plugin-api"
 import { KO_ART } from "./art"
 import { KO_AWS_ICONS } from "./aws-icons"
 import { KO_BASE } from "./base"
+import { KO_BIRD } from "./bird"
 import { KO_BOX } from "./box"
 import { KO_BUNDLED_IMAGE } from "./bundled-image"
 import { KO_CLASS_ER } from "./class-er"
@@ -44,6 +45,7 @@ import { KO_WORKROOM_NOTE } from "./workroom-note"
 export const KO_TEXTS: Readonly<Partial<Record<MessageKey, string>>> = {
   ...KO_CORE,
   ...KO_BASE,
+  ...KO_BIRD,
   ...KO_CONTROL_CENTER,
   ...KO_PAPER,
   ...KO_BOX,

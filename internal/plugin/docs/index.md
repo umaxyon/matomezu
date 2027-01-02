@@ -38,6 +38,7 @@
 - `areaOf`
 - `ART_LOOK`
 - `ART_TOKENS`
+- `artLayout`
 - `askedPages`
 - `askedStateOf`
 - `ASSET_ID`
@@ -53,6 +54,7 @@
 - `binderOf`
 - `bindersOf`
 - `BIRD_KIND`
+- `BIRD_KIND_TSUNAGIDORI`
 - `BIRD_PALETTE`
 - `birdCopyNow`
 - `BLOCK_RULE`
@@ -133,7 +135,9 @@
 - `evenGap`
 - `EVERY_TOOL_SET`
 - `extentOf`
+- `FACINGS`
 - `figureLayout`
+- `figureParts`
 - `figureResizable`
 - `figureResized`
 - `figureSized`
@@ -650,6 +654,7 @@
 - `EnumDef`
 - `EnumValueDef`
 - `ExampleDef`
+- `Facing`
 - `Folder`
 - `FollowContext`
 - `FollowedAwaitingEnded`
@@ -925,7 +930,9 @@
 - `BarButton`
 - `belowOf`
 - `BirdFaceView`
+- `BirdKindPicks`
 - `BirdPalettePicks`
+- `BirdStill`
 - `BirdWalk`
 - `blockMinimapMarks`
 - `BlocksView`
@@ -938,6 +945,7 @@
 - `BY_KEY`
 - `CalloutsView`
 - `CaptionBodyView`
+- `CaptionedFigure`
 - `CaptionField`
 - `ChevronIcon`
 - `ChoiceBubble`
@@ -991,6 +999,7 @@
 - `EmojiSvgText`
 - `EmojiText`
 - `enumValueIconAt`
+- `FacingPicks`
 - `Field`
 - `Fields`
 - `FigureCaption`

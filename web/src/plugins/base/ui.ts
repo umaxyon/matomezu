@@ -176,7 +176,7 @@ export {
   useImportArchive,
   usePreviewArchive,
 } from "./archive/ui"
-export { AddArtDialog, artIcon, artUiOf, artView, FigureCaption } from "./art/ui"
+export { AddArtDialog, artIcon, artUiOf, artView, CaptionedFigure, FacingPicks, FigureCaption } from "./art/ui"
 export {
   NO_PLUGIN_FILE,
   NOT_LOADED,
@@ -188,7 +188,7 @@ export {
   useReadPluginFile,
   useReadPluginImage,
 } from "./assets/ui"
-export { BirdWalk } from "./birds/ui"
+export { BirdStill, BirdWalk } from "./birds/ui"
 export { usePageDark } from "./book-look/ui"
 export {
   BOOKMARKS,
@@ -352,6 +352,7 @@ export {
 export {
   AdminCrown,
   BirdFaceView,
+  BirdKindPicks,
   BirdPalettePicks,
   CrownIcon,
   OwnBookContentsView,

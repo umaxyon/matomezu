@@ -21,6 +21,7 @@ import {
   type GEAR,
   type HEART,
   type HOUSE,
+  type HUMAN,
   type KEY,
   type LOCK,
   type MAGNIFIER,
@@ -45,6 +46,7 @@ export const ART_PLUGIN = defineBuiltin(
 declare module "../../../core/catalog" {
   interface ItemTable {
     "@matomezu/art:shape-person": typeof PERSON.item
+    "@matomezu/art:shape-human": typeof HUMAN.item
     "@matomezu/art:shape-db": typeof DB.item
     "@matomezu/art:shape-server": typeof SERVER.item
     "@matomezu/art:shape-pc": typeof PC.item
@@ -77,6 +79,7 @@ declare module "../../../core/catalog" {
   interface MessageTable extends Readonly<typeof kit.messages> {}
   interface DialogTable {
     "@matomezu/art:person-add": typeof PERSON.add
+    "@matomezu/art:human-add": typeof HUMAN.add
     "@matomezu/art:db-add": typeof DB.add
     "@matomezu/art:server-add": typeof SERVER.add
     "@matomezu/art:pc-add": typeof PC.add

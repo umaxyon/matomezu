@@ -17,7 +17,8 @@
       "*.json",
       "!!web/dist",
       "!!web/src/plugins/base/text/page-font-widths.ts",
-      "!!web/src/plugins/base/text/emoji-singles.ts"
+      "!!web/src/plugins/base/text/emoji-singles.ts",
+      "!!web/src/plugins/base/files/birds/*/still.json"
     ]
   },
   "formatter": {

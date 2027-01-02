@@ -63,6 +63,7 @@ export const PARTICIPANT_DIALOG_SLOTS = { [PARTICIPANT_WELCOME_DIALOG.id]: [PART
 
 export { AdminCrown, CrownIcon } from "./AdminCrown"
 export { BirdFaceView } from "./BirdFaceView"
+export { BirdKindPicks } from "./BirdKindPicks"
 export { BirdPalettePicks } from "./BirdPalettePicks"
 export {
   useAdminBook,

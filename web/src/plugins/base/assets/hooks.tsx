@@ -66,13 +66,13 @@ function loadOf(read: Promise<unknown>, parse: (json: unknown) => unknown, plugi
 
 const NO_LOAD: Load = { now: { kind: "loading" }, listeners: new Set() }
 
-// プラグインが配る JSON のファイルを読み、parse で確かめた中身を返すフック（描く所から使う）。読み終えるまで NOT_LOADED、この窓が配れなければ NO_PLUGIN_FILE。
-// 読めないか parse が投げたら、描くときに投げる（その所だけを止める）。parse はモジュールに置いた関数を渡す（同じ関数の結果を覚える）。失敗は覚えず、次に描き始めたとき読み直す
-export function useLoadedPluginFile<T>(
+// プラグインが配る JSON のファイルを読み、parse で確かめる進み具合（読めないときに投げず、ほかの物を描く所が使う）。この窓が配れなければ NO_PLUGIN_FILE。
+// parse はモジュールに置いた関数を渡す（同じ関数の結果を覚える）。失敗は覚えず、次に描き始めたとき読み直す
+export function usePluginFileLoading(
   plugin: string,
   path: string,
-  parse: (json: unknown) => T,
-): T | typeof NOT_LOADED | typeof NO_PLUGIN_FILE {
+  parse: (json: unknown) => unknown,
+): Loading | typeof NO_PLUGIN_FILE {
   const instance = useInstance()
   const served = instance.pluginFileUrl(plugin, path) !== NO_PLUGIN_FILE_URL
   const load = useMemo(
@@ -86,7 +86,18 @@ export function useLoadedPluginFile<T>(
     },
     () => load.now,
   )
-  if (!served) return NO_PLUGIN_FILE
+  return served ? now : NO_PLUGIN_FILE
+}
+
+// プラグインが配る JSON のファイルを読み、parse で確かめた中身を返すフック（描く所から使う）。読み終えるまで NOT_LOADED、この窓が配れなければ NO_PLUGIN_FILE。
+// 読めないか parse が投げたら、描くときに投げる（その所だけを止める）。parse はモジュールに置いた関数を渡す（同じ関数の結果を覚える）。失敗は覚えず、次に描き始めたとき読み直す
+export function useLoadedPluginFile<T>(
+  plugin: string,
+  path: string,
+  parse: (json: unknown) => T,
+): T | typeof NOT_LOADED | typeof NO_PLUGIN_FILE {
+  const now = usePluginFileLoading(plugin, path, parse)
+  if (now === NO_PLUGIN_FILE) return NO_PLUGIN_FILE
   if (now.kind === "failed") throw now.error
   return now.kind === "done" ? (now.value as T) : NOT_LOADED
 }

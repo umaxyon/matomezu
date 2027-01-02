@@ -1,12 +1,41 @@
 // シェイプの絵: 絵ごとの大きさと SVG の部品の並び（形は base の Picture）
 import type { Picture } from "../../base"
 
+const SKIN = "#ffb37e" // 人の肌
+const HAIR =
+  "M9.8 25.2C3 21.8 1 12.5 5.1 6.3Q8.5 1.3 15.3 1.4C20.9 1.4 25.4 5 30.7 2.8Q31.1 9.3 21.1 10.9L19.2 16.1C16 12.7 12.6 17.2 16.4 20.3L15.1 25.3Z"
+const SLEEVE = "M9.8 40.6L13 47.7Q14.3 50.6 17.5 50.6H26.9V43.8H19.4L16.6 36.6"
+
 export const PICTURES = {
   person: {
     size: { w: 36, h: 52 },
     parts: [
       ["figure", "circle", { cx: "18", cy: "8", r: "6.5" }],
       ["figure", "path", { d: "M18 14.5V33M5 21.5H31M18 33 7 50M18 33 29 50" }],
+    ],
+  },
+  // 紹介スライドの人。髪と線と肌の色は変わらず、形の色は服に付く
+  human: {
+    size: { w: 36, h: 52 },
+    colors: { fill: "#428afa", line: "#162e4a" },
+    lineWidth: 1.7,
+    facings: ["right", "left"],
+    parts: [
+      [
+        "fixed",
+        "path",
+        {
+          fill: SKIN,
+          d: "M9.6 29.3V20.3L7.7 10.1 25.8 6.3Q28.3 7.8 28.4 13.9L30.7 17.4Q31.3 18.6 28.6 18.9Q28.4 24.4 23.7 24.4H20.5V30.6Z",
+        },
+      ],
+      ["dot", "path", { d: HAIR }],
+      ["line", "path", { d: HAIR }],
+      ["dot", "circle", { cx: "25.2", cy: "14.4", r: "1.1" }],
+      ["body", "path", { d: "M1.9 50.6V40.6C1.9 30.4 6.6 25.7 13.6 25.7Q22.4 25.7 23.9 38.7L24.9 50.6Z" }],
+      ["fixed", "path", { fill: SKIN, d: "M25.2 44.5H30Q34.1 44.5 34.1 48.5Q34.1 50.6 31.8 50.6H25.2Z" }],
+      ["body", "path", { d: SLEEVE }],
+      ["line", "path", { d: SLEEVE }],
     ],
   },
   db: {

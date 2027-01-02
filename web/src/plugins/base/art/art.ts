@@ -6,7 +6,7 @@
 // 色は base のシェイプのテーマキー（ART_TOKENS）を名指して（borrowedTokens）塗る
 import { z } from "zod"
 import { SHOWN_KINDS } from "../../../core/annotation"
-import type { ItemDef, ShapeAddArgs, ShapeEditArgs } from "../../../core/def/item"
+import type { ItemDef, ShapeAddArgs, ShapeData, ShapeEditArgs } from "../../../core/def/item"
 import type { Size } from "../../../core/geom"
 import type { MessageMap } from "../../../core/i18n/messages"
 import type { PluginKit } from "../../../store/kit"
@@ -15,7 +15,7 @@ import { richText } from "../text/text-fields"
 import { ColorSchema } from "../utils/color"
 import { paintVars } from "./paint"
 import type { Picture } from "./picture"
-import { ART_LOOK, figureLayout, minWrap } from "./size"
+import { ART_LOOK, type FigureLayout, figureLayout, minWrap } from "./size"
 
 export const ART_FILL = { id: kit.name("art-fill"), fallback: "fill" } as const
 // どのシェイプも共通のテーマキー（base が持つ。シェイプは名指して（borrowedTokens）自分の物と同じに --art-fill などで読む）
@@ -35,7 +35,13 @@ const ArtPropsSchema = z.strictObject({
   color: ColorSchema.optional(), // 絵の色（代表色の名前か #rrggbb。無ければテーマの絵の色）
   figure: FigureSizeSchema.optional(), // ピクトの大きさ（無ければピクトの決まった大きさ）
 })
-export type ArtProps = z.infer<typeof ArtPropsSchema>
+const FacingArtPropsSchema = ArtPropsSchema.extend({
+  facing: z
+    .enum(["right", "left"])
+    .optional()
+    .describe("The way the picture faces, as seen on the page (right when left out)."),
+})
+export type ArtProps = z.infer<typeof FacingArtPropsSchema>
 
 // シェイプが持つケイパビリティ（並びの型のまま持たせ、ページの型がケイパビリティの印からシェイプの id を引けるようにする。core/schema/book.ts）
 // 形だけの並び（slide）にも置け（回せない）、slide で中身ごと拡大して描ける
@@ -58,23 +64,48 @@ export const ART_EDIT_DIALOG = kit.defineDialogWith<ShapeEditArgs>()({
   edits: a => [a.item],
 })
 
-// 置いたシェイプのピクトの大きさ
-const figureOf = (picture: Picture, props: Pick<ArtProps, "figure">) => props.figure ?? picture.size
-
 // ピクトの大きさ size を、絵の一番小さい大きさより小さくせず、px に丸めた物
 export const figureSized = (size: Size): Size => ({
   w: Math.max(ART_LOOK.minFigure, Math.round(size.w)),
   h: Math.max(ART_LOOK.minFigure, Math.round(size.h)),
 })
 
-// 置いたシェイプのピクトと字の配置（wrap は置いた w。無ければ既定の幅）
-export const artLayout = (picture: Picture, props: Partial<Pick<ArtProps, "figure" | "caption">>, wrap?: number) =>
+// 置いたシェイプのピクトと字の配置に使う項目（figure は変えたピクトの大きさ）
+type FigureProps = { figure?: Size; caption?: string }
+
+// 置いたシェイプのピクトと字の配置（natural はピクトの決まった大きさ、wrap は置いた w。無ければ既定の幅）
+export const artLayout = (natural: Size, props: FigureProps, wrap?: number) =>
   figureLayout({
-    figure: figureOf(picture, props),
+    figure: props.figure ?? natural,
     wrap: wrap ?? ART_LOOK.maxW,
     caption: props.caption ?? "",
     align: "center",
   })
+
+// ピクトとキャプションを持つシェイプの定義のうち、大きさと配置の所。layout は項目の値と、置いた w（無ければ既定の幅）からの配置（figureLayout の結果）、start は置くときの項目の値。
+// ピクトの大きさの変え方 resizedFigure は、形の側に書く
+export function figureParts<P>(layout: (props: P, wrap: number) => FigureLayout, start: NoInfer<P>) {
+  type Placed = { props: P; w?: number }
+  const of = (s: Placed) => layout(s.props, s.w ?? ART_LOOK.maxW)
+  return {
+    size: of({ props: start }).size,
+    // 一番小さい大きさは、ピクトを一番小さくしたとき（ピクトの大きさを変えると、枠の幅と高さも絵から決まる）
+    min: { w: ART_LOOK.minW, h: 2 * ART_LOOK.padY + ART_LOOK.minFigure },
+    sizeOf: (s: Placed) => of(s).size,
+    // キャプションで幅は広げず（折り返す）、行が増えたら縦に広げる（項目を変えたあとの高さは、紙が sizeOf から写す）
+    captionWidth: (s: Placed) => minWrap(of(s).figure),
+    captionHeight: (s: Placed) => of(s).size.h,
+    stretch: "width" as const,
+    figureOf: (s: Placed) => ({ rect: of(s).figure, align: "center" as const }),
+    // AI に見せる重なりが見る、キャプションの字の在る所
+    partRectsOf: (s: Placed) => {
+      const { text, lines } = of(s)
+      return lines.length > 0 ? [{ part: "caption", rect: text }] : []
+    },
+    // AI に見せる語の途中の折り返しが見る、キャプションの描いた行
+    shownLinesOf: (s: Placed) => [{ part: "caption", lines: of(s).lines }],
+  }
+}
 
 // シェイプ 1 つの定義と、その追加のダイアログ（置くピクトはツールボックスで決まっているので、絵ごとに 1 つ）。
 // owner は作るプラグインの定義の関数の組、name は絵の名前（形の id は shape-<name>、追加のダイアログは <name>-add）、title は owner の文言の短い鍵
@@ -98,29 +129,16 @@ export function defineArt<
     capabilities: ART_CAPABILITIES,
     captionProp: "caption",
     toolbox: "panel",
-    props: ArtPropsSchema,
-    size: artLayout(picture, {}).size,
-    // 一番小さい大きさは、ピクトを一番小さくしたとき（ピクトの大きさを変えると、枠の幅と高さも絵から決まる）
-    min: { w: ART_LOOK.minW, h: 2 * ART_LOOK.padY + ART_LOOK.minFigure },
-    sizeOf: s => artLayout(picture, s.props, s.w).size,
-    // キャプションで幅は広げず（折り返す）、行が増えたら縦に広げる（項目を変えたあとの高さは、紙が sizeOf から写す）
-    captionWidth: s => minWrap(figureOf(picture, s.props)),
-    captionHeight: s => artLayout(picture, s.props, s.w).size.h,
-    stretch: "width",
-    figureOf: s => ({ rect: artLayout(picture, s.props, s.w).figure, align: "center" }),
+    // 向きを選べない絵では、向きの項目を断る（型は、どのシェイプも同じに扱えるように、向きの項目を持つ物にそろえる）
+    props: picture.facings ? FacingArtPropsSchema : (ArtPropsSchema as unknown as typeof FacingArtPropsSchema),
+    picture,
+    ...figureParts((p: ArtProps, wrap) => artLayout(picture.size, p, wrap), { caption: "" }),
     resizedFigure: (s, size) => ({ ...s, props: { ...s.props, figure: figureSized(size) } }),
-    // AI に見せる重なりが見る、キャプションの字の在る所
-    partRectsOf: s => {
-      const { text, lines } = artLayout(picture, s.props, s.w)
-      return lines.length > 0 ? [{ part: "caption", rect: text }] : []
-    },
-    // AI に見せる語の途中の折り返しが見る、キャプションの描いた行
-    shownLinesOf: s => [{ part: "caption", lines: artLayout(picture, s.props, s.w).lines }],
     dialogs: { add: add.id, edit: ART_EDIT_DIALOG.id },
     // AI に見せる描いた色（ビューの CSS と同じ変数。色を当てたときの上書きは paint.ts）
     aiPaint: {
       roles: { fill: "var(--art-fill)", text: "var(--art-text)", line: "var(--art-line)" },
-      vars: s => paintVars(s.props.color),
+      vars: s => paintVars(picture, s.props.color),
     },
     tokens: [],
     borrowedTokens: ART_TOKENS.map(t => t.id),
@@ -129,6 +147,9 @@ export function defineArt<
 }
 
 declare module "../../../core/catalog" {
+  interface ShapeItemExtras<D extends ShapeData = ShapeData> {
+    picture?: Picture // defineArt で作ったシェイプの絵（編集のダイアログが、向きを選べるかと絵の色を読む）
+  }
   interface CapabilityTable {
     "@matomezu/base:art": true // シェイプ（図面などが items.allowed のケイパビリティの印で選ぶ）
   }

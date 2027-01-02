@@ -74,6 +74,8 @@ test("描いた色はページの明暗の値: 紙の色が明暗で同じペー
   expect(fillOf({ light: "#ffffff", dark: "#26262b" })).toEqual({ light: "#fafafa", dark: "#202020" })
 })
 
+const ART_CSS = join(import.meta.dir, "../../../../web/src/plugins/base/art/ArtView.module.css")
+
 // プラグイン owner（@matomezu/<名前>）のソースのフォルダ
 const folderOf = (owner: string) =>
   ["items", "page-types", "."]
@@ -90,10 +92,12 @@ test("アイテムの aiPaint が読む CSS 変数は、どれもそのプラグ
     const dir =
       owner === "@matomezu/art" ? join(import.meta.dir, "../../../../web/src/plugins/base/art") : folderOf(owner)
     expect(dir, owner).toBeDefined()
-    const sources = [...new Glob("**/*.{module.css,ts,tsx}").scanSync({ cwd: dir as string })]
+    const own = [...new Glob("**/*.{module.css,ts,tsx}").scanSync({ cwd: dir as string })]
       .map(f => readFileSync(join(dir as string, f), "utf8"))
       .filter(text => !text.includes("aiPaint:")) // aiPaint を書いた定義そのものは除く
       .join("\n")
+    // base の枠 CaptionedFigure で描くビューは、字の色を base の art の CSS で塗る
+    const sources = own.includes("<CaptionedFigure") ? own + readFileSync(ART_CSS, "utf8") : own
     for (const [role, text] of Object.entries(paint.roles))
       for (const name of text.match(/--[a-z0-9-]+/g) ?? [])
         expect(sources, `${def.id} ${role} ${name}`).toContain(`var(${name}`)

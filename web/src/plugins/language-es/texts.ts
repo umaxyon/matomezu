@@ -4,6 +4,7 @@ import type { MessageKey } from "../../plugin-api"
 import { ES_ART } from "./art"
 import { ES_AWS_ICONS } from "./aws-icons"
 import { ES_BASE } from "./base"
+import { ES_BIRD } from "./bird"
 import { ES_BOX } from "./box"
 import { ES_BUNDLED_IMAGE } from "./bundled-image"
 import { ES_CLASS_ER } from "./class-er"
@@ -44,6 +45,7 @@ import { ES_WORKROOM_NOTE } from "./workroom-note"
 export const ES_TEXTS: Readonly<Partial<Record<MessageKey, string>>> = {
   ...ES_CORE,
   ...ES_BASE,
+  ...ES_BIRD,
   ...ES_CONTROL_CENTER,
   ...ES_PAPER,
   ...ES_BOX,

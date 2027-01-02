@@ -3,6 +3,7 @@ import type { MessageKey } from "../../plugin-api"
 
 export const ZH_TW_ART = {
   "@matomezu/art:Stick figure": "火柴人",
+  "@matomezu/art:Person": "人物",
   "@matomezu/art:Database": "資料庫",
   "@matomezu/art:Server": "伺服器",
   "@matomezu/art:Computer": "電腦",

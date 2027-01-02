@@ -4,6 +4,7 @@
 //   sheet-mask.png 外羽・内羽・旗の割合（R・G・B。0〜255 が 0〜1。足して 1 以下）
 //   face.png       顔の丸い絵の固定色の部分（RGBA。FACE_SIZE 四角）
 //   face-mask.png  外羽・内羽・旗の部分の透明度（R・G・B。固定色と足して 255 以下）
+//   still.json     止まった鳥の絵（still.ts。data の still が true の種類だけ。無ければ、歩く絵のシートの正面・左・右を見るコマで描く）
 // ファイルの名前は BIRD_PICTURE_FILES、組の URL は birdPicturesOf。
 // シートのコマの大きさ・並び・足元の位置は、どの種類も同じ（sheets.ts）。素材から書き出すのは scripts/birds.ts。
 // 機能台帳に無い値・形に合わない値・絵が読めない種類は、つなぎどり（BIRD_KIND_TSUNAGIDORI）で描く
@@ -37,7 +38,7 @@ export const BIRD_KIND = kit.defineEnum({
   id: "bird-kind",
   title: "Bird kind",
   aiDescription:
-    "The kinds of the mascot birds: each draws a workroom's bird with its own pictures and moves. The user chooses one for each workroom.",
+    "The kinds of the mascot birds: each draws a workroom's bird with its own pictures and moves (the user chooses one for each workroom), and a bird placed on a page as a shape.",
   value: z.strictObject({
     // 絵の組のフォルダ（値を足したプラグインが配るファイルの中の道）
     dir: z.string().regex(/^[a-z0-9_-]+(\/[a-z0-9_-]+)*$/),
@@ -50,6 +51,7 @@ export const BIRD_KIND = kit.defineEnum({
       gestureSeconds: SECONDS,
       style: z.enum(GAIT_STYLES),
     }),
+    still: z.literal(true).optional(), // 絵の組に止まった鳥の絵（still.json）がある
   }),
 })
 
@@ -70,6 +72,7 @@ export const BIRD_KIND_TSUNAGIDORI = kind("tsunagidori", "Tsunagidori", "matomez
   palette: TSUNAGIDORI_GREEN.id,
   bodyWidth: 99.33,
   gait: { walkSeconds: 6, stepSeconds: 0.32, gestureSeconds: 2.4, style: "walk" },
+  still: true,
 })
 
 export const BIRD_KIND_VALUES = [
@@ -79,24 +82,28 @@ export const BIRD_KIND_VALUES = [
     palette: INKO_RED.id,
     bodyWidth: 92,
     gait: { walkSeconds: 5.6, stepSeconds: 0.26, gestureSeconds: 2.8, style: "bounce" },
+    still: true,
   }),
   kind("buncho", "Java sparrow", "A Java sparrow, white.", {
     dir: "birds/buncho",
     palette: BUNCHO_WHITE.id,
     bodyWidth: 93.33,
     gait: { walkSeconds: 6, stepSeconds: 0.22, gestureSeconds: 2.6, style: "walk" },
+    still: true,
   }),
   kind("suzume", "Sparrow", "A sparrow, yellow.", {
     dir: "birds/suzume",
     palette: SUZUME_YELLOW.id,
     bodyWidth: 98.33,
     gait: { walkSeconds: 6.4, stepSeconds: 0.23, gestureSeconds: 2.6, style: "hop" },
+    still: true,
   }),
   kind("fukurou", "Barn owl", "A barn owl, blue.", {
     dir: "birds/fukurou",
     palette: FUKUROU_BLUE.id,
     bodyWidth: 94,
     gait: { walkSeconds: 8, stepSeconds: 0.48, gestureSeconds: 3.2, style: "sway" },
+    still: true,
   }),
 ] as const
 
@@ -146,6 +153,7 @@ export const BIRD_PICTURE_FILES = {
   sheetMask: "sheet-mask.png",
   face: "face.png",
   faceMask: "face-mask.png",
+  still: "still.json",
 } as const
 
 // 1 枚の絵: 陰影か固定色の絵と、マスクの絵の URL

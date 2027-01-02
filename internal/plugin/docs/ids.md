@@ -641,6 +641,7 @@ Removing or renaming an id listed here counts as a breaking change of the plugin
 - `@matomezu/art:gear-add`
 - `@matomezu/art:heart-add`
 - `@matomezu/art:house-add`
+- `@matomezu/art:human-add`
 - `@matomezu/art:key-add`
 - `@matomezu/art:lock-add`
 - `@matomezu/art:magnifier-add`
@@ -679,6 +680,8 @@ Removing or renaming an id listed here counts as a breaking change of the plugin
 - `@matomezu/base:tool-denied`
 - `@matomezu/base:type-settings-dialog`
 - `@matomezu/base:usage-tours`
+- `@matomezu/bird:bird-add`
+- `@matomezu/bird:bird-edit`
 - `@matomezu/box:box-edit`
 - `@matomezu/box:notice-edit`
 - `@matomezu/class-er:class-add`
@@ -1075,6 +1078,7 @@ Removing or renaming an id listed here counts as a breaking change of the plugin
 - `@matomezu/art:shape-gear`
 - `@matomezu/art:shape-heart`
 - `@matomezu/art:shape-house`
+- `@matomezu/art:shape-human`
 - `@matomezu/art:shape-key`
 - `@matomezu/art:shape-lock`
 - `@matomezu/art:shape-magnifier`
@@ -1086,6 +1090,7 @@ Removing or renaming an id listed here counts as a breaking change of the plugin
 - `@matomezu/art:shape-star`
 - `@matomezu/art:shape-trash`
 - `@matomezu/art:shape-trumpet`
+- `@matomezu/bird:shape-bird`
 - `@matomezu/box:shape-box`
 - `@matomezu/box:shape-heading`
 - `@matomezu/box:shape-nest-box`

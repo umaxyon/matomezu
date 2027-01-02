@@ -9,7 +9,7 @@ import type { Rect } from "../../../../web/src/plugin-api"
 import { placedSize } from "../../../../web/src/plugins/base"
 import { ART_LOOK, figureLayout, minWrap } from "../../../../web/src/plugins/base/art/size"
 import { panelOf, toolboxOf } from "../../../../web/src/plugins/base/toolbox/toolbox"
-import { ARTS, DB, PERSON } from "../../../../web/src/plugins/items/art/art"
+import { ARTS, DB, HUMAN, PERSON } from "../../../../web/src/plugins/items/art/art"
 import { PICTURES } from "../../../../web/src/plugins/items/art/pictures"
 import { figureStretched } from "../../../../web/src/plugins/paper/placing/shown"
 import { CORE_CATALOG, sizedStore } from "../../../support"
@@ -49,6 +49,7 @@ test("図面のツールボックスは箱とリストとデータと注意書�
     "@matomezu/class-er:shape-class",
     "@matomezu/class-er:shape-table",
     ...ARTS.map(a => a.item.id),
+    "@matomezu/bird:shape-bird",
     "@matomezu/service-icon:shape-service-icon",
     "@matomezu/rating:shape-rating",
   ])
@@ -127,4 +128,12 @@ test("ピクトの角をつかんで動かすと、ピクトの大きさが変�
   const low = figureStretched(CORE_CATALOG, before, { x: "left", y: "bottom", figure: true }, { x: 100, y: -500 })
   expect(low.props).toMatchObject({ figure: { w: ART_LOOK.minFigure, h: ART_LOOK.minFigure } })
   expect(low.y).toBe(before.y)
+})
+
+test("向きは、向きを選べる絵（人）だけが受け取り、ほかの絵は断る", () => {
+  const store = ready()
+  expect(place(store, HUMAN.item.id, { caption: "", facing: "left" }).ok).toBe(true)
+  expect(at(store, "n1").props).toEqual({ caption: "", facing: "left" })
+  expect(place(store, HUMAN.item.id, { caption: "", facing: "front" }).ok).toBe(false)
+  expect(place(store, DB.item.id, { caption: "", facing: "left" }).ok).toBe(false)
 })

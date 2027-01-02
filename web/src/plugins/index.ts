@@ -5,6 +5,7 @@ import { CONTROL_CENTER, CONTROL_CENTER_PLUGIN } from "./control-center"
 import { EMOJI_PLUGIN } from "./emoji"
 import { FAVORITES_PLUGIN } from "./favorites"
 import { ART_PLUGIN } from "./items/art"
+import { BIRD_PLUGIN } from "./items/bird"
 import { BOX_PLUGIN } from "./items/box"
 import { BUNDLED_IMAGE_PLUGIN } from "./items/bundled-image"
 import { CLASS_ER_PLUGIN } from "./items/class-er"
@@ -58,6 +59,7 @@ export const BUILTIN: readonly [
   typeof SLIDE_PLUGIN,
   typeof SHAPE_PLUGIN,
   typeof ART_PLUGIN,
+  typeof BIRD_PLUGIN,
   typeof SERVICE_ICON_PLUGIN,
   typeof AWS_ICONS_PLUGIN,
   typeof RATING_PLUGIN,
@@ -105,6 +107,7 @@ export const BUILTIN: readonly [
   SLIDE_PLUGIN,
   SHAPE_PLUGIN,
   ART_PLUGIN,
+  BIRD_PLUGIN,
   SERVICE_ICON_PLUGIN,
   AWS_ICONS_PLUGIN,
   RATING_PLUGIN,

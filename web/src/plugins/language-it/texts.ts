@@ -4,6 +4,7 @@ import type { MessageKey } from "../../plugin-api"
 import { IT_ART } from "./art"
 import { IT_AWS_ICONS } from "./aws-icons"
 import { IT_BASE } from "./base"
+import { IT_BIRD } from "./bird"
 import { IT_BOX } from "./box"
 import { IT_BUNDLED_IMAGE } from "./bundled-image"
 import { IT_CLASS_ER } from "./class-er"
@@ -44,6 +45,7 @@ import { IT_WORKROOM_NOTE } from "./workroom-note"
 export const IT_TEXTS: Readonly<Partial<Record<MessageKey, string>>> = {
   ...IT_CORE,
   ...IT_BASE,
+  ...IT_BIRD,
   ...IT_CONTROL_CENTER,
   ...IT_PAPER,
   ...IT_BOX,
