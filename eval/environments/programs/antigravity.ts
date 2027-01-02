@@ -91,12 +91,14 @@ export const antigravityDesktop: EnvProgram = {
     opened: async (s, _, again) => {
       await Bun.sleep(3_000)
       await s.settled()
+      // macOS が、機械の道具に近くの機器を探すのを許すかを聞く窓を前に出し、打った字を取る。「許可しない」の所を押しておく（窓が無ければ、何も無い所）
+      if (OS === "mac") await s.click(453, 339)
       // 開き直した窓は新しい会話を出すので、一覧のいちばん上の会話を開く
       if (again) {
-        await s.click(120, 217)
+        await s.click(120, OS === "mac" ? 242 : 217)
         await s.settled()
       }
-      await s.click(760, 760)
+      await (OS === "mac" ? s.click(600, 619) : s.click(760, 760))
     },
   },
   version: place => hubVersion.get(place.dir) ?? "不明",
