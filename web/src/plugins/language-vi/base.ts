@@ -780,6 +780,8 @@ export const VI_BASE = {
   "@matomezu/base:Add an AI": "Thêm AI",
   "@matomezu/base:In the terminal where you installed matomezu, run this command":
     "Trong terminal nơi bạn đã cài matomezu, chạy lệnh này",
+  "@matomezu/base:It goes into every AI found on this computer. If you already ran it, go to the next step":
+    "Lệnh này cài vào mọi AI tìm thấy trên máy tính này. Nếu đã chạy rồi, hãy sang bước tiếp theo",
   "@matomezu/base:If {name} asks you to trust hooks in the first conversation, allow it":
     "Nếu {name} hỏi có tin cậy hook trong cuộc trò chuyện đầu tiên, hãy cho phép",
   "@matomezu/base:Tips": "Mẹo",

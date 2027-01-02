@@ -19,6 +19,9 @@ import (
 	"github.com/umaxyon/matomezu/internal/home"
 )
 
+// opencodeDesktop は、opencode のデスクトップアプリが持つ opencode-cli（opencode が PATH に無いときに使う）
+var opencodeDesktop = appCLI(opencodeprogram.DesktopTitle, opencodeprogram.DesktopRoots, opencodeprogram.FindDesktop, opencodeprogram.DesktopNotFound, opencodeprogram.RestartDesktop)
+
 // opencodeCmd は、opencode のプラグインが呼ぶコマンドの組
 type opencodeCmd struct {
 	MCP        opencodeMCPCmd        `cmd:"" name:"mcp" help:"Serve the MCP tools for opencode."`

@@ -154,36 +154,25 @@ func TestDesktopDelivererEndsAfterItsMost(t *testing.T) {
 	}
 }
 
-func TestInstallWithApp(t *testing.T) {
-	missing := errors.New("grok was not found")
+func TestPutInTheApp(t *testing.T) {
 	for _, c := range []struct {
-		name                string
-		terminal, app, had  bool
-		installedOnly, yes  bool
-		wantPut, wantFailed bool
+		name               string
+		had, updating, yes bool
+		wantPut, wantError bool
 	}{
-		{name: "nothing here", wantFailed: true},
-		{name: "terminal only", terminal: true},
-		{name: "app only, yes", app: true, yes: true, wantPut: true},
-		{name: "app only, no", app: true, wantFailed: true},
-		{name: "update does not add", terminal: true, app: true, installedOnly: true, yes: true},
-		{name: "update refreshes", app: true, had: true, installedOnly: true, wantPut: true},
+		{name: "yes", yes: true, wantPut: true},
+		{name: "no", wantError: true},
+		{name: "update refreshes without asking", had: true, updating: true, wantPut: true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			put, ran := false, false
-			app := &aiApp{title: "the app", exists: func() bool { return c.app }, installed: func() bool { return c.had }, install: func() error { put = true; return nil }, then: func(func(string) bool) string { return "what to allow" }}
+			put := false
+			app := &aiApp{title: "the app", installed: func() bool { return c.had }, install: func() error { put = true; return nil }, then: func(func(string) bool) string { return "what to allow" }}
 			var out bytes.Buffer
-			var terminal func() error
-			if c.terminal {
-				terminal = func() error { ran = true; return nil }
+			err := app.put(&out, c.updating, "install", func(string) bool { return c.yes }, nil)
+			if put != c.wantPut || wasNotAllowed(err) != c.wantError || (err != nil) != c.wantError {
+				t.Errorf("put %v, err %v", put, err)
 			}
-			err := installWithApp(app, terminal, missing, func() error {
-				return app.put(&out, c.installedOnly, "install", func(string) bool { return c.yes }, nil)
-			})
-			if put != c.wantPut || ran != c.terminal || (err != nil) != c.wantFailed {
-				t.Errorf("put %v, terminal %v, err %v", put, ran, err)
-			}
-			if told := strings.Contains(out.String(), "what to allow"); told != (c.wantPut && !c.installedOnly) {
+			if told := strings.Contains(out.String(), "what to allow"); told != (c.wantPut && !c.updating) {
 				t.Errorf("told what to allow: %v", told)
 			}
 		})

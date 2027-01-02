@@ -18,9 +18,9 @@ const (
 	// AllowAsk は、許可を設定に書いてよいかを訊く文（端末のときだけ）
 	AllowAsk = "Codex may ask before calls of matomezu's tools. Let it call matomezu's tools without asking (this adds the permission to your Codex settings)? [Y/n] "
 	// AllowedText は、許可を書いたこと
-	AllowedText = "Codex calls matomezu's tools without asking now (in new conversations)."
+	AllowedText = "matomezu's tools are called without asking now (in new conversations)."
 	// AllowFixText は、書かなかった・書けなかったときの直し方
-	AllowFixText = "Codex may ask before calls of matomezu's tools: choose the answer that does not ask again there, or run matomezu plugin install codex again in a terminal."
+	AllowFixText = "it may ask before calls of matomezu's tools. Choose the answer that does not ask again there, or run matomezu plugin install codex again in a terminal."
 )
 
 // ReadConfigParams は、今の設定を読む config/read の引数

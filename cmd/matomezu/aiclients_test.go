@@ -60,10 +60,10 @@ func TestAIClientsNameTheirCommand(t *testing.T) {
 	}
 }
 
-// 閉じるか起動し直すプログラムの文は、AI の表の全部と Claude Desktop を並べる
+// 閉じるか起動し直すプログラムの文は、AI の表の全部と、コマンドを持つデスクトップアプリを並べる
 func TestAIAppTitles(t *testing.T) {
 	t.Parallel()
-	if got := aiAppTitles(); got != "Claude Code, Claude Desktop, Codex, opencode, Antigravity, Grok Build and Muse Code" {
+	if got := aiAppTitles(); got != "Claude Code, Claude Desktop, Codex, the Codex app, opencode, the opencode app, Antigravity, Grok Build and Muse Code" {
 		t.Errorf("titles: %q", got)
 	}
 }

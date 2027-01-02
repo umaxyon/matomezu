@@ -19,7 +19,6 @@ import (
 
 	"github.com/Masterminds/semver/v3"
 
-	"github.com/umaxyon/matomezu/internal/browser"
 	"github.com/umaxyon/matomezu/internal/home"
 	"github.com/umaxyon/matomezu/internal/npmreg"
 )
@@ -93,12 +92,6 @@ type updater struct {
 	output     func(name string, args ...string) (string, error)
 	// ask は、フォルダ dir（空なら今のフォルダ）で、端末に何も出さずに道具に聞く（時間を限る）。失敗したときの誤りに、道具の出した文が入る
 	ask func(dir, name string, args ...string) (string, error)
-	// pluginInstalled は、AI のプログラム ai（claude・codex）に matomezu のプラグインが入っているか
-	pluginInstalled func(ai, executable string) bool
-	// installedWithoutProgram は、AI のプログラムのコマンドが無くても、部品が入っていると分かるか（デスクトップアプリに別に入れる部品か、ファイルで置いた部品）
-	installedWithoutProgram func(aiClient) bool
-	// partsInstalled は、AI のプログラムの設定に書いて入れる部品（aiClients の parts）が入っているか
-	partsInstalled func(c aiClient) bool
 	// restartServer は、古い常駐を新しい版で立て直す（立っていなければ何もしない）
 	restartServer func() error
 	// tellHooks は、部品を入れ直した AI のプログラムが、変わったフックを止めているかを、立て直した常駐に知らせる
@@ -144,22 +137,12 @@ func (c *updateCmd) Run() error {
 			b, err := cmd.Output()
 			return strings.TrimSpace(string(b)), err
 		},
-		ask: askTool,
-		now: time.Now,
-		pluginInstalled: func(ai, executable string) bool {
-			p, err := aiPluginFor(ai)
-			if err != nil {
-				return false
-			}
-			v, _, err := p.installed(pluginAccess{executable: executable})
-			return err == nil && v != ""
-		},
-		installedWithoutProgram: installedWithoutProgram,
-		partsInstalled:          func(c aiClient) bool { return c.parts.installed() },
-		restartServer:           restartOlderServer,
-		tellHooks:               func(ai aiClient, executable string) { ai.plugin().tellHooks(executable) },
-		forgetPaneKeys:          forgetPaneKeys,
-		modules:                 filepath.Dir(os.Getenv(packageDirEnv)),
+		ask:            askTool,
+		now:            time.Now,
+		restartServer:  restartOlderServer,
+		tellHooks:      func(ai aiClient, executable string) { ai.plugin().tellHooks(executable) },
+		forgetPaneKeys: forgetPaneKeys,
+		modules:        filepath.Dir(os.Getenv(packageDirEnv)),
 		newest: func() (string, error) {
 			return latestVersion(context.Background(), http.DefaultClient, npmreg.FromEnv())
 		},
@@ -251,44 +234,18 @@ func (u updater) finish(in installer, from, to string) error {
 		return errors.New("other matomezu of other versions are found")
 	}
 	var failures []error
-	placed := map[string]string{} // 部品を入れ直した AI のプログラムの名前 → 実行ファイル
-	for _, ai := range aiClients {
-		if !withPlugin(ai) {
-			continue
-		}
-		program := ai.plugin().program
-		executable, err := u.findProgram(program)
-		install := []string{"plugin", "install", program}
-		if ai.app != nil {
-			install = append(install, "--installed-only")
-		}
-		if (err != nil || !u.pluginInstalled(program, executable)) && !u.installedWithoutProgram(ai) {
-			continue
-		}
-		if err := u.run(self, install...); err != nil {
-			failures = append(failures, fmt.Errorf("the plugin for %s: %w", program, err))
-		}
-		if executable != "" {
-			placed[ai.name] = executable
-		}
-	}
-	for _, ai := range aiClients {
-		if ai.parts == nil {
-			continue
-		}
-		if _, err := u.findProgram(ai.command()); err != nil || !u.partsInstalled(ai) {
-			continue
-		}
-		add := ai.parts.add(to)
-		if err := u.run(add[0], add[1:]...); err != nil {
-			failures = append(failures, fmt.Errorf("the plugin for %s: %w", ai.command(), err))
-		}
+	// 入っている部品を新しくし、初めて見つけた AI に足す
+	if err := u.run(self, "plugin", "install", "--updating"); err != nil {
+		failures = append(failures, fmt.Errorf("the plugins for your AI programs: %w", err))
 	}
 	if err := u.restartServer(); err != nil {
 		failures = append(failures, fmt.Errorf("the server: %w", err))
 	}
 	for _, ai := range aiClients {
-		if executable := placed[ai.name]; executable != "" {
+		if !withPlugin(ai) {
+			continue
+		}
+		if executable, err := u.findProgram(ai.plugin().program); err == nil {
 			u.tellHooks(ai, executable)
 		}
 	}
@@ -567,36 +524,6 @@ func (u updater) versions(app string) []foundMatomezu {
 	}
 	if len(seen) < 2 {
 		return nil
-	}
-	return found
-}
-
-// findAllOnPath は、PATH の各フォルダにある名前 name の実行ファイル（PATH の順。同じ実体は 1 つに）。
-// WSL では、Windows のドライブ（/mnt/ の下）の物は数えない（Windows の AI のプログラムが使う、別の OS の matomezu）
-func findAllOnPath(name string) []string {
-	var found []string
-	seen := map[string]bool{}
-	wsl := browser.OnWSL()
-	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
-		if dir == "" {
-			continue
-		}
-		path, err := exec.LookPath(filepath.Join(dir, name))
-		if err != nil {
-			continue
-		}
-		real := path
-		if r, err := filepath.EvalSymlinks(path); err == nil {
-			real = r
-		}
-		if wsl && strings.HasPrefix(real, "/mnt/") {
-			continue
-		}
-		if seen[real] {
-			continue
-		}
-		seen[real] = true
-		found = append(found, path)
 	}
 	return found
 }

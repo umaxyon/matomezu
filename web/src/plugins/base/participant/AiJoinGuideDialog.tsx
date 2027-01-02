@@ -48,6 +48,9 @@ export function AiJoinGuideDialog({ onClose }: DialogProps) {
               <li>
                 {t("In the terminal where you installed matomezu, run this command")}
                 <CopyLine text={shown.command} />
+                <p className={styles.note}>
+                  {t("It goes into every AI found on this computer. If you already ran it, go to the next step")}
+                </p>
                 {shown.asksHookTrust ? (
                   <p className={styles.note}>
                     {t("If {name} asks you to trust hooks in the first conversation, allow it", { name: shown.title })}

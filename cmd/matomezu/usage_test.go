@@ -50,13 +50,13 @@ func TestNoArgumentsPrintsShortUsage(t *testing.T) {
 	}
 }
 
-// 手順には表の AI が全部出て、matomezu の行はそのまま打てる
+// 手順には、対応を始めた AI が全部出て、matomezu の行はそのまま打てる
 func TestFirstStepsCommandsParse(t *testing.T) {
 	t.Parallel()
 	steps := firstSteps(func(name string) string { return name })
 	for _, c := range aiClients {
-		if !strings.Contains(steps, "     "+c.title+" ") {
-			t.Errorf("%s is missing:\n%s", c.title, steps)
+		if strings.Contains(steps, c.title) == c.later {
+			t.Errorf("%s is listed = %v:\n%s", c.title, !c.later, steps)
 		}
 	}
 	commands := 0
@@ -77,8 +77,8 @@ func TestFirstStepsCommandsParse(t *testing.T) {
 	if commands < 2 {
 		t.Errorf("%d matomezu commands in:\n%s", commands, steps)
 	}
-	if !strings.Contains(steps, "opencode plugin add matomezu-opencode\n") {
-		t.Errorf("the opencode line:\n%s", steps)
+	if !strings.Contains(steps, "matomezu plugin install\n") {
+		t.Errorf("the install line:\n%s", steps)
 	}
 }
 
@@ -145,7 +145,6 @@ func TestHelpNamesTheAIProgramsEachCommandTakes(t *testing.T) {
 		takes func(aiClient) bool
 	}{
 		{[]string{"run"}, withRun},
-		{[]string{"plugin", "install"}, withPlugin},
 		{[]string{"plugin-path"}, withPackageFolder},
 	} {
 		help := strings.Join(strings.Fields(helpOf(t, c.args...)), " ")

@@ -313,6 +313,20 @@ func (h *Home) UpdateLogPath() string {
 	return filepath.Join(h.Dir, "update.log")
 }
 
+// clientPluginsName は、AI のプログラムに入れた部品の記録のファイル
+const clientPluginsName = "client-plugins.json"
+
+// ClientPluginsPath は、AI のプログラムに入れた部品の記録のファイル
+func (h *Home) ClientPluginsPath() string { return filepath.Join(h.Dir, clientPluginsName) }
+
+// ReadClientPlugins は、AI のプログラムに入れた部品の記録を読む（無ければ fs.ErrNotExist）
+func (h *Home) ReadClientPlugins() ([]byte, error) {
+	return os.ReadFile(h.ClientPluginsPath())
+}
+
+// WriteClientPlugins は、AI のプログラムに入れた部品の記録を書く
+func (h *Home) WriteClientPlugins(b []byte) error { return h.writeFile(clientPluginsName, b) }
+
 // NewToken は常駐ごとの合言葉を作る
 func NewToken() (string, error) {
 	b := make([]byte, 32)

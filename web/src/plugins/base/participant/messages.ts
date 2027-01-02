@@ -88,6 +88,10 @@ export const PARTICIPANT_MESSAGES = defineMessages({
     en: "In the terminal where you installed matomezu, run this command",
     ja: "matomezu を入れた端末で、このコマンドを打ちます",
   },
+  "It goes into every AI found on this computer. If you already ran it, go to the next step": {
+    en: "It goes into every AI found on this computer. If you already ran it, go to the next step",
+    ja: "見つけた AI 全部に入ります。もう打った人は、次へ進みます",
+  },
   "If {name} asks you to trust hooks in the first conversation, allow it": {
     en: "If {name} asks you to trust hooks in the first conversation, allow it",
     ja: "初めの会話で {name} がフックの承認を聞いたら、許可します",

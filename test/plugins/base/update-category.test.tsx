@@ -59,11 +59,11 @@ function renderUpdates({
     {
       id: "codex",
       title: "Codex",
-      command: "matomezu plugin install codex",
+      command: "matomezu plugin install",
       asksHookTrust: true,
       trustTip: "codex-desktop-hooks",
     },
-    { id: "muse", title: "Muse", command: "matomezu plugin install muse", asksHookTrust: true, trustTip: "unknown" },
+    { id: "muse", title: "Muse", command: "matomezu plugin install", asksHookTrust: true, trustTip: "unknown" },
   ])
   tell(run)
   render(
@@ -166,7 +166,7 @@ test("更新した AI のプログラムがフックを止めていれば、最�
   const { panel, stop } = renderUpdates({ run: "ready" })
   act(() => stop(["codex"]))
   expect(panel().textContent).toContain("Codex が matomezu のフックを止めています")
-  expect(within(panel()).getByText("matomezu plugin install codex")).toBeTruthy()
+  expect(within(panel()).getByText("matomezu plugin install")).toBeTruthy()
   expect(panel().textContent).toContain("デスクトップ版では、Codex の Plugins → matomezu → Hooks で承認します")
   expect(within(panel()).queryByRole("button", { name: "更新する" })).toBeNull()
   act(() => stop(["muse"]))

@@ -57,7 +57,34 @@ func removePlugins(names []string) error {
 		}
 		return c.afterRemove()
 	}}
-	return r.remove(names)
+	want, err := namedAIs(names)
+	if err != nil {
+		return err
+	}
+	removed := removedTargets(want, func(c aiClient) bool {
+		_, err := findProgram(c.command())
+		return err == nil || installedWithoutProgram(c)
+	}, func(c aiClient) bool { return appOf(c).present() })
+	return errors.Join(r.remove(names), recordPlugins(removed...))
+}
+
+// removedTargets は、AI want（空なら全部）を外すときに、update が戻さないよう記録に残す名前。全部を外すときは、ここに在る AI（found）とアプリ（foundApp）だけ
+// （あとから入れる AI と、まだ対応を始めていない AI は、update で入る）
+func removedTargets(want map[string]bool, found, foundApp func(aiClient) bool) []string {
+	var out []string
+	for _, c := range aiClients {
+		named := want[c.name]
+		if len(want) > 0 && !named {
+			continue
+		}
+		if named || !c.later && found(c) {
+			out = append(out, c.name)
+		}
+		if c.app != nil && (named || !c.later && foundApp(c)) {
+			out = append(out, appTargetName(c))
+		}
+	}
+	return out
 }
 
 // tellBooksStay は、保管庫フォルダのブックが残ることを知らせる

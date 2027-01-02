@@ -829,6 +829,8 @@ export const KO_BASE = {
   "@matomezu/base:Add an AI": "AI 참가시키기",
   "@matomezu/base:In the terminal where you installed matomezu, run this command":
     "matomezu를 설치한 터미널에서 이 명령을 실행합니다",
+  "@matomezu/base:It goes into every AI found on this computer. If you already ran it, go to the next step":
+    "이 컴퓨터에서 찾은 모든 AI에 설치됩니다. 이미 실행했다면 다음 단계로 넘어갑니다",
   "@matomezu/base:If {name} asks you to trust hooks in the first conversation, allow it":
     "첫 대화에서 {name}가 훅 승인을 물으면 허용합니다",
   "@matomezu/base:Tips": "팁",

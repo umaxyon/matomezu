@@ -4,9 +4,11 @@ package main
 // 部品の食い違いの知らせと、AI のプログラムを探す所は、この表を見る。AI ごとの事情は clients/<AI の名前> と cmd/matomezu の clients_<AI の名前>.go が持ち、表はそれを並べるだけ
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -23,7 +25,7 @@ import (
 type aiClient struct {
 	name    string     // 部品の組の名前（clients/<AI の名前>・matomezu <AI の名前>）
 	aliases []string   // コマンドの引数で、name の代わりに受ける名前（AI のプログラムのコマンドの名前など）
-	typed   string     // 利用者に見せる、matomezu plugin install に打つ名前（npm から入れるなら空）
+	typed   string     // 利用者に見せる、matomezu plugin install に打つ名前
 	title   string     // 利用者に見せる AI のプログラムの名前
 	remove  [][]string // プラグインを外すコマンド（並びは打つ順。最初の語が AI のプログラムのコマンド）
 	// afterRemove は、プラグインを外したあとに、入れたときに利用者の設定へ書いた物を消し、利用者に伝える文を返す（nil なら何もしない）
@@ -63,6 +65,8 @@ type aiClient struct {
 	tips []string
 	// opensInRun は、参加する会話を利用者に matomezu run で開いてもらうか（画面の「AI を参加させる」と短い使い方が、開くコマンドを書く）
 	opensInRun bool
+	// later は、まだ対応を始めていないか。見つけても、名前を付けない install と update では入れず、案内にも出さない
+	later bool
 }
 
 // command は、AI のプログラムのコマンドの名前（プラグインを外すコマンドの最初の語）
@@ -84,13 +88,53 @@ func (c aiClient) isProcess(pid int, name string) bool {
 	return procName(name) == c.command()
 }
 
-// configParts は、AI のプログラムの設定に書いて入れる部品: 入っているか（installed）、部品の行がある（か、読めずに確かめられない）設定のファイル（files）、版 version（空なら最新）の部品を入れるコマンド（add）、
+// configParts は、AI のプログラムの設定に書いて入れる部品: 入っているか（installed。開けないファイルは数えない）、開けない設定のファイルがあるか（unopened）、部品の行がある（か、読めずに確かめられない）設定のファイル（files）、版 version（空なら最新）の部品を入れるコマンド（add）、
 // 設定の行に合わせて部品を外すコマンド（remove）。コマンドの最初の語は AI のプログラムのコマンド
 type configParts struct {
 	installed func() bool
+	unopened  func() bool
 	files     func() []string
 	add       func(version string) []string
 	remove    func() [][]string
+}
+
+// sight は、コマンド command の AI のプログラムと、部品の様子
+func (p configParts) sight(find func(string) (string, error), command string) (partSight, error) {
+	if _, err := find(command); err != nil {
+		return sightNoAI, nil
+	}
+	switch {
+	case p.installed():
+		return sightIn, nil
+	case p.unopened():
+		return sightUnread, errors.New("its settings could not be opened")
+	}
+	return sightMissing, nil
+}
+
+// put は、AI のプログラム c に、動いているこの本体と同じ版の部品を入れる（開発の版なら最新）。npm から取るので、時間を限らない
+func (p configParts) put(c aiClient) error {
+	executable, err := findProgram(c.command())
+	if err != nil {
+		return err
+	}
+	to := version
+	if to == devVersion {
+		to = ""
+	}
+	cmd := exec.Command(executable, p.add(to)[1:]...)
+	cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("%s: %w", strings.Join(p.add(to), " "), err)
+	}
+	if !p.installed() {
+		return fmt.Errorf("%s did not add the matomezu plugin to its settings", c.title)
+	}
+	fmt.Printf("%s: matomezu plugin is installed. Open a new session to load it.\n", c.title)
+	if fromDesktop(c.command(), executable) {
+		fmt.Println(c.desktop.restart)
+	}
+	return nil
 }
 
 // desktopCLI は、デスクトップアプリが置いた CLI: アプリの利用者に見せる名前（appTitle）、置き場（roots）、置き場から一番新しい物を探す（find）、プラグインを入れたあと利用者に伝える文（restart）
@@ -119,7 +163,7 @@ var aiClients = []aiClient{
 		},
 	},
 	{
-		name: codexprogram.Name, typed: "codex", title: "Codex", remove: codexprogram.Remove, run: codexRun, asksHookTrust: true, trustTip: codexprogram.TrustTip, opensInRun: true,
+		name: codexprogram.Name, typed: "codex", title: "Codex", remove: codexprogram.Remove, run: codexRun, desktop: codexDesktop, asksHookTrust: true, trustTip: codexprogram.TrustTip, opensInRun: true,
 		packageFolder: codexprogram.PackageFolder, pluginRootEnvs: codexprogram.PluginRootEnvs, partManifest: filepath.Join(codexprogram.ManifestDir, "plugin.json"), partVersionByContents: true,
 		plugin: func() aiPlugin {
 			return aiPlugin{
@@ -130,8 +174,8 @@ var aiClients = []aiClient{
 				setEnabled: func(executable string, enabled bool) error {
 					return codexprogram.SetPluginEnabled(executable, enabled, os.Stderr)
 				},
-				afterUpdate: func(executable, bundle string) string {
-					return codexTrustUpdatedHooks(codexSettingsRequest(executable), askYes, bundle)
+				trust: func(executable, bundle string, updating bool) string {
+					return codexTrustHooks(codexSettingsRequest(executable), askYes, bundle, updating)
 				},
 				hooksStopped: func(executable string) (stopped, known bool) {
 					return codexHooksChanged(codexSettingsRequest(executable))
@@ -140,9 +184,9 @@ var aiClients = []aiClient{
 			}
 		},
 	},
-	{name: "opencode", title: "opencode", remove: opencodeprogram.Remove, splitAnswer: true,
+	{name: "opencode", typed: "opencode", title: "opencode", desktop: opencodeDesktop, remove: opencodeprogram.Remove, splitAnswer: true,
 		pluginRootEnvs: []string{opencodeprogram.PluginRootEnv}, partManifest: "package.json", tips: []string{opencodeprogram.TipPersonalInstructions},
-		parts: &configParts{installed: opencodeprogram.Installed, files: opencodeprogram.Files, add: opencodeprogram.Add, remove: opencodeprogram.RemoveListed}},
+		parts: &configParts{installed: opencodeprogram.Installed, unopened: opencodeprogram.Unopened, files: opencodeprogram.Files, add: opencodeprogram.Add, remove: opencodeprogram.RemoveListed}},
 	{
 		name: "antigravity", aliases: []string{"agy"}, typed: "antigravity", title: "Antigravity", remove: agyprogram.Remove, afterRemove: antigravityAfterRemove, hookFailed: antigravityPartFailed, run: antigravityRun,
 		packageFolder: agyprogram.PackageFolder, pluginRootEnvs: agyprogram.PluginRootEnvs, partManifest: filepath.Join(agyprogram.ManifestDir, "plugin.json"),
@@ -171,7 +215,7 @@ var aiClients = []aiClient{
 		},
 	},
 	{
-		name: "muse", typed: "muse", title: museprogram.Title, remove: museprogram.Remove, afterRemove: museAfterRemove, asksHookTrust: true, run: museRun, opensInRun: museprogram.WakesInRun,
+		name: "muse", typed: "muse", title: museprogram.Title, later: true, remove: museprogram.Remove, afterRemove: museAfterRemove, asksHookTrust: true, run: museRun, opensInRun: museprogram.WakesInRun,
 		packageFolder: museprogram.PackageFolder, pluginRootEnvs: []string{"MUSE_PLUGIN_ROOT"}, partManifest: filepath.Join(museprogram.ManifestDir, "plugin.json"),
 		plugin: func() aiPlugin {
 			return aiPlugin{
@@ -261,6 +305,20 @@ func aiClientEnum(keep func(aiClient) bool) string {
 		}
 	}
 	return strings.Join(names, ",")
+}
+
+// installable は、matomezu plugin install で部品を入れられる AI のプログラムか
+func installable(c aiClient) bool { return c.plugin != nil || c.parts != nil }
+
+// aiTitles は、条件 keep に合う AI のプログラムの、利用者に見せる名前を「a, b and c」の形で並べた物
+func aiTitles(keep func(aiClient) bool) string {
+	var titles []string
+	for _, c := range aiClients {
+		if keep(c) {
+			titles = append(titles, c.title)
+		}
+	}
+	return joinWords(titles, "and")
 }
 
 // aiAppTitles は、部品が入っていることのある、利用者が閉じるか起動し直すプログラムの名前（デスクトップアプリも。「a, b and c」の形）

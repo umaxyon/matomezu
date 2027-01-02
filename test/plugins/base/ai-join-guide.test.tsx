@@ -13,12 +13,12 @@ import { WindowRoot } from "../../../web/src/ui/WindowRoot"
 afterEach(cleanup)
 
 const PROGRAMS = [
-  { id: "claude-code", title: "Claude Code", command: "matomezu.cmd plugin install claude", asksHookTrust: false },
-  { id: "codex", title: "Codex", command: "matomezu.cmd plugin install codex", asksHookTrust: true },
+  { id: "claude-code", title: "Claude Code", command: "matomezu.cmd plugin install", asksHookTrust: false },
+  { id: "codex", title: "Codex", command: "matomezu.cmd plugin install", asksHookTrust: true },
   {
     id: "opencode",
     title: "opencode",
-    command: "opencode plugin add matomezu-opencode",
+    command: "matomezu.cmd plugin install",
     asksHookTrust: false,
     tips: ["opencode-personal-instructions", "from-a-newer-resident"],
   },
@@ -47,10 +47,11 @@ test("タブで選んだ AI のコマンドを見せ、フックの注意は承�
   const { press, guide } = open()
   press()
   const d = within(guide()!)
-  expect(d.getByText("matomezu.cmd plugin install claude")).toBeTruthy()
+  expect(d.getByText("matomezu.cmd plugin install")).toBeTruthy()
+  expect(d.getByText("見つけた AI 全部に入ります。もう打った人は、次へ進みます")).toBeTruthy()
   expect(d.queryByText(HOOKS)).toBeNull()
   fireEvent.click(d.getByRole("tab", { name: "Codex" }))
-  expect(d.getByText("matomezu.cmd plugin install codex")).toBeTruthy()
+  expect(d.getByText("matomezu.cmd plugin install")).toBeTruthy()
   expect(d.getByText(HOOKS)).toBeTruthy()
 })
 

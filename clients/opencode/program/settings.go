@@ -53,6 +53,11 @@ func Installed() bool {
 	return slices.ContainsFunc(listings(), func(l listing) bool { return !l.unopened })
 }
 
+// Unopened は、opencode の利用者の設定に、開けないファイルがあるか（matomezu のプラグインが入っているかを確かめられない）
+func Unopened() bool {
+	return slices.ContainsFunc(listings(), func(l listing) bool { return l.unopened })
+}
+
 // Files は、matomezu のプラグインの行がある（か、読めずに確かめられない）、opencode の利用者の設定のファイル
 func Files() []string {
 	var files []string

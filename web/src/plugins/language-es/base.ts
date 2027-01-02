@@ -796,6 +796,8 @@ export const ES_BASE = {
   "@matomezu/base:Add an AI": "Añadir una IA",
   "@matomezu/base:In the terminal where you installed matomezu, run this command":
     "En el terminal donde instaló matomezu, ejecute este comando",
+  "@matomezu/base:It goes into every AI found on this computer. If you already ran it, go to the next step":
+    "Se instala en todas las IA encontradas en este equipo. Si ya lo ejecutó, pase al siguiente paso",
   "@matomezu/base:If {name} asks you to trust hooks in the first conversation, allow it":
     "Si {name} le pide confiar en los hooks en la primera conversación, permítalo",
   "@matomezu/base:Tips": "Consejos",
