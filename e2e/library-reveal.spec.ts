@@ -5,7 +5,16 @@ import { expect, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { stillBox } from "./helpers/motion"
-import { bookScreen, CONTROL_CENTER_URL, controlCenterScreen, openFirstBook, placeUrl } from "./helpers/url"
+import { menuOf } from "./helpers/stage-menu"
+import {
+  bookScreen,
+  CONTROL_CENTER_SCREEN_DEF,
+  CONTROL_CENTER_URL,
+  controlCenterScreen,
+  openFirstBook,
+  placeUrl,
+  urlCurrentScreen,
+} from "./helpers/url"
 
 const FOLLOW = "ツリーで追う"
 
@@ -161,4 +170,61 @@ test("システムフォルダの中のブックを出したまま読み直す�
   await expect(opensPage).toHaveCount(0)
   await listed.click()
   await expect(opensPage).toBeInViewport()
+})
+
+test("ツリーで閉じたフォルダは、別のブックを開いて書庫に戻っても閉じたまま。初めて開いたブックの行までは開く", async ({
+  page,
+}) => {
+  await page.goto(CONTROL_CENTER_URL)
+  await page.bringToFront()
+  const made = await aiPerform(page, {
+    action: "@matomezu/base:folder-create",
+    args: { title: "閉じる所", into: "library-home" },
+  })
+  const folder = (made.result as { folder: string }).folder
+  expect(
+    await aiPerform(page, { action: "@matomezu/base:entry-move", args: { entry: "b1", into: folder } }),
+  ).toMatchObject({ ok: true })
+  // ブック b1 を開いたブックスクリーン c2 を後ろに残し、コントロールセンター c1 をカレントにする
+  await page.goto(placeUrl([controlCenterScreen, bookScreen([{ book: "b1" }])], ["c2", "c1"]))
+  await openLibraryScreen(page)
+  const tree = page.getByRole("navigation", { name: "フォルダ" })
+  // AI の口が答えるフォルダの id は先頭の 8 字なので、前方一致で探す
+  const folderFold = tree.locator(`[data-library-row^="${folder}"]`).locator("xpath=preceding-sibling::button[1]")
+  const listed = page.locator('[data-library-contents] [data-library-row="b2"]')
+  const book = tree.locator('[data-library-row="b1"]')
+  const otherPage = tree.locator('[data-library-row="b2-p1"]')
+  const openOther = async () => {
+    await listed.dblclick()
+    await expect.poll(() => urlCurrentScreen(page)).not.toBe(CONTROL_CENTER_SCREEN_DEF)
+    await expect(tree).toHaveCount(0)
+  }
+  const backToLibrary = async () => {
+    await expect.poll(() => urlCurrentScreen(page)).toBe(CONTROL_CENTER_SCREEN_DEF)
+    await stillBox(tree)
+  }
+  // ブックスクリーンを開いたまま、フッタメニューでコントロールセンターへ戻る
+  const leaveOpen = async () => {
+    const trigger = page.locator("[data-book-name]").filter({ visible: true }).locator('button[aria-haspopup="menu"]')
+    await trigger.focus()
+    await page.keyboard.press("Enter")
+    await menuOf(trigger).getByRole("button", { name: "コントロールセンター" }).click()
+    await backToLibrary()
+  }
+
+  await expect(tree.locator('[data-library-row="p1"]')).toBeVisible()
+  await folderFold.click()
+  await expect(book).toHaveCount(0)
+
+  // b2 を開いて閉じ、書庫に戻っても、後ろで b1 を開いたままの「閉じる所」は閉じたまま
+  await openOther()
+  await page.getByRole("button", { name: "スクリーンを閉じる" }).filter({ visible: true }).first().click()
+  await backToLibrary()
+  await expect(book).toHaveCount(0)
+
+  // b2 を開いたまま書庫に戻ると、b2 の中は出る
+  await openOther()
+  await leaveOpen()
+  await expect(otherPage).toBeVisible()
+  await expect(book).toHaveCount(0)
 })
