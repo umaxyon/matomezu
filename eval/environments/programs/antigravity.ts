@@ -1,11 +1,12 @@
 // Antigravity の端末版（matomezu run の中）とデスクトップ版。Google のサインインの代わりに、公式の企業向けの口（Enterprise Gateway）の環境変数で偽のモデルにつなぐ
-import { cpSync, existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { entrance, WHERE } from "../tool/place"
-import { baseEnv, type EnvProgram, HOMES, type Launch, type Place } from "./program"
+import { makeKeychain } from "../tool/keychain"
+import { entrance, OS, WHERE } from "../tool/place"
+import { APP_HOMES, appEnv, baseEnv, type EnvProgram, HOMES, type Launch, type Place } from "./program"
 import { inTerminal } from "./terminal"
 
-const program = () => process.env.EVAL_AGY ?? Bun.which("agy") ?? "agy"
+const program = () => process.env.EVAL_ANTIGRAVITY ?? Bun.which("agy") ?? "agy"
 // 偽のモデルが呼ぶツール。matomezu plugin install antigravity が利用者に訊いて書く許可と同じ形
 const TOOLS = ["join", "send_message", "perform", "list_workrooms"]
 
@@ -53,10 +54,13 @@ export const antigravityTerminal = inTerminal({
 
 // 広げた配布物の中の、起動する物
 const desktop = () => {
-  const app = join(process.env.EVAL_ANTIGRAVITY_DESKTOP ?? "", "antigravity-app")
-  if (!process.env.EVAL_ANTIGRAVITY_DESKTOP || !existsSync(app)) throw new Error("EVAL_ANTIGRAVITY_DESKTOP に、公式の配布物を広げたフォルダを渡す")
-  return app
+  const dir = process.env.EVAL_ANTIGRAVITY_DESKTOP ?? ""
+  const found = ["antigravity-app", "Antigravity.exe", "Antigravity.app/Contents/MacOS/Antigravity"].map(f => join(dir, f)).find(f => dir && existsSync(f))
+  if (!found) throw new Error("EVAL_ANTIGRAVITY_DESKTOP に、公式の配布物を広げたフォルダを渡す")
+  return found
 }
+// 会話に文を送るコマンドを持つ、アプリの中のサーバー
+const server = () => join(dirname(desktop()), OS === "mac" ? "../Resources" : "resources", "bin", OS === "windows" ? "language_server.exe" : "language_server")
 
 interface Hub {
   httpPort: number
@@ -81,6 +85,8 @@ export const antigravityDesktop: EnvProgram = {
   humanOpen: [],
   humanReopen: "アプリの窓を閉じる。道具がもう一度開いたら、一覧のいちばん上の会話を開く",
   window: {
+    title: "Antigravity",
+    exe: desktop,
     opened: async (s, _, again) => {
       await Bun.sleep(3_000)
       await s.settled()
@@ -100,8 +106,7 @@ export const antigravityDesktop: EnvProgram = {
   },
   say: async (place, session, text) => {
     const hub = running(place)
-    const server = join(dirname(desktop()), "resources/bin/language_server")
-    const r = Bun.spawnSync([server, "agentapi", "send-message", "--", session, text], {
+    const r = Bun.spawnSync([server(), "agentapi", "send-message", "--", session, text], {
       env: { ...baseEnv(place), ANTIGRAVITY_LS_ADDRESS: `127.0.0.1:${hub.httpPort}`, ANTIGRAVITY_CSRF_TOKEN: hub.csrfToken, ANTIGRAVITY_LS_VERSION: hub.lsVersion },
     })
     if (r.exitCode !== 0) throw new Error(`会話に送れなかった: ${(r.stderr.toString() || r.stdout.toString()).slice(0, 200)}`)
@@ -120,9 +125,11 @@ export const antigravityDesktop: EnvProgram = {
   },
   prepare: async (place, model): Promise<Launch> => {
     if (!("fake" in model)) throw new Error("本物のモデルは、サインインが要るので道具では流さない（README の「道具の無い環境」）")
-    const env = { ...baseEnv(place), ...gateway(model.fake) }
+    const env = { ...appEnv(baseEnv(place)), ...gateway(model.fake) }
+    for (const k of HOMES) mkdirSync(env[k] as string, { recursive: true })
+    if (OS === "mac") makeKeychain(env)
     cpSync(join(place.repo, "clients/antigravity"), join(place.dir, "user/.gemini/config/plugins/matomezu"), { recursive: true })
     allow(place)
-    return { cmd: () => [desktop(), "--no-sandbox", "--disable-gpu"], env, own: [...HOMES, "MATOMEZU_HOME"] }
+    return { cmd: () => [desktop(), ...(OS === "linux" ? ["--no-sandbox", "--disable-gpu"] : [])], env, own: [...APP_HOMES, "MATOMEZU_HOME"] }
   },
 }

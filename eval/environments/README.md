@@ -39,7 +39,7 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # コミット
 
 - 要る物: Linux（WSL）、Go と bun、Claude Code・Codex・Grok Build・Muse Code の端末版と tmux、OpenCode の端末版（既定の置き場は `~/.opencode/bin/opencode`）と tmux、またはデスクトップ版の配布物（公式の配布元から取り、空のフォルダに広げる。AppImage は `--appimage-extract`、deb は `dpkg-deb -x`）
 - 試しの常駐の実行ファイルは、コミットが変わると自動で作り直す
-- デスクトップ版は、広げたフォルダを `EVAL_OPENCODE_DESKTOP`・`EVAL_CLAUDE_DESKTOP`・`EVAL_CODEX_DESKTOP`・`EVAL_ANTIGRAVITY_DESKTOP` で渡す（Codex だけは、渡さなければ `/usr/lib/chatgpt` の物を使う）。端末版の実行ファイルは `EVAL_AGY`・`EVAL_CLAUDE`・`EVAL_CODEX`・`EVAL_GROK`・`EVAL_MUSE`・`EVAL_OPENCODE` で変えられる
+- デスクトップ版は、広げたフォルダを `EVAL_OPENCODE_DESKTOP`・`EVAL_CLAUDE_DESKTOP`・`EVAL_CODEX_DESKTOP`・`EVAL_ANTIGRAVITY_DESKTOP` で渡す（Codex だけは、渡さなければ `/usr/lib/chatgpt` の物を使う）。端末版の実行ファイルは `EVAL_ANTIGRAVITY`・`EVAL_CLAUDE`・`EVAL_CODEX`・`EVAL_GROK`・`EVAL_MUSE`・`EVAL_OPENCODE` で変えられる
 - 道具が「▶ 人がする事」を出したら、その操作をする。受け入れ・退室・送信・判定は道具がする。人の操作は 20 分まで待つ
 - 2 では、返事に出る合言葉を窓に打ち返す。字が崩れずに出ているかは人が見る
 - 終わると結果の表が出る。`docs/manual-checks.md` に日付を付けて写す。記録は `~/.local/state/matomezu-env/runs/<回>/` に残る（`model.jsonl` が偽のモデルに届いた要求）

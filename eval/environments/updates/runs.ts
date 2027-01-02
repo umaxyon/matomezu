@@ -36,6 +36,7 @@ const EXES = [
   ["codex", "package/vendor/x86_64-pc-windows-msvc/bin/codex.exe", "package/vendor/aarch64-apple-darwin/bin/codex"],
   ["opencode", "opencode.exe", "opencode"],
   ["grok", "grok.exe", "grok"],
+  ["antigravity", "antigravity.exe", "antigravity"],
   ["muse", "muse.exe", "muse"],
 ] as const
 // GitHub で流すデスクトップ版。アプリのほかに端末版も要る物は cli
@@ -45,6 +46,8 @@ const APPS = [
   ["claude", "windows", "cli"],
   ["claude", "mac", "cli"],
   ["codex", "mac"],
+  ["antigravity", "windows"],
+  ["antigravity", "mac"],
 ] as const
 export interface OnGithub {
   id: string
