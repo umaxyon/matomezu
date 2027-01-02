@@ -85,6 +85,11 @@ func (antigravitySidecarCmd) Run() error {
 	if root := agyDevRoot(wd, selfExecutable()); root != "" {
 		useDev(root)
 	}
+	return agySidecarWatch(host).Run()
+}
+
+// agySidecarWatch は、デスクトップ版のハブが立てたサイドカーの環境から、会話を見張るコマンドを作る
+func agySidecarWatch(host string) *watchCmd {
 	w := &watchCmd{
 		Host:      host,
 		MaxNotice: agyprogram.MaxNotice,
@@ -134,8 +139,10 @@ func (antigravitySidecarCmd) Run() error {
 		w.OnSessions = watcher.SetSessions
 		if agyhub.IsLoopbackAddress(hubEnv.Address) {
 			userHome, _ := os.UserHomeDir()
+			client := agyhub.Client{Address: hubEnv.Address, Token: hubEnv.Token, HubVersion: hubEnv.Version}
+			w.Opened = &openedLook{sessions: client.Opened, waits: agyhub.OpenedWaits}
 			refresher := newAgyRefreshRunner(
-				agyhub.Client{Address: hubEnv.Address, Token: hubEnv.Token, HubVersion: hubEnv.Version},
+				client,
 				func(session string) string { return agyprogram.ReadDesktopModel(os.Getenv, userHome, session) },
 				homeDir,
 			)
@@ -153,7 +160,7 @@ func (antigravitySidecarCmd) Run() error {
 			watcher.Run(ctx)
 		}
 	}
-	return w.Run()
+	return w
 }
 
 // agyRefresher は、デスクトップ版のサイドカーが受けた会話のクリアとコンパクトを、ハブに頼む

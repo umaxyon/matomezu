@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/engine"
@@ -140,5 +141,38 @@ func TestOpenedKeepsReachableTarget(t *testing.T) {
 	opened(t, s.URL, "400", true, "S1")
 	if n := noteOf(hub, id); !line.reaches(n) || n.Host != old || n.WakeHost != old {
 		t.Fatalf("lost original line: %+v", n)
+	}
+}
+
+// 参加中の会話を二つ持つプログラムを開き直す。閉じていた間の文と、開き直したあとに送った文がそれぞれの会話に届く
+func TestOpenedTwoConversations(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	from := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	joinedIn(t, s.URL, "LC", "200", "SC", "つばめ")
+	noticeOf(t, s.URL, from)
+	old := hub.OpenWakesWith("200", "", "", WakeLimits{})
+	wakes(hub, old)
+	hub.CloseWakes(old)
+	sendMessage(t, s.URL, from, "すずめ", "木の実")
+	line := hub.OpenWakesWith("300", "", "", WakeLimits{})
+	defer hub.CloseWakes(line)
+	opened(t, s.URL, "300", false, "SB", "SC", "unjoined")
+	sendMessage(t, s.URL, from, "つばめ", "青い空")
+	want := map[string]string{"SB": "木の実", "SC": "青い空"}
+	for {
+		it, ok := hub.nextWake(line, time.Now())
+		if !ok {
+			break
+		}
+		if word := want[it.Session]; word == "" || !strings.Contains(it.Text, word) {
+			t.Fatalf("unexpected wake: %+v", it)
+		}
+		delete(want, it.Session)
+		hub.AckWake(line.id, it.ID, aiwire.WakeDelivered, time.Now())
+	}
+	if len(want) != 0 {
+		t.Fatalf("missing wakes: %v", want)
 	}
 }

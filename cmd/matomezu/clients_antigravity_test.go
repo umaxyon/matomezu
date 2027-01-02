@@ -104,6 +104,47 @@ func TestAntigravitySidecarWatches(t *testing.T) {
 	}
 }
 
+// サイドカーがつながるたびに、同じハブが受け持つ会話だけを調べ直して常駐に伝える
+func TestAntigravitySidecarOpened(t *testing.T) {
+	t.Setenv(home.EnvHome, t.TempDir())
+	ids := make(chan string, 2)
+	ids <- "A"
+	ids <- "B"
+	close(ids)
+	hub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(map[string]any{"conversations": []any{map[string]string{"id": <-ids}}})
+	}))
+	defer hub.Close()
+	t.Setenv("ANTIGRAVITY_LS_ADDRESS", strings.TrimPrefix(hub.URL, "http://"))
+	t.Setenv("ANTIGRAVITY_CSRF_TOKEN", "key")
+	watch := agySidecarWatch("56864")
+	if watch.Opened == nil || len(watch.Opened.waits) < 2 || !slices.Contains(watch.Refresh, aiwire.RefreshClear) {
+		t.Fatal("missing opened retries or clear")
+	}
+	watch.Opened.waits = []time.Duration{0}
+	var reports []aiwire.Opened
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var report aiwire.Opened
+		if r.URL.Path != "/"+aiwire.OpenedPath || json.NewDecoder(r.Body).Decode(&report) != nil {
+			t.Error("unexpected report")
+		}
+		reports = append(reports, report)
+	}))
+	defer srv.Close()
+	for range 2 {
+		watch.tellOpened(t.Context(), &home.Server{URL: srv.URL + "/"})
+	}
+	if len(reports) != 2 {
+		t.Fatalf("reports = %v", reports)
+	}
+	for i, session := range []string{"A", "B"} {
+		r := reports[i]
+		if r.Host != "56864" || r.EndWithHost || !slices.Equal(r.Sessions, []string{session}) {
+			t.Fatalf("report = %+v", r)
+		}
+	}
+}
+
 // サイドカーが検出した許可待ちの始まり・終わりを POST /api/ai/context-use に送る
 func TestPostAgyPermission(t *testing.T) {
 	var bodies []map[string]any
