@@ -912,4 +912,11 @@ test("参加前に使う open のスキルは、各プラグインで同じ依�
       expect(body).toContain("Never show or retrieve a screen URL")
     } else expect(body.trim()).toBe(expected)
   }
+  // Muse Code は Codex と同じ形で、サンドボックスの外での 1 回の実行を頼む
+  const skill = (client: string) =>
+    readFileSync(join(import.meta.dir, "../../../clients", client, "skills/matomezu-open/SKILL.md"), "utf8").replaceAll(
+      "\r\n",
+      "\n",
+    )
+  expect(skill("muse")).toBe(skill("codex").replace("$matomezu-open", "matomezu-open"))
 })
