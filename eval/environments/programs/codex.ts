@@ -140,6 +140,18 @@ async function answerMac(s: Screen) {
   await s.clickUntil([[636, 403]], 512, 690, "light")
 }
 
+// Windows の初めの質問。窓は、道具が寄せたあとに画面（1920×1080）の中央に出し直される。答える順は Mac と同じ
+async function answerWindows(s: Screen) {
+  await s.until(931, 878, "dark", 120_000)
+  await s.settled()
+  await s.clickUntil([[574, 494]], 850, 825, "dark")
+  await s.clickUntil([[960, 825]], 960, 878, "dark")
+  await s.clickUntil([[960, 825]], 880, 551, "dark")
+  await s.clickUntil([[1084, 551]], 960, 878, "light")
+  await s.settled()
+  await s.arrange?.("ChatGPT", desktop())
+}
+
 export const codexDesktop: EnvProgram = {
   title: `${WHERE} の Codex デスクトップ版（ChatGPT のアプリ）`,
   plugin: "リポジトリの clients/codex の写しをマーケットプレイスとして足し、フックを承認した（アプリの画面からの導入と承認は確かめていない）",
@@ -157,7 +169,8 @@ export const codexDesktop: EnvProgram = {
         await s.settled()
         return
       }
-      if (!again) {
+      if (!again && OS === "windows") await answerWindows(s)
+      else if (!again) {
         // 仕事の種類の 1 つ → 「続ける」。外につながらない回の画面で、つながる回とは配置も言葉も違う
         await s.until(538, 670, "dark", 120_000)
         await s.settled()
