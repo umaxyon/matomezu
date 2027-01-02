@@ -49,6 +49,7 @@ const APPS = [
   ["opencode", "mac"],
   ["claude", "windows", "cli"],
   ["claude", "mac", "cli"],
+  ["codex", "windows"],
   ["codex", "mac"],
   ["antigravity", "windows"],
   ["antigravity", "mac"],

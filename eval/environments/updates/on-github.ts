@@ -78,7 +78,7 @@ async function takeApp(ai: string, url: string, dir: string): Promise<string | u
   const kind = /\.(\w+)$/.exec(new URL(url).pathname)?.[1] ?? ""
   const install = kind === "exe" ? SILENT[ai] : undefined
   if (kind === "exe" && !install) throw new Error(`${ai} のインストーラを、画面を出さずに動かす引数が分からない`)
-  if (!["exe", "nupkg", "zip", "dmg"].includes(kind)) throw new Error(`広げ方の分からない配布物: ${url}`)
+  if (!["exe", "msix", "nupkg", "zip", "dmg"].includes(kind)) throw new Error(`広げ方の分からない配布物: ${url}`)
   mkdirSync(dir, { recursive: true })
   const file = `${dir}.${kind}`
   await download(url, file)

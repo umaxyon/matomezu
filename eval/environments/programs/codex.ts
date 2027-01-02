@@ -1,4 +1,4 @@
-// Codex の端末版（matomezu run の中）とデスクトップ版（ChatGPT のアプリ。WSL と Mac）。サインインの代わりに、設定の model_providers で偽のモデルにつなぐ
+// Codex の端末版（matomezu run の中）とデスクトップ版（ChatGPT のアプリ。WSL と Windows と Mac）。サインインの代わりに、設定の model_providers で偽のモデルにつなぐ
 import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { entrance, OS, WHERE } from "../tool/place"
@@ -26,14 +26,14 @@ export const codexTerminal = inTerminal({
     entrance(place.bin, "codex", realpathSync(program()))
     // npm の Codex は node で動く。Windows と Mac は、node の要らない実行ファイルを渡す
     if (process.platform === "linux") symlinkSync(Bun.spawnSync(["node", "-p", "process.execPath"]).stdout.toString().trim(), join(place.bin, "node"))
-    return configure(place, url, run)
+    return configure(place, url, process.platform === "win32" ? program() : join(place.bin, "codex"), run)
   },
 })
 
 const HOME = "codex" // 試しの場所の中の CODEX_HOME
 
 // 偽のモデルと matomezu のプラグインを、試しの CODEX_HOME に入れる
-function configure(place: Place, url: string, run: (cmd: string[], env: Record<string, string>) => void): Record<string, string> {
+function configure(place: Place, url: string, exe: string, run: (cmd: string[], env: Record<string, string>) => void): Record<string, string> {
   const home = join(place.dir, HOME)
   mkdirSync(home, { recursive: true })
   writeFileSync(
@@ -56,16 +56,17 @@ default_tools_approval_mode = "approve"
   const plugin = join(place.dir, "plugin")
   cpSync(join(place.repo, "clients/codex"), plugin, { recursive: true })
   const env = { CODEX_HOME: home }
-  const exe = process.platform === "win32" ? program() : join(place.bin, "codex")
   run([exe, "plugin", "marketplace", "add", plugin], env)
   run([exe, "plugin", "add", "matomezu@matomezu"], env)
   return env
 }
 
-const desktop = () => unpacked("EVAL_CODEX_DESKTOP", ["usr/lib/chatgpt/ChatGPT", "ChatGPT", "ChatGPT.app/Contents/MacOS/ChatGPT"], "/usr/lib/chatgpt")
+const desktop = () => unpacked("EVAL_CODEX_DESKTOP", ["usr/lib/chatgpt/ChatGPT", "ChatGPT", "app/ChatGPT.exe", "ChatGPT.app/Contents/MacOS/ChatGPT"], "/usr/lib/chatgpt")
+// アプリの中の codex。Mac の物は、自分の隣を探すシェルの文
+const inside = () => join(dirname(desktop()), { linux: "resources/codex", windows: "resources/codex.exe", mac: "../Resources/codex-cli/bin/codex" }[OS])
 
 // アプリの画面の側の置き場
-const DATA = OS === "mac" ? "user/Library/Application Support/Codex" : "user/.config/Codex"
+const DATA = { linux: "user/.config/Codex", windows: "user/AppData/Roaming/Codex", mac: "user/Library/Application Support/Codex" }[OS]
 const plist = (key: string) =>
   Bun.spawnSync(["/usr/bin/plutil", "-extract", key, "raw", join(dirname(desktop()), "../Info.plist")]).stdout.toString().trim() || "不明"
 
@@ -76,7 +77,7 @@ interface Hook {
 }
 // 端末版の「Trust all」と同じ承認を、アプリの Codex の app-server に頼んで設定に書く。承認するのは、試しの場所に写した matomezu のフックだけ
 async function trustHooks(place: Place, env: Record<string, string>): Promise<void> {
-  const p = Bun.spawn([join(place.bin, "codex"), "app-server"], { cwd: place.work, env, stdin: "pipe", stdout: "pipe", stderr: "ignore" })
+  const p = Bun.spawn([OS === "windows" ? inside() : join(place.bin, "codex"), "app-server"], { cwd: place.work, env, stdin: "pipe", stdout: "pipe", stderr: "ignore" })
   const lines = p.stdout.pipeThrough(new TextDecoderStream()).getReader()
   let rest = ""
   let id = 0
@@ -146,7 +147,7 @@ export const codexDesktop: EnvProgram = {
   humanReopen: "アプリの窓を閉じる。道具がもう一度開いたら、前の会話を開く",
   limits: { unsupported: ["clear"] },
   window: {
-    on: ["linux", "mac"],
+    on: ["linux", "windows", "mac"],
     title: "ChatGPT",
     exe: desktop,
     opened: async (s, _, again) => {
@@ -176,29 +177,30 @@ export const codexDesktop: EnvProgram = {
       await (again ? s.click(760, 731) : s.click(700, 366))
     },
     closing: async s => {
-      if (OS !== "mac") await s.click(1264, 18)
+      if (OS === "linux") await s.click(1264, 18)
     },
     compact: ["/compact"],
   },
   version: () => {
     if (OS === "mac") return plist("CFBundleShortVersionString")
+    // 配布物の目録の、パッケージの版
+    if (OS === "windows") return /<Identity [^>]*Version="([^"]+)"/.exec(readFileSync(join(dirname(desktop()), "../AppxManifest.xml"), "utf8"))?.[1] ?? "不明"
     const file = join(dirname(desktop()), "resources/linux-package-metadata.json")
     return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")).version ?? "不明") : "不明"
   },
   started: async place => existsSync(join(place.dir, DATA)),
   prepare: async (place, model): Promise<Launch> => {
     const url = fakeUrl(model)
-    // Mac の codex は、自分の隣を探すシェルの文なので、リンクにしない
-    if (OS === "mac") entrance(place.bin, "codex", join(dirname(desktop()), "../Resources/codex-cli/bin/codex"))
-    else symlinkSync(join(dirname(desktop()), "resources/codex"), join(place.bin, "codex"))
+    if (OS === "linux") symlinkSync(inside(), join(place.bin, "codex"))
+    else entrance(place.bin, "codex", inside())
     const env = appEnv(baseEnv(place))
     for (const k of HOMES) mkdirSync(env[k] as string, { recursive: true })
-    const own = configure(place, url, (cmd, more) => {
+    const own = configure(place, url, OS === "windows" ? inside() : join(place.bin, "codex"), (cmd, more) => {
       const r = Bun.spawnSync(cmd, { cwd: place.work, env: { ...env, ...closed(), ...more }, stdin: "ignore", stdout: "pipe", stderr: "pipe" })
       if (r.exitCode !== 0) throw new Error(`${cmd.join(" ")}: ${(r.stderr.toString() || r.stdout.toString()).trim()}`)
     })
     await trustHooks(place, { ...env, ...own })
-    if (OS === "mac") return { cmd: () => [desktop()], env: { ...env, ...own }, own: [...APP_HOMES, "MATOMEZU_HOME", "CODEX_HOME"] }
+    if (OS !== "linux") return { cmd: () => [desktop()], env: { ...env, ...own }, own: [...APP_HOMES, "MATOMEZU_HOME", "CODEX_HOME"] }
     return { cmd: () => [desktop(), "--no-sandbox", "--disable-gpu"], env: { ...env, ...own }, own: ["HOME", "MATOMEZU_HOME", "CODEX_HOME"] }
   },
 }

@@ -3,13 +3,13 @@ name: agy-trial
 
 on:
   push:
-    branches: [feat/M-1128-antigravity-checks]
+    branches: [feat/M-1128-antigravity-checks, feat/M-1128-codex-windows]
 
 permissions:
   contents: read
 
 concurrency:
-  group: agy-trial
+  group: agy-trial-${{ github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -37,10 +37,11 @@ jobs:
           cat > list.ts <<'EOF'
           import { ON_GITHUB } from "./eval/environments/updates/runs"
           import { TARGETS } from "./eval/environments/updates/targets"
-          const only = (await Bun.file(".github/agy-trial.txt").text()).split("\n").filter(Boolean)
+          const only = process.env.GITHUB_REF_NAME?.endsWith("codex-windows") ? ["codex-desktop-windows"] : (await Bun.file(".github/agy-trial.txt").text()).split("\n").filter(Boolean)
           const list = await Promise.all(ON_GITHUB.filter(t => only.includes(t.id)).map(async t => {
             const r = await TARGETS.find(x => x.id === t.id)!.release()
-            return { id: t.id, os: t.os, version: r.version, url: r.url }
+            const msix = "https://persistent.oaistatic.com/codex-app-prod/ChatGPT-x64.msix"
+            return { id: t.id, os: t.os, version: r.version.split(".").slice(0, 3).join("."), url: r.url ?? msix }
           }))
           console.error(list)
           console.log(`list=${JSON.stringify(list)}`)
@@ -96,7 +97,8 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           mkdir -p out/all
-          find ../s/app ../s/ai -maxdepth 5 > out/all/tree.txt 2>/dev/null || true
+          find ../s/runs/*/user ../s/runs/*/codex -maxdepth 5 > out/all/user.txt 2>/dev/null || true
+          find ../s/app ../s/ai -maxdepth 3 > out/all/tree.txt 2>/dev/null || true
           cp ../s/runs/*/*.png ../s/runs/*/*.txt ../s/runs/*/*.log ../s/runs/*/model.jsonl ../s/runs/*/result.md out/all/ || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
