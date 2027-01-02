@@ -42,6 +42,8 @@ export function handsIn(screen: Screen, w: Window): Hands {
       again = true
     },
     permit: async place => {
+      // 印は、問いが窓に出るより先に付く
+      await Bun.sleep(3_000)
       await screen.settled()
       screen.save(join(place.dir, "window-permit.png"))
       await (w.permit ? w.permit(screen) : screen.key("enter"))
