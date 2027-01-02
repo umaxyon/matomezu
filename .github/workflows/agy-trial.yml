@@ -40,8 +40,7 @@ jobs:
           const only = process.env.GITHUB_REF_NAME?.endsWith("codex-windows") ? ["codex-desktop-windows"] : (await Bun.file(".github/agy-trial.txt").text()).split("\n").filter(Boolean)
           const list = await Promise.all(ON_GITHUB.filter(t => only.includes(t.id)).map(async t => {
             const r = await TARGETS.find(x => x.id === t.id)!.release()
-            const msix = "https://persistent.oaistatic.com/codex-app-prod/ChatGPT-x64.msix"
-            return { id: t.id, os: t.os, version: r.version.split(".").slice(0, 3).join("."), url: r.url ?? msix }
+            return { id: t.id, os: t.os, version: r.version, url: r.url }
           }))
           console.error(list)
           console.log(`list=${JSON.stringify(list)}`)

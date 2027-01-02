@@ -1,5 +1,5 @@
 // Antigravity の端末版（matomezu run の中）とデスクトップ版。Google のサインインの代わりに、公式の企業向けの口（Enterprise Gateway）の環境変数で偽のモデルにつなぐ
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { closed } from "../tool/guard"
 import { makeKeychain } from "../tool/keychain"
@@ -67,8 +67,9 @@ interface Hub {
   csrfToken: string
 }
 // アプリのハブが、つなぐ所と鍵を書くファイル
+const daemon = (place: Place) => join(place.dir, "user/.gemini/antigravity/daemon")
 const hubOf = (place: Place): Hub | undefined => {
-  const dir = join(place.dir, "user/.gemini/antigravity/daemon")
+  const dir = daemon(place)
   const name = existsSync(dir) ? readdirSync(dir).find(f => /^hub_\d+\.json$/.test(f)) : undefined
   return name ? (JSON.parse(readFileSync(join(dir, name), "utf8")) as Hub) : undefined
 }
@@ -148,6 +149,11 @@ export const antigravityDesktop: EnvProgram = {
     writeFileSync(join(data(place), "app_storage.json"), JSON.stringify({ autoCheckForUpdates: "false", runInBackground: "false" }))
     cpSync(join(place.repo, "clients/antigravity"), join(place.dir, "user/.gemini/config/plugins/matomezu"), { recursive: true })
     allow(place)
-    return { cmd: () => [desktop(), ...(OS === "linux" ? ["--no-sandbox", "--disable-gpu"] : [])], env, own: [...APP_HOMES, "MATOMEZU_HOME"] }
+    const cmd = () => {
+      // Windows では、アプリを終えてもハブのファイルが残る。開き直したあとに、前のハブへ送らないように消す
+      rmSync(daemon(place), { recursive: true, force: true })
+      return [desktop(), ...(OS === "linux" ? ["--no-sandbox", "--disable-gpu"] : [])]
+    }
+    return { cmd, env, own: [...APP_HOMES, "MATOMEZU_HOME"] }
   },
 }
