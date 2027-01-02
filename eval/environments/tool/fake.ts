@@ -12,6 +12,7 @@ export interface Ask {
   session: string
   messages: Message[]
   tools: string[]
+  boxed?: boolean // run_command が、頼まなければ閉じ込めの中で動く（Antigravity。Windows には無い）
 }
 export type Reply = { say: string } | { call: { id: string; name: string; args: string } }
 
@@ -142,7 +143,7 @@ text(JSON.stringify(await run()))`
       return { call: { id, name: EXEC, args } }
     }
     if (ask.tools.includes("run_command"))
-      return { call: { id, name: "run_command", args: JSON.stringify({ CommandLine: command, toolSummary: why, WaitMsBeforeAsync: 10_000, BypassSandbox: true }) } }
+      return { call: { id, name: "run_command", args: JSON.stringify({ CommandLine: command, toolSummary: why, WaitMsBeforeAsync: 10_000, ...(ask.boxed ? { BypassSandbox: true } : {}) }) } }
     // ツールの名前だけのことも、namespace の中に並ぶこともある
     const named = (name: string) => ask.tools.find(t => t === name || t.endsWith(`${NAMESPACE}${name}`))
     const exec = named("exec_command")
@@ -195,6 +196,10 @@ const agyParts = (m: Message): Message[] => {
   return said ? [{ role: "user", content: said[2] }, { role: "user", content: said[1] }] : [m]
 }
 
+interface ChatTool {
+  function: { name: string; parameters?: { properties?: Record<string, unknown> } }
+}
+
 const completions: Wire = {
   read: (body, headers) => {
     const session = headers.get("x-session-id") ?? headers.get("x-grok-session-id")
@@ -203,7 +208,8 @@ const completions: Wire = {
     return {
       session: session ?? agy ?? "",
       messages: agy ? all.flatMap(agyParts) : all,
-      tools: (body.tools ?? []).map((t: { function: { name: string } }) => t.function.name),
+      tools: (body.tools ?? []).map((t: ChatTool) => t.function.name),
+      boxed: (body.tools ?? []).some((t: ChatTool) => t.function.parameters?.properties?.BypassSandbox),
     }
   },
   write: sse,

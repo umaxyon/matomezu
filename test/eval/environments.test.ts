@@ -340,12 +340,15 @@ test("Grok Build の要約の頼みは、system の文で見分ける", () => {
 })
 
 test("Antigravity の形: 会話の id を system から、打った文を印の中から読み、MCP のツールを名前を渡して呼ぶ", () => {
-  const ask = (content: string) =>
+  const ask = (content: string, properties = {}) =>
     asked(
       "/chat/completions",
       {},
       {
-        tools: ["run_command", "send_message", "call_mcp_tool"].map(name => ({ type: "function", function: { name } })),
+        tools: ["run_command", "send_message", "call_mcp_tool"].map(name => ({
+          type: "function",
+          function: { name, parameters: { properties } },
+        })),
         messages: [
           {
             role: "system",
@@ -369,8 +372,11 @@ test("Antigravity の形: 会話の id を system から、打った文を印の
     ToolName: "send_message",
     Arguments: { to: "tester" },
   })
-  const permit = JSON.parse(ask(order("permit", "yy")).data[0].choices[0].delta.tool_calls[0].function.arguments)
-  expect(permit).toMatchObject({ BypassSandbox: true }) // 閉じ込めの中では、聞かずに動く
+  // 閉じ込めの中では、聞かずに動く。閉じ込めの無い Windows では、この項目を断る
+  const permit = (properties: object) =>
+    JSON.parse(ask(order("permit", "yy"), properties).data[0].choices[0].delta.tool_calls[0].function.arguments)
+  expect(permit({ BypassSandbox: {} })).toMatchObject({ BypassSandbox: true })
+  expect(permit({})).not.toHaveProperty("BypassSandbox")
   // 後ろに付いた文が混ざらず、決まり文だけで起こされたと分かる
   const wake = ask("matomezu: You have a notice. Call any matomezu tool to read it.")
   expect(JSON.parse(wake.data[0].choices[0].delta.tool_calls[0].function.arguments)).toMatchObject({
