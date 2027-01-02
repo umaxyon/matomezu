@@ -41,6 +41,7 @@ Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks
 - Mark the places that take the id of an enum value with `enumRef(<enum id>)`: matomezu then shows AIs the values they can give, and refuses an action's arg that is not one of them. A value that is gone later (its plugin was removed) stays in the data: the plugin that declares the enum decides how to treat it. Do not mark a place where only some of the values may be given, depending on another value: show them with the action's `describeArgs`, and check them in the action.
 - When the shape of a marked place (`idRef` or `enumRef`) depends on another arg or on what the action is done on, return that shape from the action's `argsShapeFor` (every shape it can be, when the args do not tell). Without it, matomezu does not find the marks.
 - An action's `run` gives the same result for the same input: take the time from `ctx.now`, the date from `ctx.today` and new ids from `ctx.newId()`, never from the clock (`Date.now()`, `new Date()` with no argument), `Math.random` or `crypto`. A follow step does the same with its own `ctx`. A permission step uses no time, no random number and nothing outside what it is given.
+- A system folder of yours goes after matomezu's own in the library home, in the order of the ids. To put it elsewhere, write `order` (a number; the smaller comes first; the same numbers go in the order of the ids). matomezu adds the missing folder and keeps the order: do not write an action that adds or sorts system folders.
 
 ## The project
 

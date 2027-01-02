@@ -89,7 +89,7 @@ export const ENTRY_RESTORE = kit.defineAction({
     const ref = trashRefOf(library.folders, args.entry)
     if (!ref) return { declined: `entry: ${idInText(args.entry)} is not directly in the trash` }
     const into = restoreTargetOf(library.folders, ref.from)
-    const back = restoredEntry(library, args.entry, into)
+    const back = restoredEntry(library, args.entry, into, naming.catalog.systemFolders)
     if (isMoveRefusal(back)) return moveDeclined(back, args.entry, into)
     const next =
       args.onConflict === "number"

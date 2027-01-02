@@ -349,6 +349,9 @@ var migrations = []string{
 		results TEXT NOT NULL,
 		PRIMARY KEY (user, key)
 	);`,
+	// 書庫ホームのシステムフォルダが、印の順でなく、定義の order の順に並ぶ。並べ直すのは core の読む関数（web/src/core/library-settle.ts）で、ここでは何も変えない。
+	// 番号を上げるのは、印の順でない書庫のアクションを全部断る前の版に、このデータを開かせないため
+	`SELECT 1;`,
 }
 
 // goMigrations は、SQL だけでは書けない移し替え（JSON の中をたどる物）。鍵は migrations の番号（0 から）で、その SQL を行ったあと、同じトランザクションの中で行う

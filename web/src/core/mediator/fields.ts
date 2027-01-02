@@ -226,7 +226,7 @@ const DEF_FIELDS = {
     shownToVisitors: p,
     title: p,
   },
-  systemFolders: { id: p, title: p, aiDescription: p },
+  systemFolders: { id: p, title: p, order: p, aiDescription: p },
   backyards: { id: p, requiresValue: p, aiShown: p, othersMakeBooks: m, shownToVisitors: p },
   mails: { aiBrief: p, aiDescription: p, id: p, props: p, title: p },
   subjects: {

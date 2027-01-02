@@ -35,7 +35,7 @@ const RESTORE = defineAction({
   permissionScope: "unknown",
   args: z.strictObject({ entry: z.string() }),
   run: (library, args) => {
-    const next = restoredEntry(library, args.entry, HOME_ID)
+    const next = restoredEntry(library, args.entry, HOME_ID, CORE_CATALOG.systemFolders)
     return isMoveRefusal(next) ? { declined: `cannot restore: ${next}` } : { next, result: {} }
   },
 })

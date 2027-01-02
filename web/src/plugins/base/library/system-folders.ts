@@ -26,6 +26,7 @@ declare module "../../../core/catalog" {
 export const DOCUMENTS = kit.defineSystemFolder({
   id: "documents",
   title: "Documents",
+  order: 40,
   aiDescription: "Always at the top of the library home.",
 })
 
@@ -36,6 +37,7 @@ export const MY_WORKDESK = "my-workdesk"
 export const WORKROOMS = kit.defineSystemFolder({
   id: "workrooms",
   title: "Workrooms",
+  order: 10,
   holdsNothing: true,
   aiDescription: `Read your workdesk with read_folder, folder "${MY_WORKDESK}", and add pages to your worker book with ${kit.name("worker-page-add")}.`,
 })
