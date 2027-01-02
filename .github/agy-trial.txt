@@ -1,4 +1,2 @@
 antigravity-terminal-windows
-antigravity-terminal-mac
 antigravity-desktop-windows
-antigravity-desktop-mac
