@@ -892,7 +892,7 @@ test("参加前に使う open のスキルは、各プラグインで同じ依�
   expect(openSkill.content).toContain("@matomezu-open")
   expect(openSkill.content).toContain("only `matomezu open`")
   expect(openSkill.content).toContain("Never show or retrieve a screen URL")
-  for (const client of ["claude-code", "codex", "grok", "grok/desktop/plugin", "antigravity"]) {
+  for (const client of ["claude-code", "codex", "grok", "grok/desktop/plugin", "antigravity", "muse"]) {
     const name = client === "claude-code" ? "open" : openSkill.id
     const file = join(import.meta.dir, "../../../clients", client, "skills", name, "SKILL.md")
     const [header, body = ""] = readFileSync(file, "utf8").replaceAll("\r\n", "\n").split("\n---\n")
@@ -900,7 +900,7 @@ test("参加前に使う open のスキルは、各プラグインで同じ依�
     const invocation =
       client === "claude-code" ? "/matomezu:open" : client === "codex" ? "$matomezu-open" : "matomezu-open"
     const expected = openSkill.content.replace("@matomezu-open", invocation)
-    if (client === "codex" || client === "antigravity") {
+    if (client === "codex" || client === "antigravity" || client === "muse") {
       if (client === "antigravity") {
         expect(body).toContain("On Windows and macOS when sandboxed")
         expect(body).toContain("one-time run")
