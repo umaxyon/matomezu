@@ -82,7 +82,7 @@ export const LINKED = [
   "eval/environments/tool",
 ]
 
-export const isVersion = (v: unknown): v is string => typeof v === "string" && /^v?\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/.test(v)
+export const isVersion = (v: unknown): v is string => typeof v === "string" && /^v?\d+\.\d+\.\d+(\.\d+)?(-[0-9A-Za-z.]+)?$/.test(v)
 
 const areSteps = (v: unknown): v is Step[] => Array.isArray(v) && v.every(s => typeof s === "string" && Object.hasOwn(STEPS, s))
 

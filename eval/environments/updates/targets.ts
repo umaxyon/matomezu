@@ -146,7 +146,14 @@ export function codexStoreVersion(skus: StoreSku[]): string {
 }
 const codexWindows = async (): Promise<Release> => {
   const url = "https://displaycatalog.mp.microsoft.com/v7.0/products/9PLM9XGG6VKS?market=JP&languages=ja-jp"
-  return { version: codexStoreVersion((await json(url)).Product.DisplaySkuAvailabilities) }
+  const version = codexStoreVersion((await json(url)).Product.DisplaySkuAvailabilities)
+  // OpenAI が直に配る同じパッケージ。版は応答のヘッダーにある。Store と違う間は、別の版を流さないように url を答えない
+  const msix = `${CODEX_APP}/ChatGPT-x64.msix`
+  const direct = await fetch(msix, { method: "HEAD", signal: AbortSignal.timeout(30_000) }).then(
+    a => (a.ok ? a.headers.get("x-ms-meta-package_version") : null),
+    () => null,
+  )
+  return direct === version ? { version, url: msix } : { version }
 }
 
 // ---- 名前 ----
@@ -403,7 +410,7 @@ export const TARGETS: Target[] = [
   { id: "codex-terminal-linux-alpha", ai: "Codex", ui: "terminal", os: "linux", ahead: true, release: codex("linux-x64", "alpha"), open: tgz("*/bin/codex"), depends: CODEX_TERMINAL },
   { id: "codex-desktop-linux", ai: "Codex", ui: "desktop", os: "linux", release: apt(`${CODEX_APP}/linux/deb`, "chatgpt"), open: deb("*/app.asar", "*/codex"), depends: CODEX },
   { id: "codex-desktop-mac", ai: "Codex", ui: "desktop", os: "mac", release: codexMac, open: seven("app.asar", "codex"), depends: CODEX },
-  { id: "codex-desktop-windows", ai: "Codex", ui: "desktop", os: "windows", release: codexWindows, why: "配布が Microsoft Store だけ", depends: [] },
+  { id: "codex-desktop-windows", ai: "Codex", ui: "desktop", os: "windows", release: codexWindows, why: "中の名前は、Linux と Mac の配布物で見ている", depends: [] },
   ...(
     [
       ["linux", "opencode-linux-x64.tar.gz", tgz("opencode")],

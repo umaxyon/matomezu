@@ -47,8 +47,8 @@ test("新しい版・変わったつながり・結果の無い環境だけを�
 })
 
 test("版の形でない字は、流す物にも結果にも入れない", () => {
-  expect(["1.2.3", "v2.7.0", "1.5.5-R11585.1", "0.181.0-alpha.2"].every(isVersion)).toBe(true)
-  expect(["1.2", "1.2.3; ls", "1.2.3\n", "../1.2.3", "$(ls)", undefined].some(isVersion)).toBe(false)
+  expect(["1.2.3", "v2.7.0", "1.5.5-R11585.1", "0.181.0-alpha.2", "26.1218.20922.0"].every(isVersion)).toBe(true)
+  expect(["1.2", "1.2.3.4.5", "1.2.3; ls", "1.2.3\n", "../1.2.3", "$(ls)", undefined].some(isVersion)).toBe(false)
   expect(plan(report("1.2.3$(ls)"), {}, "a", true)).toEqual([])
 })
 

@@ -66,7 +66,7 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # コミット
 - Windows と Mac では、機械の画面にそのまま開く。アプリの画面の側の通信には、外へのつなぎを断つプロキシの環境変数が効かない。秘密の無い使い捨ての機械でだけ流す理由の 1 つ
 - 押す場所は、決まった大きさの窓の中の位置で書いてある（`programs/` の `window`）。アプリの画面の並びが変わると落ちるので、連携が壊れたと決める前に写しを見る
 - Claude は、公式のclaude.ai でない推論サーバーにつなぐ設定（3P）で偽のモデルにつなぐ。claude.ai のサインインで使う形は確かめていない
-- Codex は、フックの承認を画面でなくアプリの Codex の app-server に頼む。画面からの承認は確かめていない。matomezu がクリアに対応していないので、「クリアのあと」は「未対応」と出る
+- Codex は、フックの承認を画面でなくアプリの Codex の app-server に頼む。画面からの承認は確かめていない。matomezu がクリアに対応していないので、「クリアのあと」は「未対応」と出る。Windows は、OpenAI が直に配る MSIX を、入れずに広げて起動する（Microsoft Store から入れた形は確かめていない）。窓を閉じても裏に残るので、メニューの終了のキーで終わらせる
 
 ### AI が窓に打つとき
 
@@ -109,12 +109,12 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # コミット
 デスクトップ版を GitHub で流すときは、ほかに次をする:
 
 1. `window` に、押す場所を用意した OS（`on`）と、起動してから文を打てるまでの操作（`opened`）を書く。流しても確かめにならない段と、matomezu が未対応の段は `limits` に書く
-2. `updates/runs.ts` の `APPS` に並べる。インストーラ（exe）なら、`updates/on-github.ts` の `SILENT` に、画面を出さずに入れる引数を足す。zip・nupkg・dmg のほかの形なら、`takeApp` に広げ方を足す
+2. `updates/runs.ts` の `APPS` に並べる。インストーラ（exe）なら、`updates/on-github.ts` の `SILENT` に、画面を出さずに入れる引数を足す。zip・nupkg・msix・dmg のほかの形なら、`takeApp` に広げ方を足す
 3. 押す場所は、GitHub で流した不合格の回の写しを見て決める。Mac は、macOS の許可の問いが前に出て、打った字を取ることがある（`programs/codex.ts` の `answerMac`、`programs/antigravity.ts` の `opened`）
 
 今の道具のままでは通らない所:
 
-- Windows と Mac のデスクトップ版は、GitHub の使い捨ての機械でだけ流せる（利用者の画面に窓を出し、ふだんの窓にも打ててしまうため。手元では道具が断る）。押す場所を用意したのは、OpenCode・Claude・Antigravity の Windows・Mac と、Codex の Mac だけ
+- Windows と Mac のデスクトップ版は、GitHub の使い捨ての機械でだけ流せる（利用者の画面に窓を出し、ふだんの窓にも打ててしまうため。手元では道具が断る）。押す場所を用意したのは、OpenCode・Claude・Codex・Antigravity の Windows・Mac だけ
 - 偽のモデル（`tool/fake.ts`）は、OpenCode（chat/completions）・Claude Code（messages）・Codex（responses）・Grok Build（chat/completions）・Muse Code（responses）・Antigravity（chat/completions）の要求の形に頼る: 会話の id のヘッダ（Antigravity は system の文）・ツールの名前・要約と題名の依頼の見分け。ほかの製品では、ここも合わせる
 
 ## 新しい版の見回り
@@ -130,7 +130,7 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # コミット
 
 ### GitHub での通し
 
-`.github/workflows/ai-runs.yml` が、Claude Code・Codex・OpenCode・Grok Build・Muse Code・Antigravity の端末版と、デスクトップ版の一部（OpenCode・Claude・Antigravity の Windows・Mac と、Codex の Mac）を、GitHub の標準の Windows と Mac の機械で `--auto` で流す。見回りが終わるたびに `updates/runs.ts` の `plan` が、新しい版が出た・つながりに関わる所（`LINKED`）が変わった・結果が無い、のどれかの環境だけを選ぶ。GitHub の画面から手で始めたら、全部を流す。
+`.github/workflows/ai-runs.yml` が、Claude Code・Codex・OpenCode・Grok Build・Muse Code・Antigravity の端末版と、デスクトップ版の一部（OpenCode・Claude・Codex・Antigravity の Windows・Mac）を、GitHub の標準の Windows と Mac の機械で `--auto` で流す。見回りが終わるたびに `updates/runs.ts` の `plan` が、新しい版が出た・つながりに関わる所（`LINKED`）が変わった・結果が無い、のどれかの環境だけを選ぶ。GitHub の画面から手で始めたら、全部を流す。
 
 - 秘密もサインインも使わない。偽のモデルにつなぐ。配布物は、見回りと同じ公式の配布元（`updates/targets.ts` の `release`）から流すたびに取り、残さない。リポジトリは公開なので、残した物は誰でも見られる: 残すのは、合否（90 日）、段の表と画面の字、デスクトップ版の返事が出た所の窓の写し 1 枚（`window.png`）、不合格の回の試しの常駐とアプリの記録・窓の写しの全部（14 日。`updates/runs.ts` の `keeps`）、作った `matomezu` と前の合否の写し（次のジョブに渡すための 1 日）だけ
 - 不合格なら同じ回で 1 度だけ流し直し、2 度目の結果を残す。不合格でもワークフローは成功で終わる。失敗で終わるのは、道具が動かず結果が無いときと、起動した物を止めきれなかったときで、その環境は次の日にまた流れる
