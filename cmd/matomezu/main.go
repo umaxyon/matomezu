@@ -64,7 +64,7 @@ func main() {
 	}
 	parser := kong.Must(&cli{}, cliOptions()...)
 	args, call := partArgs(parser.Model, os.Args[1:])
-	ctx, err := parser.Parse(args)
+	ctx, err := parser.Parse(endRunFlags(args))
 	if err != nil && call.program != "" {
 		os.Exit(partFailed(call, os.Args[1:], err, stdinHook, os.Stdout, os.Stderr))
 	}

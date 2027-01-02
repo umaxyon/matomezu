@@ -53,8 +53,8 @@ type aiClient struct {
 	nodeHost bool
 	// desktop は、コマンドが PATH に無いときに使う、デスクトップアプリが置いた CLI（無ければ nil）
 	desktop *desktopCLI
-	// run は、matomezu run が疑似端末の中で起動するときの事情（matomezu run で起動しないなら nil）
-	run *ptyProgram
+	// run は、matomezu run での起動の仕方（matomezu run で起動しないなら nil）
+	run *aiRun
 	// reloadsItself は、開いている会話が次のターンのあとで、更新した部品を自分で読み直すか（update の文に書く）
 	reloadsItself bool
 	// asksHookTrust は、部品を入れたあとの初めの会話で、フックの承認を利用者に聞くか（画面の「AI を参加させる」が書き添える）
@@ -148,7 +148,7 @@ type desktopCLI struct {
 // aiClients は、部品を配る AI のプログラム（並びはプラグインを外す順と、全部を扱うときの順）
 var aiClients = []aiClient{
 	{
-		name: "claude-code", aliases: []string{"claude"}, typed: "claude", title: "Claude Code", remove: claudeprogram.Remove, desktop: claudeDesktop, reloadsItself: true,
+		name: "claude-code", aliases: []string{"claude"}, typed: "claude", title: "Claude Code", remove: claudeprogram.Remove, run: &aiRun{command: asTyped("claude")}, desktop: claudeDesktop, reloadsItself: true,
 		packageFolder: claudeprogram.PackageFolder, pluginRootEnvs: []string{claudeprogram.PluginRootEnv}, partManifest: filepath.Join(claudeprogram.ManifestDir, "plugin.json"),
 		plugin: func() aiPlugin {
 			return aiPlugin{
@@ -184,7 +184,7 @@ var aiClients = []aiClient{
 			}
 		},
 	},
-	{name: "opencode", typed: "opencode", title: "opencode", desktop: opencodeDesktop, remove: opencodeprogram.Remove, splitAnswer: true,
+	{name: "opencode", typed: "opencode", title: "opencode", desktop: opencodeDesktop, remove: opencodeprogram.Remove, run: &aiRun{command: asTyped("opencode")}, splitAnswer: true,
 		pluginRootEnvs: []string{opencodeprogram.PluginRootEnv}, partManifest: "package.json", tips: []string{opencodeprogram.TipPersonalInstructions},
 		parts: &configParts{installed: opencodeprogram.Installed, unopened: opencodeprogram.Unopened, files: opencodeprogram.Files, add: opencodeprogram.Add, remove: opencodeprogram.RemoveListed}},
 	{

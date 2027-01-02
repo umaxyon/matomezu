@@ -32,17 +32,19 @@ type museWatchCmd struct {
 type museDeliverCmd struct{}
 
 // museRun は、matomezu run muse の事情
-var museRun = &ptyProgram{
-	onlyOn:         "Windows",
-	check:          museprogram.CheckRun,
-	command:        museprogram.RunCommand,
-	watch:          museprogram.RunWatchArgs,
-	reopened:       func(host string) string { return museprogram.Resumed(processArgs(host)) },
-	clears:         museprogram.ClearCommands,
-	keeps:          museprogram.KeepCommands,
-	promptShown:    museprogram.PromptShown,
-	newline:        ptyrun.Newline(museprogram.RunNewline),
-	interruptIdles: true,
+var museRun = &aiRun{
+	onlyOn:  "Windows",
+	check:   museprogram.CheckRun,
+	command: museprogram.RunCommand,
+	pty: &ptyProgram{
+		watch:          museprogram.RunWatchArgs,
+		reopened:       func(host string) string { return museprogram.Resumed(processArgs(host)) },
+		clears:         museprogram.ClearCommands,
+		keeps:          museprogram.KeepCommands,
+		promptShown:    museprogram.PromptShown,
+		newline:        ptyrun.Newline(museprogram.RunNewline),
+		interruptIdles: true,
+	},
 }
 
 func museDev() {

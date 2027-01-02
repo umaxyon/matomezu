@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test"
-import { existsSync, readFileSync } from "node:fs"
-import { join, posix } from "node:path"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { dirname, join, posix } from "node:path"
 import {
   binEntry,
   labPluginSdkVersion,
@@ -76,6 +77,36 @@ test("入口は、親をたどるときに飛ばす入口として、自分の�
 test("入口は、本体のパッケージのフォルダ（プラグインの置き場所）を実行ファイルに環境変数で伝える", () => {
   expect(binEntry).toContain(`MATOMEZU_PACKAGE_DIR: path.join(__dirname, "..")`)
 })
+
+test.skipIf(process.platform === "win32")(
+  "入口は、Ctrl+C のあとも実行ファイルの終わりを待ち、その終わりの値（シグナルなら 128 + 番号）で終わる",
+  async () => {
+    const dir = mkdtempSync(join(tmpdir(), "matomezu-entry-"))
+    try {
+      const cli = join(dir, `node_modules/@matomezu/cli-${process.platform}-${process.arch}`)
+      const entry = join(dir, "node_modules/matomezu/bin/matomezu.js")
+      mkdirSync(join(cli, "bin"), { recursive: true })
+      mkdirSync(dirname(entry), { recursive: true })
+      for (const p of [cli, join(dir, "node_modules/matomezu")])
+        writeFileSync(join(p, "package.json"), '{"version":"0.0.1"}')
+      writeFileSync(entry, binEntry)
+      writeFileSync(
+        join(cli, "bin/matomezu"),
+        '#!/bin/sh\n[ "$1" = term ] && kill -TERM $$\ntrap "sleep 0.3; exit 5" INT\necho ready\nwhile :; do sleep 0.05; done\n',
+        { mode: 0o755 },
+      )
+      const run = (arg: string) =>
+        Bun.spawn(["node", entry, arg], { env: { ...process.env, HOME: dir }, stdout: "pipe", detached: true })
+      expect(await run("term").exited).toBe(143)
+      const waits = run("wait")
+      await waits.stdout.getReader().read()
+      process.kill(-waits.pid, "SIGINT") // 端末の Ctrl+C と同じく、組の全部に送る
+      expect(await waits.exited).toBe(5)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+)
 
 test("opencode のプラグインは、本体と同じ版の別のパッケージで、サーバーと TUI の入口と、それらが読むファイルを持つ", () => {
   const pkg = opencodePackageJson("1.2.3")
