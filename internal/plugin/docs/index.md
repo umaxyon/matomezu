@@ -945,6 +945,7 @@
 - `BY_KEY`
 - `CalloutsView`
 - `CaptionBodyView`
+- `CaptionedFigure`
 - `CaptionField`
 - `ChevronIcon`
 - `ChoiceBubble`

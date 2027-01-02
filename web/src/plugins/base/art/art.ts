@@ -15,7 +15,7 @@ import { richText } from "../text/text-fields"
 import { ColorSchema } from "../utils/color"
 import { paintVars } from "./paint"
 import type { Picture } from "./picture"
-import { ART_LOOK, figureLayout, minWrap } from "./size"
+import { ART_LOOK, type FigureLayout, figureLayout, minWrap } from "./size"
 
 export const ART_FILL = { id: kit.name("art-fill"), fallback: "fill" } as const
 // どのシェイプも共通のテーマキー（base が持つ。シェイプは名指して（borrowedTokens）自分の物と同じに --art-fill などで読む）
@@ -82,31 +82,28 @@ export const artLayout = (natural: Size, props: FigureProps, wrap?: number) =>
     align: "center",
   })
 
-// ピクトとキャプションを持つシェイプの定義のうち、大きさと配置の所（natural はピクトの決まった大きさ。項目 caption・figure を読む）
-export function figureParts(natural: Size) {
-  type Placed = { props: FigureProps; w?: number }
-  const layout = (s: Placed) => artLayout(natural, s.props, s.w)
+// ピクトとキャプションを持つシェイプの定義のうち、大きさと配置の所。layout は項目の値と、置いた w（無ければ既定の幅）からの配置（figureLayout の結果）、start は置くときの項目の値。
+// ピクトの大きさの変え方 resizedFigure は、形の側に書く
+export function figureParts<P>(layout: (props: P, wrap: number) => FigureLayout, start: NoInfer<P>) {
+  type Placed = { props: P; w?: number }
+  const of = (s: Placed) => layout(s.props, s.w ?? ART_LOOK.maxW)
   return {
-    size: artLayout(natural, {}).size,
+    size: of({ props: start }).size,
     // 一番小さい大きさは、ピクトを一番小さくしたとき（ピクトの大きさを変えると、枠の幅と高さも絵から決まる）
     min: { w: ART_LOOK.minW, h: 2 * ART_LOOK.padY + ART_LOOK.minFigure },
-    sizeOf: (s: Placed) => layout(s).size,
+    sizeOf: (s: Placed) => of(s).size,
     // キャプションで幅は広げず（折り返す）、行が増えたら縦に広げる（項目を変えたあとの高さは、紙が sizeOf から写す）
-    captionWidth: (s: Placed) => minWrap(s.props.figure ?? natural),
-    captionHeight: (s: Placed) => layout(s).size.h,
+    captionWidth: (s: Placed) => minWrap(of(s).figure),
+    captionHeight: (s: Placed) => of(s).size.h,
     stretch: "width" as const,
-    figureOf: (s: Placed) => ({ rect: layout(s).figure, align: "center" as const }),
-    resizedFigure: <S extends Placed>(s: S, size: Size): S => ({
-      ...s,
-      props: { ...s.props, figure: figureSized(size) },
-    }),
+    figureOf: (s: Placed) => ({ rect: of(s).figure, align: "center" as const }),
     // AI に見せる重なりが見る、キャプションの字の在る所
     partRectsOf: (s: Placed) => {
-      const { text, lines } = layout(s)
+      const { text, lines } = of(s)
       return lines.length > 0 ? [{ part: "caption", rect: text }] : []
     },
     // AI に見せる語の途中の折り返しが見る、キャプションの描いた行
-    shownLinesOf: (s: Placed) => [{ part: "caption", lines: layout(s).lines }],
+    shownLinesOf: (s: Placed) => [{ part: "caption", lines: of(s).lines }],
   }
 }
 
@@ -135,7 +132,8 @@ export function defineArt<
     // 向きを選べない絵では、向きの項目を断る（型は、どのシェイプも同じに扱えるように、向きの項目を持つ物にそろえる）
     props: picture.facings ? FacingArtPropsSchema : (ArtPropsSchema as unknown as typeof FacingArtPropsSchema),
     picture,
-    ...figureParts(picture.size),
+    ...figureParts((p: ArtProps, wrap) => artLayout(picture.size, p, wrap), { caption: "" }),
+    resizedFigure: (s, size) => ({ ...s, props: { ...s.props, figure: figureSized(size) } }),
     dialogs: { add: add.id, edit: ART_EDIT_DIALOG.id },
     // AI に見せる描いた色（ビューの CSS と同じ変数。色を当てたときの上書きは paint.ts）
     aiPaint: {

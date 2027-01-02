@@ -44,6 +44,7 @@ export {
   blockMinimapMarks,
   CalloutsView,
   CaptionBodyView,
+  CaptionedFigure,
   CaptionField,
   type Choice,
   ChoiceBubble,

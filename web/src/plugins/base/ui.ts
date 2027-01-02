@@ -176,7 +176,7 @@ export {
   useImportArchive,
   usePreviewArchive,
 } from "./archive/ui"
-export { AddArtDialog, artIcon, artUiOf, artView, FacingPicks, FigureCaption } from "./art/ui"
+export { AddArtDialog, artIcon, artUiOf, artView, CaptionedFigure, FacingPicks, FigureCaption } from "./art/ui"
 export {
   NO_PLUGIN_FILE,
   NOT_LOADED,

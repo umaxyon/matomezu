@@ -3,6 +3,7 @@
 import { z } from "zod"
 import { SHOWN_KINDS, type ShapeAddArgs, type ShapeEditArgs } from "../../../plugin-api"
 import {
+  artLayout,
   BIRD_KIND,
   BIRD_KIND_TSUNAGIDORI,
   BIRD_PALETTE,
@@ -10,6 +11,7 @@ import {
   FACINGS,
   FigureSizeSchema,
   figureParts,
+  figureSized,
   richText,
 } from "../../base"
 import { kit } from "./kit"
@@ -26,6 +28,9 @@ const PropsSchema = z
   })
   .describe("One of matomezu's mascot birds, holding a flag, with a caption under it")
 export type BirdProps = z.infer<typeof PropsSchema>
+
+// 置いた鳥のピクトと字の配置（wrap は置いた w。無ければ既定の幅）
+export const birdLayout = (props: BirdProps, wrap?: number) => artLayout(BIRD_SIZE, props, wrap)
 
 export const ADD_DIALOG = kit.defineDialogWith<ShapeAddArgs>()({
   id: "bird-add",
@@ -48,7 +53,8 @@ export const BIRD_SHAPE = kit.defineShape({
   captionProp: "caption",
   toolbox: "panel",
   props: PropsSchema,
-  ...figureParts(BIRD_SIZE),
+  ...figureParts(birdLayout, { bird: BIRD_KIND_TSUNAGIDORI.id, caption: "" }),
+  resizedFigure: (s, size) => ({ ...s, props: { ...s.props, figure: figureSized(size) } }),
   placingProps: { bird: BIRD_KIND_TSUNAGIDORI.id }, // 鳥はダイアログで選ぶ
   dialogs: { add: ADD_DIALOG.id, edit: EDIT_DIALOG.id },
   aiPaint: { roles: { text: "var(--art-text)" } },

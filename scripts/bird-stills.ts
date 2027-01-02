@@ -8,13 +8,13 @@ import { join, resolve } from "node:path"
 import { BIRD_PALETTE_VALUES } from "../web/src/plugins/base/birds/colors"
 import { BIRD_KIND_VALUES, BIRD_PICTURE_FILES } from "../web/src/plugins/base/birds/kinds"
 import { parseHex, type Rgb, tinted } from "../web/src/plugins/base/birds/recolor"
+import { FACING_FRAMES, SOURCE } from "../web/src/plugins/base/birds/sheets"
 import type { Still, StillFace } from "../web/src/plugins/base/birds/still"
 import { FACINGS, type Facing } from "../web/src/plugins/base/utils/facing"
 import { decode, type Raster } from "./png-read"
 
-const N = 448 // 1 コマの一辺
+const N = SOURCE.cell // 1 コマの一辺
 const M = N * N
-const FRAME_AT: Record<Facing, number> = { front: 4, left: 5, right: 6 }
 const PARTS = ["feather", "inner", "flag"] as const
 
 type Ring = [number, number][]
@@ -416,7 +416,7 @@ for (const { id, data } of BIRD_KIND_VALUES) {
     Raster,
     ...Raster[],
   ]
-  const stills = Object.fromEntries(FACINGS.map(f => [f, trace(neutral, masks, FRAME_AT[f], colors, own[f])]))
+  const stills = Object.fromEntries(FACINGS.map(f => [f, trace(neutral, masks, FACING_FRAMES[f], colors, own[f])]))
   const text = `${JSON.stringify(stills)}\n`
   writeFileSync(resolve(import.meta.dir, "../web/src/plugins/base/files", data.dir, BIRD_PICTURE_FILES.still), text)
   console.log(id, "止まった絵", `${Math.round(text.length / 1024)}KB`)

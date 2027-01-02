@@ -1,7 +1,7 @@
 // シェイプのアイテムのビュー: 作ったプラグインが渡した絵（Picture。picture.ts）を上の真ん中にピクトの大きさ（縦と横を別に伸ばす）で描き、
 // すぐ下にキャプションを、テキスト最大幅で折り返した行（size.ts の figureLayout）で真ん中に置く。
 // ピクトは部品の役割で塗り分ける（ArtView.module.css）。色（color）があれば、絵の色のテーマキーをその色で上書きする（色の無いスティックマンは文字の色）
-import type { CSSProperties } from "react"
+import type { CSSProperties, ReactNode } from "react"
 import type { Size } from "../../../core/geom"
 import type { ItemViewProps } from "../../../ui/plugin"
 import { RichText } from "../text/RichText"
@@ -47,15 +47,34 @@ function PictureSvg({
   )
 }
 
+// シェイプの枠: 絵 children を上の真ん中に、キャプションをすぐ下に描く（vars は枠に当てる CSS 変数、color は形の色）。絵を自分で描くプラグインの形も使う
+export function CaptionedFigure({
+  lines,
+  align,
+  vars,
+  color,
+  children,
+}: Pick<FigureLayout, "lines" | "align"> & {
+  vars?: Readonly<Record<string, string>> | undefined
+  color?: string | undefined
+  children: ReactNode
+}) {
+  return (
+    <div className={styles.art} style={vars as CSSProperties} data-color={color}>
+      {children}
+      <FigureCaption lines={lines} align={align} />
+    </div>
+  )
+}
+
 export function artView(picture: Picture) {
   // 描く大きさ size は枠（字に合わせて狭めた幅）で、その幅で折り返してもテキスト最大幅で折り返した行と同じになる
   return function ArtView({ props, size }: ItemViewProps<ArtProps>) {
     const { figure, lines, align } = artLayout(picture.size, props, size.w)
     return (
-      <div className={styles.art} style={paintVars(picture, props.color) as CSSProperties} data-color={props.color}>
+      <CaptionedFigure lines={lines} align={align} vars={paintVars(picture, props.color)} color={props.color}>
         <PictureSvg picture={picture} className={styles.picture} size={figure} flipped={props.facing === "left"} />
-        <FigureCaption lines={lines} align={align} />
-      </div>
+      </CaptionedFigure>
     )
   }
 }

@@ -7,7 +7,7 @@ import {
   ART_LOOK,
   enumRef,
   figureLayout,
-  minWrap,
+  figureParts,
   NO_SERVICE_ICON,
   richText,
   SERVICE_ICON,
@@ -65,21 +65,8 @@ export const SERVICE_ICON_SHAPE = kit.defineShape({
   captionProp: "caption",
   toolbox: "panel",
   props: PropsSchema,
-  size: serviceIconLayout({ side: SIDE, caption: "" }).size,
-  min: { w: ART_LOOK.minW, h: 2 * ART_LOOK.padY + ART_LOOK.minFigure },
-  sizeOf: s => serviceIconLayout(s.props, s.w).size,
-  captionWidth: s => minWrap(square(s.props.side)),
-  captionHeight: s => serviceIconLayout(s.props, s.w).size.h,
-  stretch: "width",
-  figureOf: s => ({ rect: serviceIconLayout(s.props, s.w).figure, align: "center" }),
+  ...figureParts(serviceIconLayout, { side: SIDE, caption: "" }),
   resizedFigure: (s, size) => ({ ...s, props: { ...s.props, side: sideFrom(s.props.side, size) } }),
-  // AI に見せる重なりが見る、キャプションの字の在る所
-  partRectsOf: s => {
-    const { text, lines } = serviceIconLayout(s.props, s.w)
-    return lines.length > 0 ? [{ part: "caption", rect: text }] : []
-  },
-  // AI に見せる語の途中の折り返しが見る、キャプションの描いた行
-  shownLinesOf: s => [{ part: "caption", lines: serviceIconLayout(s.props, s.w).lines }],
   placingProps: { icon: NO_SERVICE_ICON }, // 絵はダイアログで選ぶ
   dialogs: { add: ADD_DIALOG.id, edit: EDIT_DIALOG.id },
   aiPaint: { roles: { text: "var(--art-text)" } },

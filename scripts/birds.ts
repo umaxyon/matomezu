@@ -15,14 +15,13 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { deflateSync } from "node:zlib"
 import { BIRD_PICTURE_FILES } from "../web/src/plugins/base/birds/kinds"
+import { COLUMNS, FRAME, SHEET_SIZE, SOURCE } from "../web/src/plugins/base/birds/sheets"
 import { decode, type Raster } from "./png-read"
 
-const SOURCE_CELL = 448
-const PADDED = 450
-const FACTOR = 3
-const CELL = PADDED / FACTOR
-const COLUMNS = 4
-const SIZE = CELL * COLUMNS
+const SOURCE_CELL = SOURCE.cell
+const FACTOR = SOURCE.factor
+const CELL = FRAME
+const SIZE = SHEET_SIZE
 
 const crcTable = Array.from({ length: 256 }, (_, n) => {
   let c = n

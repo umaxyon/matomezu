@@ -660,6 +660,7 @@ test("matomezu/ui が出す名前", () => {
     "CalloutsView",
     "CaptionBodyView",
     "CaptionField",
+    "CaptionedFigure",
     "ChevronIcon",
     "ChoiceBubble",
     "ChoiceSetting",

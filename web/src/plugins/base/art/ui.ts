@@ -1,12 +1,12 @@
 // シェイプの見た目: 絵ごとのビューとアイコン、追加のダイアログ（シェイプを作ったプラグインが、絵ごとの追加のダイアログに結ぶ）と、base の編集のダイアログ
 
 import { AddArtDialog, addArtDialogOf, EditArtDialog } from "./ArtDialog"
-import { artIcon, artView, FigureCaption } from "./ArtView"
+import { artIcon, artView, CaptionedFigure, FigureCaption } from "./ArtView"
 import { ART_EDIT_DIALOG } from "./art"
 import { FacingPicks } from "./FacingPicks"
 import type { Picture } from "./picture"
 
-export { AddArtDialog, artIcon, artView, FacingPicks, FigureCaption }
+export { AddArtDialog, artIcon, artView, CaptionedFigure, FacingPicks, FigureCaption }
 
 export const ART_DIALOG_VIEWS = { [ART_EDIT_DIALOG.id]: EditArtDialog } as const
 

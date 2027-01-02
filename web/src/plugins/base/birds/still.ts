@@ -24,7 +24,8 @@ const StillsSchema = z.strictObject({ front: StillSchema, left: StillSchema, rig
   Facing,
   typeof StillSchema
 >)
-export const parseStills = (json: unknown): z.infer<typeof StillsSchema> => StillsSchema.parse(json)
+export type Stills = z.infer<typeof StillsSchema>
+export const parseStills = (json: unknown): Stills => StillsSchema.parse(json)
 
 // 面を塗る色
 export const faceFill = (face: StillFace, colors: BirdColors): string =>

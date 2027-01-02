@@ -10,7 +10,7 @@ import {
   ColorSchema,
   colorPaint,
   figureLayout,
-  minWrap,
+  figureParts,
   richText,
   STAR_COUNT,
   STAR_STEPS,
@@ -145,26 +145,13 @@ export const RATING = kit.defineShape({
   props: RatingPropsObject.refine(valueFits, VALUE_NOT_FIT).describe(
     "Stars in a row (max of them), filled up to value, with a caption under them. The stars are the picture (figure): lines can join the stars or the whole. w is the widest the caption may be",
   ),
-  size: ratingLayout(RatingPropsObject.parse({})).size,
+  ...figureParts(ratingLayout, RatingPropsObject.parse({})),
   min: { w: ART_LOOK.minW, h: 2 * ART_LOOK.padY + MIN_PICT.h },
-  sizeOf: s => ratingLayout(s.props, s.w).size,
-  // キャプションで幅は広げず（折り返す）、行が増えたら縦に広げる
-  captionWidth: s => minWrap(pictSize(s.props)),
-  captionHeight: s => ratingLayout(s.props, s.w).size.h,
-  stretch: "width",
-  figureOf: s => ({ rect: ratingLayout(s.props, s.w).figure, align: "center" }),
   // ピクトの四隅のつまみ: 高さを星の大きさにする（星の数はそのまま。幅は星の数と大きさから決まる）
   resizedFigure: (s, size) => ({
     ...s,
     props: { ...s.props, starSize: Math.min(STAR_SIZE.max, Math.max(STAR_SIZE.min, Math.round(size.h))) },
   }),
-  // AI に見せる重なりが見る、キャプションの字の在る所
-  partRectsOf: s => {
-    const { text, lines } = ratingLayout(s.props, s.w)
-    return lines.length > 0 ? [{ part: "caption", rect: text }] : []
-  },
-  // AI に見せる語の途中の折り返しが見る、キャプションの描いた行
-  shownLinesOf: s => [{ part: "caption", lines: ratingLayout(s.props, s.w).lines }],
   // AI に見せる描いた色（ビューの CSS と同じ変数）
   aiPaint: {
     roles: { fill: "var(--rating-fill)", line: "var(--rating-empty)", text: "var(--rating-text)" },
