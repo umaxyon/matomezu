@@ -2,6 +2,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { crc32 } from "node:zlib"
+import { DRAWING, testBook, testPage } from "../../test/lineup"
 import { aiAuth, expect, joinedAiAuth, type Page, test } from "../fixtures"
 import { aiPerform, fullIds, userPerform } from "../helpers/ai"
 import { pagesIn } from "../helpers/books"
@@ -515,6 +516,63 @@ test("ex11 を読ませると、ex11 の鳥が参加のダイアログの鳥の�
   expect(
     (await storedRecords<{ palette?: string }>(page.request, "@matomezu/base:workroom"))[0]?.palette,
   ).toBeUndefined()
+})
+
+// 止まった鳥の絵 still.json を、鳥の絵の組に足した ex11 の一時のフォルダ
+const ex11WithStill = () => {
+  const dir = mkdtempSync(join(tmpdir(), "matomezu-e2e-"))
+  temps.push(dir)
+  cpSync(resolve("test/added-plugins/ex11"), dir, { recursive: true })
+  const index = join(dir, "index.ts")
+  writeFileSync(
+    index,
+    readFileSync(index, "utf8").replace('dir: "birds/hina",', 'dir: "birds/hina",\n    still: true,'),
+  )
+  const body = "M100 200C140 200 180 240 180 300Z"
+  const still = { outline: body, faces: [{ part: "feather", shade: 1, d: body }] }
+  writeFileSync(join(dir, "files/birds/hina/still.json"), JSON.stringify({ front: still, left: still, right: still }))
+  return dir
+}
+
+test.describe("鳥を置いた図面", () => {
+  test.use({
+    books: [
+      testBook("b1", "図", [
+        testPage(DRAWING, "p1", {
+          items: [
+            {
+              id: "hina",
+              item: "@matomezu/bird:shape-bird",
+              x: 40,
+              y: 40,
+              w: 120,
+              h: 80,
+              props: { bird: "ex11:bird-kind-hina", caption: "" },
+            },
+          ],
+        }),
+      ]),
+    ],
+  })
+
+  test("追加プラグインの鳥は、絵の組に still.json を足すとその線と面で描き、無ければ歩く絵のシートで描く", async ({
+    page,
+  }) => {
+    const bird = items(page).first().locator("svg")
+    await installAll(page, "test/added-plugins/ex11")
+    await openFirstBook(page)
+    await expect(bird.locator("image")).toHaveAttribute("href", /^blob:/)
+    await expect(bird.locator("path")).toHaveCount(0)
+
+    // 外すと窓は自分で読み直すので、終わってから足し直す
+    await untilReloaded(page, async () => {
+      const removed = await page.request.post("/api/plugins/uninstall", { headers: aiAuth(), data: { id: "ex11" } })
+      expect(await removed.json()).toEqual({ ok: true })
+    })
+    await installAll(page, ex11WithStill())
+    await expect(bird.locator("g path")).toHaveCount(1)
+    await expect(bird.locator("image")).toHaveCount(0)
+  })
 })
 
 test("ex9 と ex14 を読ませると、ex14 のアクションが、ex9 が許した（writableBy）棚を、自分のスタンプの作成と同じ 1 トランザクションで変えて残し、読み直しても同じ。ex9 が許していない種類には書けない", async ({
