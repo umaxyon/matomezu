@@ -1,10 +1,13 @@
 // システムフォルダ: 書庫を整える core の関数（withSystemFolders・withFreeTitles。常駐の settleLibrary が呼ぶ）が足りない行を書庫ホームの先頭に足し、名前の当たる物に番号を付ける。
 // システムフォルダの決まり（印を変えない・定義が在る間はゴミ箱に入れない・先頭に固定・名前は設定の言語で引く）は、perform を通して確かめる
 import { expect, test } from "bun:test"
+import { z } from "zod"
+import type { CoreCatalog } from "../../../web/src/core/core-catalog"
+import { defineAction } from "../../../web/src/core/def/action"
 import { withSystemFolders } from "../../../web/src/core/entries"
 import { namingOf, withFreeTitles } from "../../../web/src/core/entry-titles"
 import { type Folder, HOME_ID, type Library, TRASH_ID } from "../../../web/src/core/folders"
-import { systemFolderOf } from "../../../web/src/core/folders-tree"
+import { compareSystemFolders, systemFolderOf } from "../../../web/src/core/folders-tree"
 import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
 import { draggable, droppable, moveClashOf } from "../../../web/src/plugins/base/library/drop"
 import { replaceBlockedOf, restorePlanOf } from "../../../web/src/plugins/base/library/entries"
@@ -47,6 +50,18 @@ const settledWorld = (world: World): World => {
 
 const afterSystems = CORE_CATALOG.systemFolders.size + 1 // 定義の無い gone も含む
 
+const IN_ORDER = [
+  WORKROOMS,
+  "@matomezu/taskboard:project-info",
+  "@matomezu/favorites:favorites",
+  DOCUMENTS,
+  IMAGES,
+  "@matomezu/data:datasets",
+  SCRAP_TRAY,
+  "@matomezu/manual:manuals",
+  EXAMPLES,
+]
+
 // 書庫ホームに、ビルトインのシステムフォルダと、定義の無いシステムフォルダ gone と、フォルダ f を足した状態
 function prepared(settings = {}): World {
   const { state } = newStore({ now: () => NOW })
@@ -72,7 +87,12 @@ function prepared(settings = {}): World {
 
 test("書庫を整えると、ドキュメントの行を書庫ホームの先頭に足し、もう在れば何も足さない", () => {
   const world = prepared()
-  expect(homeOf(world)[0]).toEqual({ kind: "folder", id: "sf1" })
+  // ビルトインのシステムフォルダは、この順に並ぶ
+  expect(
+    homeOf(world)
+      .slice(0, CORE_CATALOG.systemFolders.size)
+      .map(r => systemFolderOf(world.folders[r.id])),
+  ).toEqual(IN_ORDER)
   expect(world.folders.sf1).toEqual({ folderRole: "folder", id: "sf1", systemFolder: DOCUMENTS, lineup: [] })
   expect(withSystemFolders(world, CORE_CATALOG, sequence("again"))).toEqual({ next: world, added: [] })
 })
@@ -121,7 +141,7 @@ test("システムフォルダの決まり: 動かす・名前を変える・定
     ["定義の無いシステムフォルダも、動かせない", world, "entry-move", { entry: "gone", into: "f" }, false],
     ["定義の無いシステムフォルダも、名前を変えられない", world, "entry-rename", { entry: "gone", title: "x" }, false],
     [
-      "ゴミ箱の定義の無いシステムフォルダは、先頭の印の順の所へ戻る",
+      "ゴミ箱の定義の無いシステムフォルダは、先頭の決めた順の所（定義の在る物の後）へ戻る",
       trashedGone,
       "entry-restore",
       { entry: "gone" },
@@ -136,18 +156,7 @@ test("システムフォルダの決まり: 動かす・名前を変える・定
     homeOf(back)
       .slice(0, afterSystems)
       .map(r => systemFolderOf(back.folders[r.id])),
-  ).toEqual([
-    DOCUMENTS,
-    EXAMPLES,
-    SCRAP_TRAY,
-    WORKROOMS,
-    "@matomezu/data:datasets",
-    "@matomezu/favorites:favorites",
-    IMAGES,
-    "@matomezu/manual:manuals",
-    "@matomezu/taskboard:project-info",
-    GONE,
-  ])
+  ).toEqual([...IN_ORDER, GONE])
 })
 
 test("名前は利用者の設定の言語で引く: 日本語ならドキュメントと当たる物に番号を付け、言語を変えて当たるなら断る", () => {
@@ -284,4 +293,45 @@ test("名前の当たる物がシステムフォルダなら、上書きでき�
   expect(replaceBlockedOf(clash!, { ok: true })).toEqual({ by: "rule", why: "system-folder" })
   expect(restorePlanOf(trashed, "d", naming)?.overwrite).toBe("system-folder")
   expect(run(inF, "entry-move-over", { entry: "d", into: HOME_ID, replaces: "sf1" }).ok).toBe(false)
+})
+
+test("システムフォルダの比べ方: order の小さい順、order の無い物と定義の無い物は後ろに id の順、同じ order は id の順", () => {
+  const defs = new Map([
+    ["z", { order: 1 }],
+    ["d", { order: 2 }],
+    ["c", { order: 2 }],
+    ["b", {}],
+    ["n", { order: Number.NaN }],
+  ])
+  expect(["n", "off", "b", "d", "a-off", "c", "z"].sort((a, b) => compareSystemFolders(defs, a, b))).toEqual([
+    "z",
+    "c",
+    "d",
+    "a-off",
+    "b",
+    "n",
+    "off",
+  ])
+})
+
+test("決めた順に並ぶ書庫のシステムフォルダの順を崩すアクションは断る。まだ並べ直していない書庫では、ほかのアクションを断らない", () => {
+  const SWAP = defineAction({
+    id: "t:swap",
+    title: "@matomezu/base:Restore",
+    aiDescription: "Swap the first two entries of the library home.",
+    target: "library",
+    permissionScope: "unknown",
+    args: z.strictObject({}),
+    run: library => ({ next: swapped(library), result: {} }),
+  })
+  const swapped = (l: Library): Library => {
+    const [a, b, ...rest] = homeOf(l)
+    return { ...l, folders: { ...l.folders, [HOME_ID]: { ...l.folders[HOME_ID], lineup: [b, a, ...rest] } as Folder } }
+  }
+  const catalog = { ...CORE_CATALOG, actions: new Map([...CORE_CATALOG.actions, [SWAP.id, SWAP]]) } as CoreCatalog
+  const world = prepared()
+  expect(performIn(world, SWAP.id, {}, undefined, { ...ctxOf(), catalog }).ok).toBe(false)
+  const old = { ...world, ...swapped(world) }
+  expect(run(old, "folder-create", { title: "new" }).ok).toBe(true)
+  expect(performIn(old, SWAP.id, {}, undefined, { ...ctxOf(), catalog }).ok).toBe(true)
 })

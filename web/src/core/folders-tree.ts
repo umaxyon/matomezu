@@ -92,15 +92,15 @@ export const isKeptSystemFolder = (
   return mark !== undefined && systemFolders.has(mark) && !inTrash(folders, entry)
 }
 
-// システムフォルダの決まり: システムフォルダは、書庫ホームかゴミ箱の直下だけに在る。書庫ホームの直下では、並びの先頭に、印の順に並ぶ
-// （同じ印は、ゴミ箱の外に 1 つだけ）
+// システムフォルダの決まり: システムフォルダは、書庫ホームかゴミ箱の直下だけに在る。書庫ホームの直下では、並びの先頭に並ぶ
+// （同じ印は、ゴミ箱の外に 1 つだけ。並ぶ順は機能台帳の定義が決めるので、systemFoldersInOrder が見る）
 function systemFoldersHold(folders: Folders, holder: ReadonlyMap<string, string>): boolean {
   for (const f of Object.values(folders)) {
     if (systemFolderOf(f) === undefined) continue
     const at = holder.get(f.id)
     if (at !== HOME_ID && at !== TRASH_ID) return false
   }
-  let last: string | undefined
+  const marks = new Set<string>()
   let pinned = true
   for (const r of folders[HOME_ID]?.lineup ?? []) {
     const mark = r.kind === "folder" ? systemFolderOf(folders[r.id]) : undefined
@@ -108,8 +108,8 @@ function systemFoldersHold(folders: Folders, holder: ReadonlyMap<string, string>
       pinned = false
       continue
     }
-    if (!pinned || (last !== undefined && mark <= last)) return false
-    last = mark
+    if (!pinned || marks.has(mark)) return false
+    marks.add(mark)
   }
   return true
 }
@@ -121,18 +121,41 @@ export const pinnedCount = (folders: Folders): number => {
   return at < 0 ? lineup.length : at
 }
 
-// 印 mark のシステムフォルダを書庫ホームの直下に置くときの、並びの位置（先頭のシステムフォルダのうち、印が mark より前の物の後）
-export const systemFolderIndex = (folders: Folders, mark: string): number => {
-  const lineup = folders[HOME_ID]?.lineup ?? []
-  const pinned = lineup.slice(0, pinnedCount(folders))
-  const after = pinned.findIndex(r => (systemFolderOf(folders[r.id]) ?? "") > mark)
+// 印 → システムフォルダの定義の、並ぶ順（機能台帳の systemFolders）
+export interface SystemFolderOrders {
+  get(mark: string): { order?: number } | undefined
+}
+
+// システムフォルダの並ぶ順の比べ方: 定義の order の小さい順。order の無い物（定義が機能台帳に無い物も）は、その後ろ。同じなら印の順
+export function compareSystemFolders(defs: SystemFolderOrders, a: string, b: string): number {
+  const orderOf = (mark: string) => {
+    const order = defs.get(mark)?.order
+    return order !== undefined && Number.isFinite(order) ? order : Number.POSITIVE_INFINITY
+  }
+  const [x, y] = [orderOf(a), orderOf(b)]
+  if (x !== y) return x < y ? -1 : 1
+  return a < b ? -1 : a > b ? 1 : 0
+}
+
+// 書庫ホームの先頭に並ぶシステムフォルダの印（並びの順）
+const pinnedMarks = (folders: Folders): string[] =>
+  (folders[HOME_ID]?.lineup ?? []).slice(0, pinnedCount(folders)).map(r => systemFolderOf(folders[r.id]) ?? "")
+
+// 書庫ホームの先頭のシステムフォルダが、決めた順（compareSystemFolders）に並んでいるか
+export const systemFoldersInOrder = (folders: Folders, defs: SystemFolderOrders): boolean =>
+  pinnedMarks(folders).every((mark, i, all) => i === 0 || compareSystemFolders(defs, all[i - 1] as string, mark) <= 0)
+
+// 印 mark のシステムフォルダを書庫ホームの直下に置くときの、並びの位置（先頭のシステムフォルダのうち、決めた順で mark より前の物の後）
+export const systemFolderIndex = (folders: Folders, mark: string, defs: SystemFolderOrders): number => {
+  const pinned = pinnedMarks(folders)
+  const after = pinned.findIndex(m => compareSystemFolders(defs, m, mark) > 0)
   return after < 0 ? pinned.length : after
 }
 
 // 木の決まり: 書庫ホームが在る（ゴミ箱と読めない物のフォルダは、在れば 1 つ）／一番上のフォルダ（書庫ホーム・ゴミ箱・読めない物のフォルダ・バックヤード）はどのフォルダにも入らない／そのほかのフォルダは、ちょうど 1 つのフォルダに入り、
 // 上へたどると一番上のフォルダに着く（輪にならない）／ページは、どれかのフォルダ（ブック・バインダを含む）に入る／書庫ホーム・ゴミ箱・フォルダ・バックヤードのエントリは、
 // 種類が合う（page は表に在るページ、binder はバインダ、folder は表に在るフォルダ、book はブック）／ブックとバインダは、ブックもフォルダも持たない（型が決める）／
-// システムフォルダは書庫ホームかゴミ箱の直下だけに在り、書庫ホームでは先頭に印の順に並ぶ（同じ印はゴミ箱の外に 1 つ）
+// システムフォルダは書庫ホームかゴミ箱の直下だけに在り、書庫ホームでは先頭に並ぶ（同じ印はゴミ箱の外に 1 つ）
 export function treeHolds({ pages, folders }: Library): boolean {
   if (folders[HOME_ID]?.folderRole !== "home") return false
   const rows = folders as Readonly<Record<string, { folderRole: string }>>

@@ -1,12 +1,19 @@
-// 書庫を整える（読めない物のフォルダへ移す・戻す、足りないシステムフォルダを足す、名前の重なりに番号を付ける）・読めない物のフォルダから完全に消す:
+// 書庫を整える（読めない物のフォルダへ移す・戻す、足りないシステムフォルダを足す、システムフォルダを決めた順に並べ直す、名前の重なりに番号を付ける）・読めない物のフォルダから完全に消す:
 // 置き場所から読んだままの行を受けて、書く行の変わりを返す（同じ入力なら同じ結果。2 回行っても 1 回と同じ）。
-// アクションでなく、常駐が起動したときと機能台帳が変わったときに行う。行の中身で変えるのは、どのフォルダの並びに入っているかと、番号を付けた名前と、バインダ背景（無いバインダに足し、紙と向きを並びに揃える）だけ
+// アクションでなく、常駐が起動したときと機能台帳が変わったときに行う。行の中身で変えるのは、どのフォルダの並びに入っているかと、書庫ホームのシステムフォルダの順と、番号を付けた名前と、バインダ背景（無いバインダに足し、紙と向きを並びに揃える）だけ
 // （番号はロック中の物にも付ける）
 
 import { libraryWithBinderBackgrounds } from "./binder-background"
 import { catalogBooksOf, type UnreadableUnit, unreadableCodeOf, unreadableUnitsOf } from "./book-read"
 import type { CoreCatalog } from "./core-catalog"
-import { canHold, type EntryKind, rowsWithin, withBackyards, withSystemFolders } from "./entries"
+import {
+  canHold,
+  type EntryKind,
+  rowsWithin,
+  withBackyards,
+  withSystemFolders,
+  withSystemFoldersSorted,
+} from "./entries"
 import { type FreedTitle, type Naming, withFreeTitles } from "./entry-titles"
 import {
   type AnyEntryRef,
@@ -108,7 +115,7 @@ export interface SettleWith {
 
 // 置き場所から読んだままの行 pageRows・folderRows で、書庫を今の機能台帳に合わせて整える行の変わり: 今の機能台帳で読めない物は読めない物のフォルダへ移し、
 // そこの物で読めるようになった物は在った所へ戻す。先に戻し（並びの順に、何も戻らなくなるまで繰り返す。入れ物が先に戻り、中の物は次の回で戻る）、それから移す。
-// そのあと、足りないバックヤードとシステムフォルダを足し（withBackyards・withSystemFolders）、名前の重なりに番号を付ける（withFreeTitles。読んだデータの重なりも、戻った物・現れたシステムフォルダが当たった物も）。
+// そのあと、足りないバックヤードとシステムフォルダを足し（withBackyards・withSystemFolders）、システムフォルダを決めた順に並べ直し（withSystemFoldersSorted）、名前の重なりに番号を付ける（withFreeTitles。読んだデータの重なりも、戻った物・現れたシステムフォルダが当たった物も）。
 // 指す先の無くなった参照エントリ（読めない物を完全に消した物を指す物など）は並びから外す（deadReferences）。
 // 決まりは with。読めない物のフォルダの行が形に合わなければ BROKEN、足すシステムフォルダの id が振れなければ BROKEN（何も書かない）
 export function settleLibrary(
@@ -144,7 +151,7 @@ export function settleLibrary(
     newId,
   )
   if (!filled) return BROKEN
-  const { next: titled, freed } = withFreeTitles(filled.next, naming)
+  const { next: titled, freed } = withFreeTitles(withSystemFoldersSorted(filled.next, catalog), naming)
   const dead = deadReferences(titled)
   const kept = Object.keys(dead).length === 0 ? titled : { ...titled, folders: { ...titled.folders, ...dead } }
   const { next, migrated } = withVersionsMatched(catalog, kept)

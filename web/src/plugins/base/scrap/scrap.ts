@@ -124,6 +124,7 @@ function trayTitleOf(read: RecordReader, id: string, library: Library, naming: N
 export const SCRAP_TRAY = kit.defineSystemFolder({
   id: "scrap-tray",
   title: "Scrap tray",
+  order: 70,
   holdsNothing: true,
   shownRows: {
     reads: SCRAP.id,

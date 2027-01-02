@@ -13,7 +13,7 @@ test("サンプルに入ると作例がタイプごとにサムネイルで並�
   await page.bringToFront()
   await openLibraryScreen(page)
   const home = page.getByRole("list", { name: "書庫 の中身" })
-  await expect(home.getByRole("button").nth(1)).toHaveText("サンプル")
+  await expect(home.getByRole("button").nth(8)).toHaveText("サンプル")
   await home.getByRole("button", { name: "サンプル" }).dblclick()
   const thumbs = page.locator("[data-example]")
   await expect(thumbs.first()).toBeVisible()
@@ -132,7 +132,8 @@ test("データセットの作例は、サムネイルでは表の全体が枠�
   await page.bringToFront()
   await openLibraryScreen(page)
   await page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: "サンプル" }).dblclick()
-  await libraryTree(page).getByRole("button", { name: "データセット", exact: true }).first().click()
+  // システムフォルダの「データセット」が先に並ぶので、サンプルの中の方（後ろ）を押す
+  await libraryTree(page).getByRole("button", { name: "データセット", exact: true }).last().click()
   const thumbs = page.locator("[data-example]")
   await expect(thumbs).toHaveCount(3)
   await expect(page.getByText("図面に置くチャートの元になる表です")).toBeVisible()

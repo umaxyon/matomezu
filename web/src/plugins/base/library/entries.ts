@@ -267,7 +267,7 @@ export function restorePlanOf(library: Library, entry: string, naming: Naming): 
   if (!ref) return undefined
   const into = restoreTargetOf(library.folders, ref.from)
   const was = ref.from[0]
-  const back = restoredEntry(library, entry, into)
+  const back = restoredEntry(library, entry, into, naming.catalog.systemFolders)
   const free = isMoveRefusal(back) ? undefined : freeTitleIn(back, ref.kind, entry, into, naming)
   const replaces =
     (isMoveRefusal(back) ? undefined : sameTitled(back, ref.kind, entry, into, naming)?.id) ?? REPLACES_NOTHING
