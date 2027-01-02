@@ -89,8 +89,13 @@ export function macInput(): Input {
     key: name => press(KEYS[name], 0n),
     // 端末から起動したアプリは、窓を出さずに待つことがある。Dock から押したのと同じに、もう一度開く
     async arrange(_, exe) {
-      const r = Bun.spawnSync(["/usr/bin/open", exe.split("/Contents/")[0] as string], { stdout: "ignore", stderr: "pipe" })
-      if (r.exitCode !== 0) throw new Error(`open: ${r.stderr}`)
+      for (let i = 0; ; i++) {
+        await Bun.sleep(3_000)
+        const r = Bun.spawnSync(["/usr/bin/open", exe.split("/Contents/")[0] as string], { stdout: "ignore", stderr: "pipe" })
+        if (r.exitCode === 0) break
+        // 起動の途中のアプリは断る
+        if (i === 10) throw new Error(`open: ${r.stderr}`)
+      }
       await Bun.sleep(3_000)
     },
     close: () => press(Q, COMMAND),

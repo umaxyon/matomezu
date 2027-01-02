@@ -1,6 +1,8 @@
 // 偽のモデル: OpenAI の chat/completions と responses・Anthropic の messages の口（SSE）で、決まった返事とツールの呼び出しだけを返す。何を返すかは Script が決め、道具（run.ts）が見た事を読む。
 // 確かめるのは配線（MCP・フック・知らせ）だけ。モデルが自分で参加の仕方を見つけられるかは、本物のモデルで見る
 
+import { dirname } from "node:path"
+
 export interface Message {
   role: string
   content?: string | { text?: string }[] | null
@@ -122,7 +124,23 @@ export class Script {
     if (ask.tools.includes("Bash")) return { call: { id, name: "Bash", args: JSON.stringify({ command, description: why }) } }
     // Codex。閉じ込めの外で動かすのを、初めから頼む
     const outside = { sandbox_permissions: "require_escalated", justification: why }
-    if (ask.tools.includes(EXEC)) return { call: { id, name: EXEC, args: `text(JSON.stringify(await tools.exec_command(${JSON.stringify({ cmd: command, ...outside })})))` } }
+    if (ask.tools.includes(EXEC)) {
+      // アプリは、コマンドごとの許可の頼みを聞かずに断る設定で流す。そのときは、書く所の許可を先にもらう
+      const path = dirname(this.permitted(code))
+      const wants = { reason: why, permissions: { file_system: { entries: [{ path: { type: "path", path }, access: "write" }] } } }
+      const args = `const c = ${JSON.stringify({ cmd: command })}
+const run = async () => {
+  try {
+    return await tools.exec_command({ ...c, ...${JSON.stringify(outside)} })
+  } catch (e) {
+    if (!String(e).includes("approval policy")) throw e
+    await tools.request_permissions(${JSON.stringify(wants)})
+    return await tools.exec_command(c)
+  }
+}
+text(JSON.stringify(await run()))`
+      return { call: { id, name: EXEC, args } }
+    }
     // ツールの名前だけのことも、namespace の中に並ぶこともある
     const named = (name: string) => ask.tools.find(t => t === name || t.endsWith(`${NAMESPACE}${name}`))
     const exec = named("exec_command")
