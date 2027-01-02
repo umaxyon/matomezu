@@ -7,7 +7,7 @@ import { basename, join, resolve } from "node:path"
 import type { Step } from "../tool/steps"
 import { needHosted } from "../tool/hosted"
 import { download, type Report } from "./check"
-import { cleanRuns, isVersion, LINKED, mergeRuns, ON_GITHUB, type OnGithub, plan, RUNS, type Run, type Runs } from "./runs"
+import { cleanRuns, isVersion, keeps, LINKED, mergeRuns, ON_GITHUB, type OnGithub, plan, RUNS, type Run, type Runs } from "./runs"
 import { TARGETS } from "./targets"
 
 const REPO = resolve(import.meta.dir, "../../..")
@@ -103,21 +103,21 @@ async function runOne(id: string, out: string): Promise<void> {
   const runs = join(process.env.EVAL_ENVIRONMENTS_STATE as string, "runs")
   let run: Run | undefined
   // 機械の一時の不調と分けるため、不合格なら 1 度だけ流し直す
-  const tries = Number(process.env.EVAL_TRIES ?? 2)
-  for (let i = 1; i <= tries && run?.failed.length !== 0; i++) {
+  for (let i = 1; i <= 2 && run?.failed.length !== 0; i++) {
     const had = existsSync(runs) ? readdirSync(runs) : []
     const code = await Bun.spawn([process.execPath, "eval/environments/run.ts", `${t.ai}-${t.ui}`, "--auto"], { cwd: REPO, env, stdout: "inherit", stderr: "inherit" }).exited
     const made = readdirSync(runs).find(d => !had.includes(d))
     const from = made && join(runs, made)
     if (!from || !existsSync(join(from, "result.json"))) throw new Error("結果が無い")
     const got = JSON.parse(readFileSync(join(from, "result.json"), "utf8")) as { pass: boolean; failed: Step[]; missing: Step[]; unsupported: Step[]; works: Step[]; at: string; commit: string }
-    // 合否と画面の字と、不合格なら常駐の記録（知らせをどこへ渡したか）だけを残す
-    for (const f of readdirSync(from)) if (/^(result\.md|window\.png|screen-\w+\.txt|app-\d+\.log)$/.test(f) || (/^(resident\.log|window-\d+\.png)$/.test(f) && got.failed.length + got.missing.length > 0)) copyFileSync(join(from, f), join(out, `${i}-${f}`))
+    const bad = got.failed.length + got.missing.length > 0
+    for (const f of readdirSync(from)) if (keeps(f, bad)) copyFileSync(join(from, f), join(out, `${i}-${f}`))
     if (got.pass && code !== 0) throw new Error("合格したが、通しが途中で終わった")
     const version = process.env.EVAL_VERSION as string
     run = { version, failed: got.failed.length > 0 ? got.failed : got.missing, unsupported: got.unsupported, works: got.works, at: got.at, commit: got.commit, mark: process.env.EVAL_MARK }
+    // 2 度目が時間切れになっても、1 度目の結果は残す
+    writeFileSync(join(out, MINE), JSON.stringify({ [id]: run }))
   }
-  writeFileSync(join(out, MINE), JSON.stringify({ [id]: run }))
 }
 
 function gather(from: string, to: string): void {

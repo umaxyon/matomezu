@@ -30,6 +30,10 @@ export function mergeRuns(a: Runs, b: Runs): Runs {
   return out
 }
 
+// 1 回の通しのフォルダの file を、GitHub に残すか。誰でも見られるので、合格の回は、表と、返事が出た所の画面だけ
+export const keeps = (file: string, failed: boolean): boolean =>
+  /^(result\.md|window\.png|screen-[\w-]+\.txt)$/.test(file) || (failed && /^(app-\d+\.log|resident\.log|window-.+\.png)$/.test(file))
+
 // GitHub で流す環境。exe は、配布物を広げた中の実行ファイル（1 つのファイルで配る物は、取った物に付ける名前）
 const EXES = [
   ["claude", "package/claude.exe", "package/claude"],

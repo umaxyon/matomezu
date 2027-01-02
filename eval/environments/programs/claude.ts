@@ -60,6 +60,7 @@ export const claudeDesktop: EnvProgram = {
   humanReopen: "アプリの窓を閉じる。道具がもう一度開いたら、左上の </> を押して、前の会話を開く",
   needs: ["downloads.claude.ai"], // アプリが、中で使う Claude Code を取りに行く
   window: {
+    on: ["linux", "windows", "mac"],
     title: "Claude",
     exe: desktop,
     opened: async (s, _, again) => {

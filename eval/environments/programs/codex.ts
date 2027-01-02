@@ -4,7 +4,7 @@ import { dirname, join } from "node:path"
 import { entrance, OS, WHERE } from "../tool/place"
 import { closed } from "../tool/guard"
 import type { Screen } from "../tool/screen"
-import { APP_HOMES, appEnv, baseEnv, type EnvProgram, type Launch, type Place } from "./program"
+import { APP_HOMES, appEnv, baseEnv, type EnvProgram, HOMES, type Launch, type Place } from "./program"
 import { inTerminal } from "./terminal"
 
 const program = () => process.env.EVAL_CODEX ?? Bun.which("codex") ?? "codex"
@@ -151,6 +151,7 @@ export const codexDesktop: EnvProgram = {
   humanReopen: "アプリの窓を閉じる。道具がもう一度開いたら、前の会話を開く",
   limits: { unsupported: ["clear"] },
   window: {
+    on: ["linux", "mac"],
     title: "ChatGPT",
     exe: desktop,
     opened: async (s, _, again) => {
@@ -196,7 +197,7 @@ export const codexDesktop: EnvProgram = {
     if (OS === "mac") entrance(place.bin, "codex", join(dirname(desktop()), "../Resources/codex-cli/bin/codex"))
     else symlinkSync(join(dirname(desktop()), "resources/codex"), join(place.bin, "codex"))
     const env = appEnv(baseEnv(place))
-    mkdirSync(env.HOME as string, { recursive: true })
+    for (const k of HOMES) mkdirSync(env[k] as string, { recursive: true })
     const own = configure(place, model.fake, (cmd, more) => {
       const r = Bun.spawnSync(cmd, { cwd: place.work, env: { ...env, ...closed(), ...more }, stdin: "ignore", stdout: "pipe", stderr: "pipe" })
       if (r.exitCode !== 0) throw new Error(`${cmd.join(" ")}: ${(r.stderr.toString() || r.stdout.toString()).trim()}`)

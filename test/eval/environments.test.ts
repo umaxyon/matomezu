@@ -16,7 +16,7 @@ test("クリア・要約・開き直し・許可待ちの失敗だけは、✓ �
 })
 
 test("未対応と分かっている段は、落ちても不合格に数えず、通ったら分かる", () => {
-  const limits = { unsupported: ["clear"] as Step[] }
+  const limits = { unsupported: ["clear" as const] }
   expect(verdict(FAKE_STEPS, all(["clear", "reopen"]), limits)).toEqual({
     pass: true,
     failed: ["reopen"],

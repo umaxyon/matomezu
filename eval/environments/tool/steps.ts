@@ -19,7 +19,11 @@ export const FAKE_STEPS: Step[] = ["prepare", "window", "join", "wake", "clear",
 export const REAL_STEPS: Step[] = ["prepare", "model"]
 
 // 落ちても ✓ を止めない段（起票して、制限として記録する）
-const MAY_FAIL: Step[] = ["clear", "compact", "reopen", "permit"]
+const MAY_FAIL = ["clear", "compact", "reopen", "permit"] as const satisfies Step[]
+const mayFail = (s: Step) => (MAY_FAIL as readonly Step[]).includes(s)
+
+// 人が読む、段の名前の並び
+export const named = (steps: Step[]): string => steps.map(s => `「${STEPS[s].replace(/^\d /, "")}」`).join("")
 
 export interface Result {
   step: Step
@@ -29,11 +33,11 @@ export interface Result {
 }
 
 // 落ちたら、そこでやめる段か（あとの段が確かめにならない）
-export const stopsAt = (step: Step): boolean => !MAY_FAIL.includes(step) && step !== "leave"
+export const stopsAt = (step: Step): boolean => !mayFail(step) && step !== "leave"
 
 // その環境で matomezu が未対応と分かっている段（unsupported。流して、通るようになったかを見る）と、流しても確かめにならない段（outside。流さない）
 export interface Limits {
-  unsupported?: Step[]
+  unsupported?: (typeof MAY_FAIL)[number][]
   outside?: Step[]
 }
 
@@ -47,12 +51,12 @@ export interface Verdict {
 
 // steps の結果 results から、✓ の条件を満たすか。流していない段は、満たさない
 export function verdict(steps: Step[], results: Result[], limits: Limits = {}): Verdict {
-  const known = (s: Step) => limits.unsupported?.includes(s) ?? false
+  const known = (s: Step) => limits.unsupported?.some(u => u === s) ?? false
   const fell = results.filter(r => !r.ok).map(r => r.step)
   const failed = fell.filter(s => !known(s))
   const missing = steps.filter(s => !limits.outside?.includes(s) && !results.some(r => r.step === s))
   return {
-    pass: [...fell, ...missing].every(s => MAY_FAIL.includes(s)),
+    pass: [...fell, ...missing].every(mayFail),
     failed,
     missing,
     unsupported: fell.filter(known),

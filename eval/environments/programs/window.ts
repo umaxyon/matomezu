@@ -1,9 +1,11 @@
-// デスクトップ版に共通の打ち方: 道具だけの画面（tool/xvfb.ts）に開いたアプリの窓に打つ。違う所は Window に書く
+// デスクトップ版に共通の打ち方: 画面（tool/screen.ts）に開いたアプリの窓に打つ。違う所は Window に書く
 import { join } from "node:path"
+import type { OS } from "../tool/place"
 import type { Screen } from "../tool/screen"
 import type { Hands, Place } from "./program"
 
 export interface Window {
+  on: (typeof OS)[] // 押す場所を用意した OS
   title?: string // 窓の題（exe とともに Input の arrange に渡す）
   exe?(): string
   // 起動してから文を打てるまでの操作。again は、開き直した窓か

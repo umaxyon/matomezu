@@ -1,5 +1,9 @@
 // OS ごとの部品: 画面にキーとマウスを送り、画面の絵を読む。どこを押すか・いつまで待つか（screen.ts）は持たない
-export type Key = "enter" | "escape" | "tab" | "down" | "end"
+export type Key = "enter" | "escape"
+
+// Linux と Windows の窓の大きさ。押す場所は、この大きさで決めてある（Mac の窓は、画面いっぱいに出る）
+export const WIDTH = 1280
+export const HEIGHT = 850
 
 export interface Picture {
   w: number

@@ -27,7 +27,9 @@ const load = () =>
 const COMMAND = 0x100000n
 const SHIFT = 0x20000n
 const Q = 12
-const KEYS: Record<Key, number> = { enter: 36, escape: 53, tab: 48, down: 125, end: 119 }
+const KEYS: Record<Key, number> = { enter: 36, escape: 53 }
+// 窓は画面いっぱいに出るので、押す場所は、GitHub の機械のこの大きさの画面で決めてある
+const SCREEN = { w: 1024, h: 768 }
 
 // sips が書く bmp（24 か 32 ビット）を灰色の濃さで読む
 export function readBmp(b: Buffer): Picture {
@@ -59,6 +61,9 @@ export const macAllows = (): Record<string, boolean> => {
 export function macInput(): Input {
   needHosted()
   const c = load()
+  const size = () => ({ w: Number(c.CGDisplayPixelsWide(c.CGMainDisplayID())), h: Number(c.CGDisplayPixelsHigh(c.CGMainDisplayID())) })
+  const now = size()
+  if (now.w !== SCREEN.w || now.h !== SCREEN.h) throw new Error(`画面が ${now.w}×${now.h}。押す場所は ${SCREEN.w}×${SCREEN.h} で決めてあるので、programs の window を直す`)
   const post = (event: ReturnType<typeof c.CGEventCreateKeyboardEvent>) => {
     if (!event) throw new Error("キーやマウスの知らせを作れない")
     c.CGEventPost(0, event)
@@ -79,7 +84,7 @@ export function macInput(): Input {
   }
   return {
     env: {},
-    size: () => ({ w: Number(c.CGDisplayPixelsWide(c.CGMainDisplayID())), h: Number(c.CGDisplayPixelsHigh(c.CGMainDisplayID())) }),
+    size,
     async type(text) {
       for (const one of text) {
         await press(0, 0n, one)
