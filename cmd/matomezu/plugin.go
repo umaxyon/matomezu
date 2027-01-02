@@ -477,6 +477,8 @@ func pluginOutput(executable string, args ...string) ([]byte, error) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, executable, args...)
 	cmd.Stderr = os.Stderr
+	// 入口（npm の codex など）だけが止まり、その子が出力を掴んだままでも、待ち続けない
+	cmd.WaitDelay = time.Second
 	out, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("%s %s: %w", filepath.Base(executable), strings.Join(args, " "), err)

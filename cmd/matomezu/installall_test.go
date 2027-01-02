@@ -167,6 +167,22 @@ func TestInstallAllPointsAtWindows(t *testing.T) {
 	}
 }
 
+// 答えない AI を 2 度待たない
+func TestInstallAllAsksAnUnreadableAIOnce(t *testing.T) {
+	asked := 0
+	a := allInstaller{
+		out: io.Discard, updating: true,
+		recorded: func() (pluginRecord, error) { return pluginRecord{}, nil },
+		targets: []aiTarget{{name: "a", title: "A", sight: func() (partSight, error) {
+			asked++
+			return sightUnread, errors.New("no answer")
+		}}},
+	}
+	if err := a.run(); err == nil || asked != 1 {
+		t.Errorf("asked %d times, err %v", asked, err)
+	}
+}
+
 // ほかの AI の番の間に別の端末が外した物には、入れ直さない
 func TestUpdateDecidesAgainInTheLock(t *testing.T) {
 	sight, record := sightIn, pluginRecord{}

@@ -120,9 +120,10 @@ func (a allInstaller) run() error {
 
 	// ここで見るのは、見つけた AI を初めに伝えるため。する事は、入れる番が来てから鍵の中で決め直す
 	var plan []aiTarget
+	unread := map[string]error{} // 初めに読めなかった物。答えない AI をもう一度待たないよう、決め直さずに失敗にする
 	var found, added, later []string
 	for _, t := range a.targets {
-		s, _ := t.sight()
+		s, err := t.sight()
 		step := stepFor(s, record.has(t.name), t.later, a.updating)
 		if step == stepLater {
 			later = append(later, t.title)
@@ -133,6 +134,9 @@ func (a allInstaller) run() error {
 		}
 		if step == stepAdd {
 			added = append(added, t.title)
+		}
+		if step == stepUnread {
+			unread[t.name] = err
 		}
 		if step != stepNothing {
 			plan = append(plan, t)
@@ -160,7 +164,12 @@ func (a allInstaller) run() error {
 		if !a.updating || slices.Contains(added, t.title) {
 			fmt.Fprintln(a.out)
 		}
-		step, err := a.putOne(t)
+		step, err := stepUnread, unread[t.name]
+		if err == nil {
+			step, err = a.putOne(t)
+		} else {
+			err = cannotTell(err)
+		}
 		row := installRow{title: t.title, state: rowInstalled}
 		switch {
 		case wasNotAllowed(err):
@@ -184,6 +193,10 @@ func (a allInstaller) run() error {
 	return unreadable
 }
 
+func cannotTell(err error) error {
+	return fmt.Errorf("could not tell whether matomezu is in it: %w", err)
+}
+
 // putOne は、入れる先 t にする事を鍵の中で決めて行い、記録に残す（ほかの AI の番や問いの間に、別の端末が外したり入れたりする）
 func (a allInstaller) putOne(t aiTarget) (step installStep, err error) {
 	err = a.locked(func() error {
@@ -200,7 +213,7 @@ func (a allInstaller) putOne(t aiTarget) (step installStep, err error) {
 		case stepDisabled:
 			return a.record(t.name)
 		case stepUnread:
-			return fmt.Errorf("could not tell whether matomezu is in it: %w", err)
+			return cannotTell(err)
 		}
 		return nil
 	})
