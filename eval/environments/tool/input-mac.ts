@@ -25,6 +25,7 @@ const load = () =>
   }).symbols
 
 const COMMAND = 0x100000n
+const SHIFT = 0x20000n
 const Q = 12
 const KEYS: Record<Key, number> = { enter: 36, escape: 53, tab: 48, down: 125, end: 119 }
 
@@ -86,7 +87,7 @@ export function macInput(): Input {
       }
       await Bun.sleep(300)
     },
-    key: name => press(KEYS[name], 0n),
+    key: (name, held) => press(KEYS[name], held ? COMMAND | SHIFT : 0n),
     // 端末から起動したアプリは、窓を出さずに待つことがある。Dock から押したのと同じに、もう一度開く
     async arrange(_, exe) {
       for (let i = 0; ; i++) {

@@ -32,6 +32,7 @@ const load = () => ({
 })
 
 const ALT = 0x12
+const HELD = [0x11, 0x10] // Ctrl・Shift
 const F4 = 0x73
 const KEYS: Record<Key, number> = { enter: 0x0d, escape: 0x1b, tab: 0x09, down: 0x28, end: 0x23 }
 const EXTENDED = [0x28, 0x23]
@@ -131,7 +132,7 @@ export function windowsInput(): Input {
       }
       await Bun.sleep(300)
     },
-    key: name => press(KEYS[name]),
+    key: (name, held) => press(...(held ? HELD : []), KEYS[name]),
     async arrange(title) {
       const name = Buffer.from(`${title}\0`, "utf16le")
       for (let i = 0; i < 240; i++) {

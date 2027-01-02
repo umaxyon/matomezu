@@ -11,7 +11,7 @@ export interface Input {
   // アプリに渡す、画面につなぐ環境変数
   env: Record<string, string>
   type(text: string): Promise<void>
-  key(name: Key): Promise<void>
+  key(name: Key, held?: boolean): Promise<void> // held は、Ctrl（Mac は Cmd）と Shift を押したまま
   click(x: number, y: number): Promise<void> // 座標は size の大きさで
   size(): { w: number; h: number }
   picture(): Picture // 大きさは size と違うことがある（画素の倍率）

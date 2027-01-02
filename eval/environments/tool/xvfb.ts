@@ -117,9 +117,12 @@ export async function xvfbInput(env: Record<string, string>, run: string): Promi
       for (const c of text) await press(codeOf.get(c) as number)
       await sync(300)
     },
-    async key(name) {
+    async key(name, held) {
       await focus()
+      const mods = held ? [37, 50] : [] // Ctrl・Shift
+      for (const m of mods) t.XTestFakeKeyEvent(d, m, 1, 0)
       await press(KEYS[name])
+      for (const m of mods) t.XTestFakeKeyEvent(d, m, 0, 0)
       await sync(100)
     },
     async click(px, py) {
