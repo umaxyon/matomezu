@@ -107,7 +107,7 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # コミット
 
 今の道具のままでは通らない所:
 
-- Windows と Mac のデスクトップ版は、GitHub の使い捨ての機械でだけ流せる（利用者の画面に窓を出し、機械のホームも使うため。手元では道具が断る）。押す場所を用意したのは、OpenCode と Claude の Windows・Mac、Codex の Mac だけ
+- Windows と Mac のデスクトップ版は、GitHub の使い捨ての機械でだけ流せる（利用者の画面に窓を出し、ふだんの窓にも打ててしまうため。手元では道具が断る）。押す場所を用意したのは、OpenCode と Claude の Windows・Mac、Codex の Mac だけ
 - 偽のモデル（`tool/fake.ts`）は、OpenCode（chat/completions）・Claude Code（messages）・Codex（responses）・Grok Build（chat/completions）・Muse Code（responses）の要求の形に頼る: 会話の id のヘッダ・ツールの名前・要約と題名の依頼の見分け。ほかの製品では、ここも合わせる
 
 ## 新しい版の見回り
@@ -130,7 +130,7 @@ bun eval/environments/run.ts opencode-terminal --rebuild          # コミット
 - 手元の見張り（`scripts/ai-updates.ts`）が読み、表の「通し」に出す。手元の `--record` の結果とは、環境ごとに新しい方を採る。不合格と、新しい版が出て 3 日たっても結果が無い事は、main_manager に 1 回だけ知らせる
 - 道具の合格だけでは、公式サイトの表の ✓ を付けない（窓の文字の見た目を人が見ていない）
 - Windows の Muse Code は、始めに Windows のアカウントを作る許可を求めるので、コマンドと書き込みごと切って流す（`programs/muse.ts`）。閉じ込めの動きは確かめない。Mac の Muse Code には、知らせが届かないので流さない（M-1012）
-- デスクトップ版は、機械のホームを使い、インストーラだけの物はインストーラも動かす。使った所は、段の表の「準備」に出る
+- デスクトップ版にも試しのホームを渡す。配布物がインストーラだけの物（Windows の exe）は、画面を出さずにインストーラを動かし、結果に「アプリの入れ方」として出す
 - デスクトップ版の押す場所は、窓の大きさと場所を揃えたうえで、画面の点で決めてある（`programs/` の `window`）。アプリの見た目が変わると落ちるので、窓の写しを見て直す
 - Mac の機械は、混むと 15 分で割り当てられずに取り消され、結果が出ない
 - 流す環境を足すときは、`updates/runs.ts` の `EXES`（端末版）か `APPS`（デスクトップ版）に並べる
