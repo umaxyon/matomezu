@@ -128,12 +128,19 @@ func (l *opencodeClearable) tell() {
 	if !l.told {
 		return
 	}
-	send := l.api(aiwire.ClearablePath)
-	if send == nil {
-		return
+	space := agenthook.HostSpace(l.host)
+	if send := l.api(aiwire.ClearablePath); send != nil {
+		body, _ := json.Marshal(aiwire.Clearable{Host: l.host, HostSpace: space, Sessions: append([]string{}, l.sessions...)})
+		_, _ = send(body)
 	}
-	body, _ := json.Marshal(aiwire.Clearable{Host: l.host, HostSpace: agenthook.HostSpace(l.host), Sessions: append([]string{}, l.sessions...)})
-	_, _ = send(body)
+	// クリアを引き受けるのは、デスクトップ版のタブか端末版で開いている会話。
+	// サーバーが立て直されたとき、次の発言を待たずに起こす知らせの送り先を移せるよう、開いていることも伝える。
+	if l.host != "" && len(l.sessions) > 0 {
+		if send := l.api(aiwire.OpenedPath); send != nil {
+			body, _ := json.Marshal(aiwire.Opened{Host: l.host, HostSpace: space, Sessions: l.sessions})
+			_, _ = send(body)
+		}
+	}
 }
 
 // readOpencodeRefresh は、プラグインから届くターンの正常終了と、クリアできなかった知らせと、クリアできる会話の集まりを常駐へ渡す。

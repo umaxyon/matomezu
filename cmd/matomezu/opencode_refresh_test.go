@@ -1,12 +1,41 @@
 package main
 
 import (
+	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/umaxyon/matomezu/clients/agenthook"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
+
+func TestOpencodeReportsOpenSessions(t *testing.T) {
+	t.Parallel()
+	var reports []aiwire.Opened
+	list := &opencodeClearable{host: "42", api: func(path string) agenthook.API {
+		return func(body []byte) ([]byte, error) {
+			if path == aiwire.OpenedPath {
+				var report aiwire.Opened
+				if err := json.Unmarshal(body, &report); err != nil {
+					t.Fatal(err)
+				}
+				reports = append(reports, report)
+			}
+			return nil, nil
+		}
+	}}
+	list.set([]string{"a", "b"})
+	list.tell() // 常駐につなぎ直した
+	list.set([]string{"b"})
+	list.set(nil)
+	both := aiwire.Opened{Host: "42", HostSpace: agenthook.HostSpace("42"), Sessions: []string{"a", "b"}}
+	last := both
+	last.Sessions = []string{"b"}
+	if !reflect.DeepEqual(reports, []aiwire.Opened{both, both, last}) {
+		t.Fatalf("opened: %+v", reports)
+	}
+}
 
 func TestOpencodeRefreshReports(t *testing.T) {
 	t.Parallel()
