@@ -30,7 +30,7 @@ package server
 //	recorded-call {"record", "call"} 役 recorded-calls のレコード record の参加者が、MCP 公開ツールを呼び終えた（call はその呼び出しと結末。無ければ、レコードが無くなったので窓も消す。recorded_calls.go）
 //	developer-log {} 実行ログに呼び出しが足されたか消されたか、窓の warning が変わった（入の間だけ。developer_log.go。中身は GET /api/developer-log で読む。ビジターの窓には送らない）
 //	tended-records {"records"} どこかの窓が進めているレコードの id の並びが変わった（そのときの全部。tending.go）
-//	participant-live {"participant", "model", "branch", "wake", "contextUse"} 参加者のモデル・ブランチ・起こす知らせの通り道・コンテキストの量（{"used", "aiScale"}）のどれかが変わった（そのときの全部。無い物は省く。join.go・model.go・context_use.go）
+//	participant-live {"participant", "model", "branch", "wake", "contextUse"} 参加者のモデル・ブランチ・起こす知らせの通り道・コンテキストの量（{"used", "aiScale"}）のどれかが変わった（そのときの全部。無い物は省く。participant_note.go・model.go・context_use.go）
 //	update-status {"state", "version", "latest"?, "checkedAt"?, "run"?, "hooksStopped"?} 新しい版の確かめの結果が変わった（update.go）
 //	host-status {"hostId", "name", "osHostName", "open", "port"?, "addrs"?, "wsl"?, "failed"?, "wslProxy"?, "wslProxyAddrs"?, "screen", "firewall"?, "connect"?} ホストどうしの入口と LAN の画面の入口の様子が変わった（hosts.go の HostStatus）
 //	host-peers {"paired", "found", "requests", "pairing"?} ほかのホストの様子（ペアリングしたホスト・見つけたホスト・届いたペアリングの頼み・頼んでいるペアリング）が変わった（peer_state.go の HostPeers）
