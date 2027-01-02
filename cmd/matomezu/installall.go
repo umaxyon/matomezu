@@ -102,16 +102,16 @@ func installAll(updating bool) error {
 func (a allInstaller) run() error {
 	record, err := a.recorded()
 	if err != nil {
-		err = fmt.Errorf("which AI programs matomezu was added to or removed from could not be read: %w", err)
 		if !a.updating {
 			return err
 		}
 	}
-	// 記録を読めない更新では、外した AI に入れてしまわないよう、入っている物だけを新しくする
+	// 記録を読めない更新では、外した AI に入れてしまわないよう、入っている物だけを新しくし、記録も書かない
 	unknown := err != nil
 	var failures []error
 	if unknown {
 		failures = append(failures, err)
+		a.record = func(...string) error { return nil }
 	}
 
 	type planned struct {
@@ -225,7 +225,14 @@ func recordPut(name string, had bool, err error, canAsk func() bool, record func
 	if err != nil && !had && (!wasNotAllowed(err) || !canAsk()) {
 		return err
 	}
-	return errors.Join(err, record(name))
+	if failed := record(name); failed != nil {
+		// 断られたことより、残せなかったことを伝える（次の update がまた訊く）
+		if wasNotAllowed(err) {
+			return failed
+		}
+		return errors.Join(err, failed)
+	}
+	return err
 }
 
 // aiTargets は、部品を入れる先の並び。入れる前後にアプリを終えてもらうことのあるデスクトップアプリは最後

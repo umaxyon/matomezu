@@ -65,7 +65,7 @@ type aiClient struct {
 	tips []string
 	// opensInRun は、参加する会話を利用者に matomezu run で開いてもらうか（画面の「AI を参加させる」と短い使い方が、開くコマンドを書く）
 	opensInRun bool
-	// later は、まだ対応を始めていないか。見つけても、名前を付けない install と update では入れず、案内にも出さない。対応を始める版で外すと、その版の update から入る
+	// later は、まだ対応を始めていないか。見つけても、名前を付けない install と update では入れず、案内にも出さない
 	later bool
 }
 

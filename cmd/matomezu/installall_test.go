@@ -182,6 +182,9 @@ func TestUpdateAddsNothingItCannotTell(t *testing.T) {
 	if err == nil || !slices.Equal(put, []string{"old+"}) {
 		t.Errorf("broken record: put %v, err %v", put, err)
 	}
+	if _, known, out, _ := fakeInstall(true, true, pluginRecord{exists: true}, errors.New("broken"), fakeAI{name: "old", sight: sightIn}); len(known) != 0 || strings.Contains(out, "failed") {
+		t.Errorf("broken record: recorded %v, out %s", known, out)
+	}
 	put, known, _, err := fakeInstall(true, true, pluginRecord{exists: true}, nil, fakeAI{name: "a", sight: sightUnread})
 	if err == nil || len(put)+len(known) != 0 {
 		t.Errorf("unread: put %v, recorded %v, err %v", put, known, err)

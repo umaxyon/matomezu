@@ -5,6 +5,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"slices"
 
@@ -34,10 +35,13 @@ func pluginRecordOf(h *home.Home) (pluginRecord, error) {
 		return pluginRecord{}, nil
 	}
 	r := pluginRecord{exists: true}
-	if err != nil {
-		return r, err
+	if err == nil {
+		err = json.Unmarshal(b, &r)
 	}
-	return r, json.Unmarshal(b, &r)
+	if err != nil {
+		err = fmt.Errorf("the list of the AI programs matomezu was added to or removed from could not be read: %w. Delete %s, then run `matomezu plugin install`", err, h.ClientPluginsPath())
+	}
+	return r, err
 }
 
 // recordPlugins は、名前 names を記録に足す（プラグインの鍵 withPluginLock を取ってから呼ぶ）

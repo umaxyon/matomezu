@@ -316,9 +316,12 @@ func (h *Home) UpdateLogPath() string {
 // clientPluginsName は、AI のプログラムに入れた部品の記録のファイル
 const clientPluginsName = "client-plugins.json"
 
+// ClientPluginsPath は、AI のプログラムに入れた部品の記録のファイル
+func (h *Home) ClientPluginsPath() string { return filepath.Join(h.Dir, clientPluginsName) }
+
 // ReadClientPlugins は、AI のプログラムに入れた部品の記録を読む（無ければ fs.ErrNotExist）
 func (h *Home) ReadClientPlugins() ([]byte, error) {
-	return os.ReadFile(filepath.Join(h.Dir, clientPluginsName))
+	return os.ReadFile(h.ClientPluginsPath())
 }
 
 // WriteClientPlugins は、AI のプログラムに入れた部品の記録を書く
