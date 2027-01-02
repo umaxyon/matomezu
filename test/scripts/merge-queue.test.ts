@@ -182,6 +182,9 @@ test("表のファイルを、テストが流すコードが読まない", () =>
       "e2e/dir.spec.ts README.md",
       "test/plugins/page-types/dir/dir-edit.test.ts README.md",
       "test/plugins/page-types/dir/dir-screen.test.tsx README.md",
+      // npm に出す README.md を、パッケージを作るときとリリースの前に作る（テストは作り物の文で流す）
+      "scripts/npm-pack.ts README.md",
+      "scripts/npm-pack/readme.ts README.md",
       // README.md はディレクトリ構成図の作例の中の名前
       "web/src/plugins/page-types/dir/examples.ts README.md",
       // glossary.md は用語集をエクスポートするファイルの名前
