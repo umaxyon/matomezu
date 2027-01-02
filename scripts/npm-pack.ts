@@ -38,11 +38,13 @@ const arg = (name: string) => {
 }
 const args = (name: string) => process.argv.flatMap((a, i) => (a === name ? [process.argv[i + 1] ?? ""] : []))
 
-const out = arg("--out")
-if (!out) {
+const outArg = arg("--out")
+if (!outArg) {
   console.error("--out <folder> is needed")
   process.exit(2)
 }
+// 絶対のパスにする: npm publish は、a/b の形の相対のパスを GitHub のリポジトリと読む
+const out = resolve(outArg)
 if (process.argv.includes("--built") && !arg("--version")) {
   console.error("--built needs --version (the version the packages in --out were made with)")
   process.exit(2)
