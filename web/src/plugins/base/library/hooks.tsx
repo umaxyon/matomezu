@@ -287,10 +287,9 @@ export function usePurgeUnreadable(): (id: string) => Promise<Purged> {
 // 窓を開く前に知らされた、読めない物のフォルダへ移った・戻った物（画面の入口がインスタンスに渡したもの。無ければ undefined）
 export const useUnreadableNotice = (): UnreadableNotice | undefined => useInstance().unreadableNotice
 
-// 書庫の画面が「開いている所をツリーで示す」ときに合わせる、ブックスクリーンの今のステージで開いている物: 描いている書庫のスクリーンと上下に並んだブックスクリーンが
-// あればその物、無ければ（窓いっぱいの書庫・コントロールセンターの中に描く書庫の画面）いちばん最近カレントにしたブックスクリーンの物。ブックスクリーンが 1 枚も無ければ NO_BOOK_SCREEN
-export const NO_BOOK_SCREEN = "no-book-screen"
-export function useOpenedToReveal(): Opened | typeof NOTHING_OPENED | typeof NO_BOOK_SCREEN {
+// 書庫の画面が「開いている所をツリーで示す」ときに合わせる、ブックスクリーンの今のステージの id: 描いている書庫のスクリーンと上下に並んだブックスクリーンが
+// あればその今のステージ、無ければ（窓いっぱいの書庫・コントロールセンターの中に描く書庫の画面）いちばん最近カレントにしたブックスクリーンの今のステージ。ブックスクリーンが 1 枚も無ければ NO_STAGE
+export function useStageToReveal(): string | typeof NO_STAGE {
   const here = useScreenIdHere()
   return useMatomezuState(s => {
     const below =
@@ -301,8 +300,11 @@ export function useOpenedToReveal(): Opened | typeof NOTHING_OPENED | typeof NO_
             s.window.arrangementValue,
             here,
           )
-    const stage = below !== NO_STAGE ? below : (recentBookScreen(s.window)?.stages.current ?? NO_STAGE)
-    if (stage === NO_STAGE) return NO_BOOK_SCREEN
-    return stageIn(s.window, stage)?.opened ?? NO_BOOK_SCREEN
+    return below !== NO_STAGE ? below : (recentBookScreen(s.window)?.stages.current ?? NO_STAGE)
   })
 }
+
+// ステージ stage で開いている物（ステージが無ければ NO_BOOK_SCREEN）
+export const NO_BOOK_SCREEN = "no-book-screen"
+export const useOpenedOn = (stage: string | typeof NO_STAGE): Opened | typeof NOTHING_OPENED | typeof NO_BOOK_SCREEN =>
+  useMatomezuState(s => (stage === NO_STAGE ? NO_BOOK_SCREEN : (stageIn(s.window, stage)?.opened ?? NO_BOOK_SCREEN)))
