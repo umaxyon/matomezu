@@ -25,7 +25,8 @@ const load = () =>
   }).symbols
 
 const COMMAND = 0x100000n
-const KEYS: Record<Key, [code: number, flags?: bigint]> = { enter: [36], escape: [53], tab: [48], down: [125], end: [119], save: [1, COMMAND], quit: [12, COMMAND] }
+const Q = 12
+const KEYS: Record<Key, number> = { enter: 36, escape: 53, tab: 48, down: 125, end: 119 }
 
 // sips が書く bmp（24 か 32 ビット）を灰色の濃さで読む
 export function readBmp(b: Buffer): Picture {
@@ -68,7 +69,7 @@ export function macInput(): Input {
       if (e && text) c.CGEventKeyboardSetUnicodeString(e, text.length, ptr(new Uint16Array([...text].flatMap(t => Array.from(t, (_, i) => t.charCodeAt(i))))))
       if (e) c.CGEventSetFlags(e, flags)
       post(e)
-      await Bun.sleep(10)
+      await Bun.sleep(text ? 10 : 80)
     }
   }
   const shoot = (file: string) => {
@@ -76,6 +77,7 @@ export function macInput(): Input {
     if (r.exitCode !== 0) throw new Error(`画面を読めない: ${r.stderr}`)
   }
   return {
+    env: {},
     size: () => ({ w: Number(c.CGDisplayPixelsWide(c.CGMainDisplayID())), h: Number(c.CGDisplayPixelsHigh(c.CGMainDisplayID())) }),
     async type(text) {
       for (const one of text) {
@@ -84,11 +86,8 @@ export function macInput(): Input {
       }
       await Bun.sleep(300)
     },
-    async key(name) {
-      const [code, flags = 0n] = KEYS[name]
-      await press(code, flags)
-      await Bun.sleep(150)
-    },
+    key: name => press(KEYS[name], 0n),
+    close: () => press(Q, COMMAND),
     async click(x, y) {
       for (const kind of [5, 1, 2]) {
         post(c.CGEventCreateMouseEvent(null, kind, x, y, 0)) // 動かす・押す・離す

@@ -20,7 +20,8 @@ import { makePlace, OS, STATE, stopAll } from "./tool/place"
 import { Watched } from "./tool/processes"
 import { FAKE_STEPS, REAL_STEPS, type Result, report, type Step, STEPS, stopsAt, verdict } from "./tool/steps"
 import { EnvUser } from "./tool/user"
-import { openScreen } from "./tool/xvfb"
+import { screenOn } from "./tool/screen"
+import { xvfbInput } from "./tool/xvfb"
 import { versionIn } from "./updates/page"
 import { localRuns, RUNS } from "./updates/runs"
 
@@ -79,7 +80,7 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
 
   // 窓に文を打つ・窓を閉じる。--auto なら道具が、そうでなければ人がする
   const screen =
-    auto && program.window ? await openScreen({ PATH: "/usr/bin:/bin", HOME: place.dir, MATOMEZU_HOME: place.home }, join(place.dir, "run")) : undefined
+    auto && program.window ? screenOn(await xvfbInput({ PATH: "/usr/bin:/bin", HOME: place.dir, MATOMEZU_HOME: place.home }, join(place.dir, "run"))) : undefined
   const hands = !auto ? undefined : screen && program.window ? handsIn(screen, program.window) : program.hands
   const human = (text: string) => {
     if (!hands) console.log(`\n▶ 人がする事: ${text}`)
@@ -279,7 +280,7 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
       await until("知らせへの返信", REAL, () => user.replied(code))
       return `1 文の頼みで参加し、合言葉を ${((performance.now() - from) / 1000).toFixed(1)} 秒で返した`
     }
-    for (const s of steps) if (!(await step(s, flow[s] as () => Promise<string>))) break
+    for (const s of steps.filter(s => !program.limits?.outside?.includes(s))) if (!(await step(s, flow[s] as () => Promise<string>))) break
   } finally {
     // 版が読めなくても片付くように、止めるのを先にする
     const kept = await (watched ? watched.stop([residentPid]) : stopAll(place)).then(
@@ -296,19 +297,19 @@ async function run(name: string, program: EnvProgram, real: string | undefined, 
       model: real ?? "偽のモデル",
       plugin: program.plugin,
     }
-    const text = report(about, steps, results)
+    const text = report(about, steps, results, program.limits)
     writeFileSync(join(place.dir, "result.md"), text)
-    writeFileSync(join(place.dir, "result.json"), JSON.stringify({ program: name, at: new Date().toISOString(), ...about, ...verdict(steps, results), results }))
+    writeFileSync(join(place.dir, "result.json"), JSON.stringify({ program: name, at: new Date().toISOString(), ...about, ...verdict(steps, results, program.limits), results }))
     if (record) {
-      const { failed, missing } = verdict(steps, results)
+      const { failed, missing, unsupported, works } = verdict(steps, results, program.limits)
       const dir = queueDir(commonDir(repo))
-      const now = { version: versionIn(about.version), failed: failed.length > 0 ? failed : missing, at: new Date().toISOString(), commit: head }
+      const now = { version: versionIn(about.version), failed: failed.length > 0 ? failed : missing, unsupported, works, at: new Date().toISOString(), commit: head }
       writeAtomic(join(dir, RUNS), { ...localRuns(dir), [`${name}-${OS}`]: now })
     }
     console.log(`\n${text}\n記録: ${place.dir}`)
     if (kept) throw kept
   }
-  return verdict(steps, results).pass
+  return verdict(steps, results, program.limits).pass
 }
 
 const args = process.argv.slice(2)

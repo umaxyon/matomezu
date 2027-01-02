@@ -78,3 +78,10 @@ test("つながりに関わる所は、どれもリポジトリにある", () =>
   const got = LINKED.map(p => Bun.spawnSync(["git", "ls-files", "--", p]).stdout.length > 0)
   expect(got).toEqual(LINKED.map(() => true))
 })
+
+test("未対応の段は、決まった字だけを残す", () => {
+  const id = "codex-terminal-mac"
+  expect(clean({ [id]: run({ unsupported: ["clear"], works: [] }) })).toEqual({ [id]: run({ unsupported: ["clear"] }) })
+  expect(clean({ [id]: { ...run(), unsupported: ["ほかの字"] } })).toEqual({})
+  expect(clean({ [id]: { ...run(), works: "clear" } })).toEqual({})
+})

@@ -30,11 +30,33 @@ export interface Result {
 // 落ちたら、そこでやめる段か（あとの段が確かめにならない）
 export const stopsAt = (step: Step): boolean => !MAY_FAIL.includes(step) && step !== "leave"
 
+// その環境で matomezu が未対応と分かっている段（unsupported。流して、通るようになったかを見る）と、流しても確かめにならない段（outside。流さない）
+export interface Limits {
+  unsupported?: Step[]
+  outside?: Step[]
+}
+
+export interface Verdict {
+  pass: boolean
+  failed: Step[] // 未対応の段は数えない
+  missing: Step[]
+  unsupported: Step[] // 未対応のとおりに落ちた
+  works: Step[] // 未対応のはずが通った
+}
+
 // steps の結果 results から、✓ の条件を満たすか。流していない段は、満たさない
-export function verdict(steps: Step[], results: Result[]): { pass: boolean; failed: Step[]; missing: Step[] } {
-  const failed = results.filter(r => !r.ok).map(r => r.step)
-  const missing = steps.filter(s => !results.some(r => r.step === s))
-  return { pass: [...failed, ...missing].every(s => MAY_FAIL.includes(s)), failed, missing }
+export function verdict(steps: Step[], results: Result[], limits: Limits = {}): Verdict {
+  const known = (s: Step) => limits.unsupported?.includes(s) ?? false
+  const fell = results.filter(r => !r.ok).map(r => r.step)
+  const failed = fell.filter(s => !known(s))
+  const missing = steps.filter(s => !limits.outside?.includes(s) && !results.some(r => r.step === s))
+  return {
+    pass: [...fell, ...missing].every(s => MAY_FAIL.includes(s)),
+    failed,
+    missing,
+    unsupported: fell.filter(known),
+    works: results.filter(r => r.ok && known(r.step)).map(r => r.step),
+  }
 }
 
 export interface About {
@@ -47,11 +69,12 @@ export interface About {
 }
 
 // docs/manual-checks.md に写す形の結果
-export function report(about: About, steps: Step[], results: Result[]): string {
-  const v = verdict(steps, results)
+export function report(about: About, steps: Step[], results: Result[], limits: Limits = {}): string {
+  const v = verdict(steps, results, limits)
+  const shown = (s: Step, r?: Result) => (limits.outside?.includes(s) ? "対象外" : !r ? "未実施" : r.ok ? "合格" : v.unsupported.includes(s) ? "未対応" : "不合格")
   const rows = steps.map(s => {
     const r = results.find(x => x.step === s)
-    return `| ${STEPS[s]} | ${r ? (r.ok ? "合格" : "不合格") : "未実施"} | ${r ? `${r.seconds.toFixed(1)} 秒` : "—"} | ${(r?.note ?? "").replace(/\s+/g, " ").replaceAll("|", "/")} |`
+    return `| ${STEPS[s]} | ${shown(s, r)} | ${r ? `${r.seconds.toFixed(1)} 秒` : "—"} | ${(r?.note ?? "").replace(/\s+/g, " ").replaceAll("|", "/")} |`
   })
   return [
     `**${about.title}**`,

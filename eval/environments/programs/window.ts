@@ -1,6 +1,6 @@
 // デスクトップ版に共通の打ち方: 道具だけの画面（tool/xvfb.ts）に開いたアプリの窓に打つ。違う所は Window に書く
 import { join } from "node:path"
-import type { Screen } from "../tool/xvfb"
+import type { Screen } from "../tool/screen"
 import type { Hands, Place } from "./program"
 
 export interface Window {

@@ -117,6 +117,7 @@ export const codexDesktop: EnvProgram = {
   plugin: "リポジトリの clients/codex の写しをマーケットプレイスとして足し、フックを承認した（アプリの画面からの導入と承認は確かめていない）",
   humanOpen: [],
   humanReopen: "アプリの窓を閉じる。道具がもう一度開いたら、前の会話を開く",
+  limits: { unsupported: ["clear"] },
   window: {
     opened: async (s, _, again) => {
       if (!again) {

@@ -7,6 +7,8 @@ import type { Report } from "./check"
 export interface Run {
   version: string
   failed: Step[]
+  unsupported?: Step[] // 未対応と分かっていて、そのとおりに落ちた段
+  works?: Step[] // 未対応のはずが通った段
   at: string
   commit: string
   mark?: string // GitHub で流したときの、つながりに関わる所（LINKED）の印
@@ -58,16 +60,18 @@ export const LINKED = [
 
 export const isVersion = (v: unknown): v is string => typeof v === "string" && /^v?\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/.test(v)
 
+const areSteps = (v: unknown): v is Step[] => Array.isArray(v) && v.every(s => typeof s === "string" && Object.hasOwn(STEPS, s))
+
 // GitHub から読んだ結果のうち、形の合う物だけ。字は AI への知らせと表に載るので、決まった形のほかは通さない
 // 先の時刻の物は、いつまでも新しい方に残るので捨てる
 export function cleanRuns(got: unknown, now = Date.now()): Runs {
   const out: Runs = {}
   for (const { id } of ON_GITHUB) {
     const run = (got as Record<string, Partial<Run>> | null)?.[id]
-    if (!run || !isVersion(run.version) || !Array.isArray(run.failed) || !run.failed.every(s => Object.hasOwn(STEPS, s))) continue
+    if (!run || !isVersion(run.version) || !areSteps(run.failed) || ![run.unsupported, run.works].every(s => s === undefined || areSteps(s))) continue
     if (typeof run.at !== "string" || new Date(run.at).toJSON() !== run.at || Date.parse(run.at) > now + 3_600_000) continue
     if (!/^[0-9a-f]{7,40}$/.test(run.commit ?? "") || !/^[0-9a-f]+$/.test(run.mark ?? "")) continue
-    out[id] = { version: run.version, failed: run.failed, at: run.at, commit: run.commit as string, mark: run.mark }
+    out[id] = { version: run.version, failed: run.failed, ...(run.unsupported?.length ? { unsupported: run.unsupported } : {}), ...(run.works?.length ? { works: run.works } : {}), at: run.at, commit: run.commit as string, mark: run.mark }
   }
   return out
 }

@@ -15,9 +15,29 @@ test("クリア・要約・開き直しのあとの失敗だけは、✓ の条�
     expect(verdict(FAKE_STEPS, all([s])).pass).toBe(false)
 })
 
+test("未対応と分かっている段は、落ちても不合格に数えず、通ったら分かる", () => {
+  const limits = { unsupported: ["clear"] as Step[] }
+  expect(verdict(FAKE_STEPS, all(["clear", "reopen"]), limits)).toEqual({
+    pass: true,
+    failed: ["reopen"],
+    missing: [],
+    unsupported: ["clear"],
+    works: [],
+  })
+  expect(verdict(FAKE_STEPS, all(), limits)).toMatchObject({ failed: [], unsupported: [], works: ["clear"] })
+  const about = { title: "t", version: "1", os: "o", commit: "c", model: "m", plugin: "p" }
+  expect(report(about, FAKE_STEPS, all(["clear"]), limits)).toContain("クリアのあと | 未対応 |")
+})
+
+test("対象外の段は、流していなくても条件を止めない", () => {
+  const cut = all().filter(r => r.step !== "wake")
+  expect(verdict(FAKE_STEPS, cut, { outside: ["wake"] })).toMatchObject({ pass: true, missing: [] })
+  expect(verdict(FAKE_STEPS, cut).pass).toBe(false)
+})
+
 test("流していない段があれば、条件を満たさない", () => {
   const cut = all().filter(r => r.step !== "leave")
-  expect(verdict(FAKE_STEPS, cut)).toEqual({ pass: false, failed: [], missing: ["leave"] })
+  expect(verdict(FAKE_STEPS, cut)).toEqual({ pass: false, failed: [], missing: ["leave"], unsupported: [], works: [] })
   expect(verdict(FAKE_STEPS, []).pass).toBe(false)
 })
 

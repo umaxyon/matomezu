@@ -1,5 +1,6 @@
 // 環境ごとに違う所: 起動の仕方と、有れば会話への文の送り方。ほかは run.ts が同じ順で流す
 import { dirname, join } from "node:path"
+import type { Limits } from "../tool/steps"
 import type { Window } from "./window"
 
 export interface Place {
@@ -69,6 +70,7 @@ export interface EnvProgram {
   humanOpen: string[] // 起動してから文を打つまでに、人がする事
   humanReopen: string // 閉じて開き直すときに、人がする事
   version(place: Place): string // 起動したあとに読む
+  limits?: Limits
   needs?: string[] // 偽のモデルの回でも、つなぐのを許す所（起動のときに製品が自分の部品を取る配布元）
   // 設定を試しのフォルダに書き、起動のコマンドを答える
   prepare(place: Place, model: Model): Promise<Launch>

@@ -82,12 +82,12 @@ async function runOne(id: string, out: string): Promise<void> {
     const made = readdirSync(runs).find(d => !had.includes(d))
     const from = made && join(runs, made)
     if (!from || !existsSync(join(from, "result.json"))) throw new Error("結果が無い")
-    const got = JSON.parse(readFileSync(join(from, "result.json"), "utf8")) as { pass: boolean; failed: Step[]; missing: Step[]; at: string; commit: string }
+    const got = JSON.parse(readFileSync(join(from, "result.json"), "utf8")) as { pass: boolean; failed: Step[]; missing: Step[]; unsupported: Step[]; works: Step[]; at: string; commit: string }
     // 合否と画面の字と、不合格なら常駐の記録（知らせをどこへ渡したか）だけを残す
-    for (const f of readdirSync(from)) if (/^(result\.md|screen-\w+\.txt|app-\d+\.log)$/.test(f) || (f === "resident.log" && !got.pass)) copyFileSync(join(from, f), join(out, `${i}-${f}`))
+    for (const f of readdirSync(from)) if (/^(result\.md|window\.png|screen-\w+\.txt|app-\d+\.log)$/.test(f) || (/^(resident\.log|window-\d+\.png)$/.test(f) && got.failed.length + got.missing.length > 0)) copyFileSync(join(from, f), join(out, `${i}-${f}`))
     if (got.pass && code !== 0) throw new Error("合格したが、通しが途中で終わった")
     const version = process.env.EVAL_VERSION as string
-    run = { version, failed: got.failed.length > 0 ? got.failed : got.missing, at: got.at, commit: got.commit, mark: process.env.EVAL_MARK }
+    run = { version, failed: got.failed.length > 0 ? got.failed : got.missing, unsupported: got.unsupported, works: got.works, at: got.at, commit: got.commit, mark: process.env.EVAL_MARK }
   }
   writeFileSync(join(out, MINE), JSON.stringify({ [id]: run }))
 }

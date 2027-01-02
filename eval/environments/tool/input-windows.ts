@@ -26,10 +26,9 @@ const load = () => ({
   }).symbols,
 })
 
-const CTRL = 0x11
 const ALT = 0x12
-// 名前ごとの、押すキーの並び（前の物は押したまま）
-const KEYS: Record<Key, number[]> = { enter: [0x0d], escape: [0x1b], tab: [0x09], down: [0x28], end: [0x23], save: [CTRL, 0x53], quit: [ALT, 0x73] }
+const F4 = 0x73
+const KEYS: Record<Key, number> = { enter: 0x0d, escape: 0x1b, tab: 0x09, down: 0x28, end: 0x23 }
 const EXTENDED = [0x28, 0x23]
 const UP = 2
 const UNICODE = 4
@@ -84,6 +83,12 @@ export function windowsInput(): Input {
     b.writeUInt32LE(flags, 20)
     return b
   }
+  // 順に押し、逆の順に離す
+  const press = async (...keys: number[]) => {
+    const flag = (k: number) => (EXTENDED.includes(k) ? 1 : 0)
+    send([...keys.map(k => key(k, 0, flag(k))), ...[...keys].reverse().map(k => key(k, 0, flag(k) | UP))])
+    await Bun.sleep(150)
+  }
   const size = () => ({ w: user.GetSystemMetrics(0), h: user.GetSystemMetrics(1) })
   const grab = () => {
     const { w, h } = size()
@@ -108,6 +113,7 @@ export function windowsInput(): Input {
     return { w, h, bgra }
   }
   return {
+    env: {},
     size,
     async type(text) {
       // サロゲートは 2 つに分けて送る
@@ -117,12 +123,8 @@ export function windowsInput(): Input {
       }
       await Bun.sleep(300)
     },
-    async key(name) {
-      const keys = KEYS[name]
-      const flag = (k: number) => (EXTENDED.includes(k) ? 1 : 0)
-      send([...keys.map(k => key(k, 0, flag(k))), ...[...keys].reverse().map(k => key(k, 0, flag(k) | UP))])
-      await Bun.sleep(150)
-    },
+    key: name => press(KEYS[name]),
+    close: () => press(ALT, F4),
     async click(x, y) {
       user.SetCursorPos(x, y)
       await Bun.sleep(50)
